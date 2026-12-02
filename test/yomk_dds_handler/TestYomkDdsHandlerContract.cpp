@@ -30,8 +30,8 @@ namespace
         check(resp.msg == "ok", "/version msg == ok");
 
         auto ver = yomk::msgs::unpack<yomk::msgs::String>(resp.data);;
-        check(ver != nullptr, "/version data 可解包为 String");
-        if (ver != nullptr)
+        check(static_cast<bool>(ver), "/version data 可解包为 String");
+        if (ver)
         {
             check(ver->d.rfind("YomkDds v", 0) == 0, "/version 版本串前缀为 YomkDds v");
             check(ver->d.find("(WIP)") == std::string::npos, "/version 版本串不含 (WIP)（发布态整洁版本串）");
@@ -41,11 +41,12 @@ namespace
         check(respNull.status == yomk::payload::ResStatus::Succeeded, "/version 传 nullptr 仍 eOk（忽略 pkg）");
     }
 
-    // T2：7 个解包端点的双守卫（nullptr / 异类包 / 改名伪造）
+    // T2：7 个解包端点的双守卫（nullptr / 异类包；类型名类级静态后改名伪造不可行）
     void testUnpackGuards(YomkDdsHandler *svc)
     {
-        // ep=端点；expectName=该端点期望的消息类型名；wrongPkg=调用点 freshly 构造的异类包
-        auto checkGuards = [&](const char *ep, const char *expectName, YomkMsgPtr wrongPkg)
+        // ep=端点；wrongPkg=调用点 freshly 构造的异类包（YomkServer 3.9 起类型名为类级静态 kTypeName，
+        // 无每实例名可改，「改名伪造」第二守卫场景已结构性不可能，双守卫仅余运行时兜底）
+        auto checkGuards = [&](const char *ep, YomkConstMsgPtr wrongPkg)
         {
             // (a) nullptr → 第一守卫 !pkg
             auto ra = testInvoke(svc, ep, nullptr);
@@ -53,34 +54,29 @@ namespace
                       ra.msg.find("pkg is null or pkg is not") != std::string::npos,
                   std::string(ep) + " : nullptr 包命中第一守卫 eNo");
 
-            // (b) 异类包（保留自身名）→ 第一守卫 name()!=expectName
+            // (b) 异类包（自身类型名）→ 第一守卫 typeName()!=kTypeName
             auto rb = testInvoke(svc, ep, wrongPkg);
             check(rb.status == yomk::payload::ResStatus::Failed &&
                       rb.msg.find("pkg is null or pkg is not") != std::string::npos,
                   std::string(ep) + " : 异类包命中第一守卫 eNo");
 
-            // (c) 改名伪造：异类包改名为期望名 → 第一守卫通过、dynamic_pointer_cast 失败命中第二守卫
-            wrongPkg->name(expectName);
-            auto rc = testInvoke(svc, ep, wrongPkg);
-            check(rc.status == yomk::payload::ResStatus::Failed &&
-                      rc.msg.find("dynamic_pointer_cast failed") != std::string::npos,
-                  std::string(ep) + " : 改名伪造命中第二守卫(dynamic_pointer_cast 失败) eNo");
+            // (c) 改名伪造已结构性不可能：类型名为类级静态 kTypeName，无每实例名可改
         };
 
-        checkGuards("/create_node", yomk::msgs::dds::CreateNodeRequest::kName, yomk::msgs::String::shared("wrong"));
-        checkGuards("/delete_node", yomk::msgs::String::kName, yomk::msgs::dds::CreateNodeRequest::shared(CreateNodeRequest{"wrong", 0}));
-        checkGuards("/register_pub_topic", yomk::msgs::dds::RegisterPubTopicRequest::kName, yomk::msgs::String::shared("wrong"));
-        checkGuards("/register_sub_topic", yomk::msgs::dds::RegisterSubTopicRequest::kName, yomk::msgs::String::shared("wrong"));
-        checkGuards("/publish", yomk::msgs::dds::PublishRequest::kName, yomk::msgs::String::shared("wrong"));
-        checkGuards("/loan", yomk::msgs::dds::LoanRequest::kName, yomk::msgs::String::shared("wrong"));
-        checkGuards("/discard_loan", yomk::msgs::dds::DiscardLoanRequest::kName, yomk::msgs::String::shared("wrong"));
+        checkGuards("/create_node", yomk::msgs::String::shared("wrong"));
+        checkGuards("/delete_node", yomk::msgs::dds::CreateNodeRequest::shared(CreateNodeRequest{"wrong", 0}));
+        checkGuards("/register_pub_topic", yomk::msgs::String::shared("wrong"));
+        checkGuards("/register_sub_topic", yomk::msgs::String::shared("wrong"));
+        checkGuards("/publish", yomk::msgs::String::shared("wrong"));
+        checkGuards("/loan", yomk::msgs::String::shared("wrong"));
+        checkGuards("/discard_loan", yomk::msgs::String::shared("wrong"));
     }
 
     // T3：6 个查节点端点的"节点不存在"早退（合法包 + 不存在 nodeName → eNo，不触达 DDS）
     void testNodeNotFound(YomkDdsHandler *svc)
     {
         const std::string ghost = "ghost_node_mc1";
-        auto checkNodeGone = [&](const char *ep, YomkMsgPtr pkg)
+        auto checkNodeGone = [&](const char *ep, YomkConstMsgPtr pkg)
         {
             auto r = testInvoke(svc, ep, pkg);
             check(r.status == yomk::payload::ResStatus::Failed &&

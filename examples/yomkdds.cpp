@@ -848,7 +848,7 @@ static int runRecord(uint32_t domainId, const std::vector<std::string> &topics,
     // 4. 输出统计（渲染属业务层）：解包 RecordResult，首行 bag 目录，其后每主题一行
     //    "topic: N 条 / M 字节"；载荷只给数据，行文本与单位由 CLI 约定
     auto rec = yomk::msgs::unpack<yomk::msgs::dds::RecordResult>(resp.data);
-    if (rec == nullptr)
+    if (!rec)
     {
         yomk::log().tag("yomkdds").error("bag record failed: unexpected response payload");
         yomk::dds().bag().quit();
@@ -1104,7 +1104,7 @@ static int runBagPlay(uint32_t domainId, const std::string &bagDir, double playb
 
     // 5. 输出统计（渲染属业务层：载荷只给目录与逐主题计数/字节）
     auto played = yomk::msgs::unpack<yomk::msgs::dds::PlayResult>(resp.data);
-    if (played == nullptr)
+    if (!played)
     {
         yomk::log().tag("yomkdds").error("bag play failed: unexpected response payload");
         yomk::dds().bag().quit(); // 失败路径同样须清理已建 bag 节点
@@ -1206,7 +1206,7 @@ static int runBagInfo(const std::string &bagDir)
 
     // 渲染属业务层：载荷只给数据（纳秒、字节数、主题清单），行文本与单位由 CLI 约定
     auto info = yomk::msgs::unpack<yomk::msgs::dds::BagInfo>(resp.data);
-    if (info == nullptr)
+    if (!info)
     {
         yomk::log().tag("yomkdds").error("bag info failed: unexpected response payload");
         return 1;
@@ -1303,7 +1303,7 @@ static int runBagConvert(const std::vector<std::string> &inputs, const std::stri
 
     // 输出统计（渲染属业务层）：载荷只给数据（uri/条数/字节/通道数），行文本由 CLI 约定
     auto result = yomk::msgs::unpack<yomk::msgs::dds::ConvertResult>(resp.data);
-    if (result == nullptr)
+    if (!result)
     {
         yomk::log().tag("yomkdds").error("bag convert failed: unexpected response payload");
         return 1;
@@ -1573,7 +1573,7 @@ static int runList(uint32_t domainId, uint32_t waitRounds, bool types = false,
         return 1;
     }
     auto arr = yomk::msgs::unpack<yomk::msgs::dds::TopicInfoList>(resp.data);
-    if (arr == nullptr)
+    if (!arr)
     {
         yomk::log().tag("yomkdds").error("list topics failed: unexpected response payload");
         yomk::dds().debug().quit();
@@ -1650,7 +1650,7 @@ static int runInfo(uint32_t domainId, const std::string &topicName, uint32_t wai
         return 1;
     }
     auto info = yomk::msgs::unpack<yomk::msgs::dds::TopicInfo>(resp.data);
-    if (info == nullptr)
+    if (!info)
     {
         yomk::log().tag("yomkdds").error("topic info failed: unexpected response payload");
         yomk::dds().debug().quit();
@@ -1698,7 +1698,7 @@ static int runTopicType(uint32_t domainId, const std::string &topicName, uint32_
         return 1;
     }
     auto info = yomk::msgs::unpack<yomk::msgs::dds::TopicInfo>(resp.data);
-    if (info == nullptr)
+    if (!info)
     {
         yomk::log().tag("yomkdds").error("topic type failed: unexpected response payload");
         yomk::dds().debug().quit();
@@ -1746,7 +1746,7 @@ static int runTopicFind(uint32_t domainId, const std::string &typeName, uint32_t
         return 1;
     }
     auto arr = yomk::msgs::unpack<yomk::msgs::StringArray>(resp.data);;
-    if (arr == nullptr || arr->d.empty())
+    if (!arr || arr->d.empty())
     {
         yomk::log().tag("yomkdds").error("topic find failed: unexpected response payload");
         yomk::dds().debug().quit();
@@ -1821,7 +1821,7 @@ static int runInterfaceShow(uint32_t domainId, const std::string &typeName, uint
         return 1;
     }
     auto info = yomk::msgs::unpack<yomk::msgs::dds::InterfaceInfo>(resp.data);
-    if (info == nullptr)
+    if (!info)
     {
         yomk::log().tag("yomkdds").error("interface show failed: unexpected response payload");
         yomk::dds().debug().quit();
@@ -1870,7 +1870,7 @@ static int runInterfaceList(uint32_t domainId, uint32_t waitRounds)
         return 1;
     }
     auto arr = yomk::msgs::unpack<yomk::msgs::StringArray>(resp.data);;
-    if (arr == nullptr)
+    if (!arr)
     {
         yomk::log().tag("yomkdds").error("interface list failed: unexpected response payload");
         yomk::dds().debug().quit();
@@ -1993,7 +1993,7 @@ static int runTopicPubMsgFile(uint32_t domainId, const std::string &topicName,
         return 1;
     }
     auto info = yomk::msgs::unpack<yomk::msgs::dds::TopicMessageInfo>(resp.data);
-    if (info == nullptr)
+    if (!info)
     {
         yomk::log().tag("yomkdds").error("topic msg failed: unexpected response payload");
         yomk::dds().debug().quit();
@@ -2083,7 +2083,7 @@ static int runTopicPubExample(uint32_t domainId, const std::string &topicName, u
         return 1;
     }
     auto info = yomk::msgs::unpack<yomk::msgs::dds::TopicExampleInfo>(resp.data);
-    if (info == nullptr)
+    if (!info)
     {
         yomk::log().tag("yomkdds").error("topic example failed: unexpected response payload");
         yomk::dds().debug().quit();
@@ -2166,7 +2166,7 @@ static int runTopicPub(uint32_t domainId, const std::string &topicName, const st
     }
     // 发布计数：响应携带 TopicPublishInfo（单次与持续模式均有），total 含首轮
     auto stat = yomk::msgs::unpack<yomk::msgs::dds::TopicPublishInfo>(resp.data);
-    if (stat == nullptr)
+    if (!stat)
     {
         yomk::log().tag("yomkdds").error("topic pub failed: unexpected response payload");
         yomk::dds().debug().quit();
@@ -2253,7 +2253,7 @@ static int runNodeList(uint32_t domainId, uint32_t waitRounds)
         return 1;
     }
     auto arr = yomk::msgs::unpack<yomk::msgs::StringArray>(resp.data);;
-    if (arr == nullptr)
+    if (!arr)
     {
         yomk::log().tag("yomkdds").error("node list failed: unexpected response payload");
         yomk::dds().debug().quit();
@@ -2314,7 +2314,7 @@ static int runNodeInfo(uint32_t domainId, const std::string &nodeName, uint32_t 
         return 1;
     }
     auto info = yomk::msgs::unpack<yomk::msgs::dds::NodeInfo>(resp.data);
-    if (info == nullptr)
+    if (!info)
     {
         yomk::log().tag("yomkdds").error("node info failed: unexpected response payload");
         yomk::dds().debug().quit();

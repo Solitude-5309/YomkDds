@@ -78,7 +78,7 @@ namespace
     constexpr uint32_t TEST_DOMAIN = 211;
 
     // 构造 /create_node 请求包
-    YomkMsgPtr mkNode(uint32_t domainId, const std::string &nodeName)
+    YomkConstMsgPtr mkNode(uint32_t domainId, const std::string &nodeName)
     {
         return yomk::msgs::dds::CreateNodeRequest::shared(CreateNodeRequest{nodeName, domainId});
     }
@@ -222,7 +222,7 @@ namespace
             {
                 auto lr = testInvoke(svc, "/loan", yomk::msgs::dds::LoanRequest::shared(LoanRequest{name, "s1_topic"}));
                 auto lres = yomk::msgs::unpack<yomk::msgs::dds::LoanSample>(lr.data);;
-                void *s = (lres != nullptr) ? lres->msg.sample : nullptr;
+                void *s = lres ? lres->msg.sample : nullptr;
                 if (lr.status == yomk::payload::ResStatus::Succeeded && s != nullptr)
                 {
                     ++loanOk;
@@ -308,7 +308,7 @@ namespace
             ++loanAttempts;
             auto lr = testInvoke(svc, "/loan", yomk::msgs::dds::LoanRequest::shared(LoanRequest{node, topic}));
             auto lres = yomk::msgs::unpack<yomk::msgs::dds::LoanSample>(lr.data);;
-            void *s = (lres != nullptr) ? lres->msg.sample : nullptr;
+            void *s = lres ? lres->msg.sample : nullptr;
             if (lr.status == yomk::payload::ResStatus::Succeeded && s != nullptr)
             {
                 ++loanOk;

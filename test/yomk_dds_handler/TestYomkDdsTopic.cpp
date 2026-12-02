@@ -50,7 +50,7 @@ namespace
     constexpr uint32_t TEST_DOMAIN = 200;
 
     // 构造 /create_node 请求包
-    YomkMsgPtr mkNode(uint32_t domainId, const std::string &nodeName)
+    YomkConstMsgPtr mkNode(uint32_t domainId, const std::string &nodeName)
     {
         return yomk::msgs::dds::CreateNodeRequest::shared(CreateNodeRequest{nodeName, domainId});
     }
@@ -353,10 +353,10 @@ namespace
         check(hitV.status == yomk::payload::ResStatus::Succeeded && hitV.data != nullptr,
               "QoS-B4 topic info t_be → eOk（发现缓存命中）");
         auto infoV = yomk::msgs::unpack<yomk::msgs::dds::TopicInfo>(hitV.data);
-        check(infoV != nullptr, "QoS-B4 返回包可解包为 TopicInfo");
+        check(static_cast<bool>(infoV), "QoS-B4 返回包可解包为 TopicInfo");
         bool hasBe = false;
         bool hasVol = false;
-        if (infoV != nullptr)
+        if (infoV)
         {
             for (const auto &ep : infoV->msg.publishers)
             {

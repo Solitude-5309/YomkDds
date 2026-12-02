@@ -89,12 +89,12 @@ namespace
         return bool(f);
     }
 
-    YomkMsgPtr mkLoad(const std::string &xmlPath)
+    YomkConstMsgPtr mkLoad(const std::string &xmlPath)
     {
         return yomk::msgs::dds::LoadXmlRequest::shared(LoadXmlRequest{xmlPath});
     }
 
-    YomkMsgPtr mkNode(uint32_t domainId, const std::string &nodeName, const std::string &serverLocator = "")
+    YomkConstMsgPtr mkNode(uint32_t domainId, const std::string &nodeName, const std::string &serverLocator = "")
     {
         return yomk::msgs::dds::CreateNodeRequest::shared(CreateNodeRequest{nodeName, domainId, serverLocator});
     }

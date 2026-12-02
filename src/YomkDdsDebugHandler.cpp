@@ -28,37 +28,37 @@ YomkDdsDebugHandler::~YomkDdsDebugHandler() = default;
 int YomkDdsDebugHandler::init()
 {
     installFunc("/get_version", &YomkDdsDebugHandler::getVersion, "", yomk::url::dds::GetVersionDesc);
-    installFunc("/create_node", &YomkDdsDebugHandler::createNode, yomk::msgs::dds::DebugCreateNodeRequest::kName, yomk::url::dds::DebugCreateNodeDesc);
-    installFunc("/print_topic", &YomkDdsDebugHandler::printTopic, yomk::msgs::dds::DebugPrintTopicRequest::kName, yomk::url::dds::DebugPrintTopicDesc);
-    installFunc("/list_topics", &YomkDdsDebugHandler::listTopics, yomk::msgs::dds::DebugListTopicsRequest::kName, yomk::url::dds::DebugListTopicsDesc);
-    installFunc("/get_topic_info", &YomkDdsDebugHandler::getTopicInfo, yomk::msgs::dds::DebugGetTopicInfoRequest::kName, yomk::url::dds::DebugGetTopicInfoDesc);
-    installFunc("/find_topics", &YomkDdsDebugHandler::findTopics, yomk::msgs::dds::DebugFindTopicsRequest::kName, yomk::url::dds::DebugFindTopicsDesc);
-    installFunc("/show_interface", &YomkDdsDebugHandler::showInterface, yomk::msgs::dds::DebugShowInterfaceRequest::kName, yomk::url::dds::DebugShowInterfaceDesc);
-    installFunc("/list_interfaces", &YomkDdsDebugHandler::listInterfaces, yomk::msgs::dds::DebugListInterfacesRequest::kName, yomk::url::dds::DebugListInterfacesDesc);
-    installFunc("/get_topic_example", &YomkDdsDebugHandler::getTopicExample, yomk::msgs::dds::DebugGetTopicExampleRequest::kName, yomk::url::dds::DebugGetTopicExampleDesc);
-    installFunc("/get_topic_msg", &YomkDdsDebugHandler::getTopicMsg, yomk::msgs::dds::DebugGetTopicMsgRequest::kName, yomk::url::dds::DebugGetTopicMsgDesc);
-    installFunc("/start_pub", &YomkDdsDebugHandler::startPub, yomk::msgs::dds::DebugTopicPubRequest::kName, yomk::url::dds::DebugStartPubDesc);
+    installFunc("/create_node", &YomkDdsDebugHandler::createNode, yomk::msgs::dds::DebugCreateNodeRequest::kTypeName, yomk::url::dds::DebugCreateNodeDesc);
+    installFunc("/print_topic", &YomkDdsDebugHandler::printTopic, yomk::msgs::dds::DebugPrintTopicRequest::kTypeName, yomk::url::dds::DebugPrintTopicDesc);
+    installFunc("/list_topics", &YomkDdsDebugHandler::listTopics, yomk::msgs::dds::DebugListTopicsRequest::kTypeName, yomk::url::dds::DebugListTopicsDesc);
+    installFunc("/get_topic_info", &YomkDdsDebugHandler::getTopicInfo, yomk::msgs::dds::DebugGetTopicInfoRequest::kTypeName, yomk::url::dds::DebugGetTopicInfoDesc);
+    installFunc("/find_topics", &YomkDdsDebugHandler::findTopics, yomk::msgs::dds::DebugFindTopicsRequest::kTypeName, yomk::url::dds::DebugFindTopicsDesc);
+    installFunc("/show_interface", &YomkDdsDebugHandler::showInterface, yomk::msgs::dds::DebugShowInterfaceRequest::kTypeName, yomk::url::dds::DebugShowInterfaceDesc);
+    installFunc("/list_interfaces", &YomkDdsDebugHandler::listInterfaces, yomk::msgs::dds::DebugListInterfacesRequest::kTypeName, yomk::url::dds::DebugListInterfacesDesc);
+    installFunc("/get_topic_example", &YomkDdsDebugHandler::getTopicExample, yomk::msgs::dds::DebugGetTopicExampleRequest::kTypeName, yomk::url::dds::DebugGetTopicExampleDesc);
+    installFunc("/get_topic_msg", &YomkDdsDebugHandler::getTopicMsg, yomk::msgs::dds::DebugGetTopicMsgRequest::kTypeName, yomk::url::dds::DebugGetTopicMsgDesc);
+    installFunc("/start_pub", &YomkDdsDebugHandler::startPub, yomk::msgs::dds::DebugTopicPubRequest::kTypeName, yomk::url::dds::DebugStartPubDesc);
     installFunc("/stop_pub", &YomkDdsDebugHandler::stopPub, "", yomk::url::dds::DebugStopPubDesc);
-    installFunc("/list_nodes", &YomkDdsDebugHandler::listNodes, yomk::msgs::dds::DebugListNodesRequest::kName, yomk::url::dds::DebugListNodesDesc);
-    installFunc("/get_node_info", &YomkDdsDebugHandler::getNodeInfo, yomk::msgs::dds::DebugGetNodeInfoRequest::kName, yomk::url::dds::DebugGetNodeInfoDesc);
+    installFunc("/list_nodes", &YomkDdsDebugHandler::listNodes, yomk::msgs::dds::DebugListNodesRequest::kTypeName, yomk::url::dds::DebugListNodesDesc);
+    installFunc("/get_node_info", &YomkDdsDebugHandler::getNodeInfo, yomk::msgs::dds::DebugGetNodeInfoRequest::kTypeName, yomk::url::dds::DebugGetNodeInfoDesc);
     installFunc("/delete_node", &YomkDdsDebugHandler::deleteNode, "", yomk::url::dds::DebugDeleteNodeDesc);
     return 0;
 }
 
-yomk::payload::Response YomkDdsDebugHandler::getVersion(YomkMsgPtr pkg)
+yomk::payload::Response YomkDdsDebugHandler::getVersion(YomkConstMsgPtr pkg)
 {
     std::string version = "YomkDds v" YOMKDDS_VERSION_STRING;
     return yomk::payload::Response(yomk::payload::ResStatus::Succeeded, "ok", yomk::msgs::String::shared(version));
 }
 
-yomk::payload::Response YomkDdsDebugHandler::createNode(YomkMsgPtr pkg)
+yomk::payload::Response YomkDdsDebugHandler::createNode(YomkConstMsgPtr pkg)
 {
-        if (!pkg || pkg->name() != yomk::msgs::dds::DebugCreateNodeRequest::kName)
+        if (!pkg || pkg->typeName() != yomk::msgs::dds::DebugCreateNodeRequest::kTypeName)
     {
         return yomk::payload::Response(
             yomk::payload::ResStatus::Failed, " pkg is null or pkg is not DebugCreateNodeRequest. ");
     }
-    auto p = std::dynamic_pointer_cast<yomk::msgs::dds::DebugCreateNodeRequest>(pkg);
+    auto p = std::dynamic_pointer_cast<const yomk::msgs::dds::DebugCreateNodeRequest>(pkg);
     if (!p)
     {
         return yomk::payload::Response(
@@ -98,14 +98,14 @@ yomk::payload::Response YomkDdsDebugHandler::createNode(YomkMsgPtr pkg)
     return yomk::payload::Response(yomk::payload::ResStatus::Succeeded, "ok");
 }
 
-yomk::payload::Response YomkDdsDebugHandler::printTopic(YomkMsgPtr pkg)
+yomk::payload::Response YomkDdsDebugHandler::printTopic(YomkConstMsgPtr pkg)
 {
-        if (!pkg || pkg->name() != yomk::msgs::dds::DebugPrintTopicRequest::kName)
+        if (!pkg || pkg->typeName() != yomk::msgs::dds::DebugPrintTopicRequest::kTypeName)
     {
         return yomk::payload::Response(
             yomk::payload::ResStatus::Failed, " pkg is null or pkg is not DebugPrintTopicRequest. ");
     }
-    auto p = std::dynamic_pointer_cast<yomk::msgs::dds::DebugPrintTopicRequest>(pkg);
+    auto p = std::dynamic_pointer_cast<const yomk::msgs::dds::DebugPrintTopicRequest>(pkg);
     if (!p)
     {
         return yomk::payload::Response(
@@ -143,14 +143,14 @@ yomk::payload::Response YomkDdsDebugHandler::printTopic(YomkMsgPtr pkg)
     return yomk::payload::Response(yomk::payload::ResStatus::Succeeded, "ok");
 }
 
-yomk::payload::Response YomkDdsDebugHandler::listTopics(YomkMsgPtr pkg)
+yomk::payload::Response YomkDdsDebugHandler::listTopics(YomkConstMsgPtr pkg)
 {
-        if (!pkg || pkg->name() != yomk::msgs::dds::DebugListTopicsRequest::kName)
+        if (!pkg || pkg->typeName() != yomk::msgs::dds::DebugListTopicsRequest::kTypeName)
     {
         return yomk::payload::Response(
             yomk::payload::ResStatus::Failed, " pkg is null or pkg is not DebugListTopicsRequest. ");
     }
-    auto p = std::dynamic_pointer_cast<yomk::msgs::dds::DebugListTopicsRequest>(pkg);
+    auto p = std::dynamic_pointer_cast<const yomk::msgs::dds::DebugListTopicsRequest>(pkg);
     if (!p)
     {
         return yomk::payload::Response(
@@ -173,14 +173,14 @@ yomk::payload::Response YomkDdsDebugHandler::listTopics(YomkMsgPtr pkg)
             yomk::msgs::dds::TopicInfoList::shared(yomk::payload::dds::TopicInfoList{std::move(infos)}));
 }
 
-yomk::payload::Response YomkDdsDebugHandler::findTopics(YomkMsgPtr pkg)
+yomk::payload::Response YomkDdsDebugHandler::findTopics(YomkConstMsgPtr pkg)
 {
-        if (!pkg || pkg->name() != yomk::msgs::dds::DebugFindTopicsRequest::kName)
+        if (!pkg || pkg->typeName() != yomk::msgs::dds::DebugFindTopicsRequest::kTypeName)
     {
         return yomk::payload::Response(
             yomk::payload::ResStatus::Failed, " pkg is null or pkg is not DebugFindTopicsRequest. ");
     }
-    auto p = std::dynamic_pointer_cast<yomk::msgs::dds::DebugFindTopicsRequest>(pkg);
+    auto p = std::dynamic_pointer_cast<const yomk::msgs::dds::DebugFindTopicsRequest>(pkg);
     if (!p)
     {
         return yomk::payload::Response(
@@ -212,14 +212,14 @@ yomk::payload::Response YomkDdsDebugHandler::findTopics(YomkMsgPtr pkg)
     return yomk::payload::Response(yomk::payload::ResStatus::Succeeded, "ok", yomk::msgs::StringArray::shared(lines));
 }
 
-yomk::payload::Response YomkDdsDebugHandler::showInterface(YomkMsgPtr pkg)
+yomk::payload::Response YomkDdsDebugHandler::showInterface(YomkConstMsgPtr pkg)
 {
-        if (!pkg || pkg->name() != yomk::msgs::dds::DebugShowInterfaceRequest::kName)
+        if (!pkg || pkg->typeName() != yomk::msgs::dds::DebugShowInterfaceRequest::kTypeName)
     {
         return yomk::payload::Response(
             yomk::payload::ResStatus::Failed, " pkg is null or pkg is not DebugShowInterfaceRequest. ");
     }
-    auto p = std::dynamic_pointer_cast<yomk::msgs::dds::DebugShowInterfaceRequest>(pkg);
+    auto p = std::dynamic_pointer_cast<const yomk::msgs::dds::DebugShowInterfaceRequest>(pkg);
     if (!p)
     {
         return yomk::payload::Response(
@@ -249,14 +249,14 @@ yomk::payload::Response YomkDdsDebugHandler::showInterface(YomkMsgPtr pkg)
             yomk::msgs::dds::InterfaceInfo::shared(std::move(info)));
 }
 
-yomk::payload::Response YomkDdsDebugHandler::listInterfaces(YomkMsgPtr pkg)
+yomk::payload::Response YomkDdsDebugHandler::listInterfaces(YomkConstMsgPtr pkg)
 {
-        if (!pkg || pkg->name() != yomk::msgs::dds::DebugListInterfacesRequest::kName)
+        if (!pkg || pkg->typeName() != yomk::msgs::dds::DebugListInterfacesRequest::kTypeName)
     {
         return yomk::payload::Response(
             yomk::payload::ResStatus::Failed, " pkg is null or pkg is not DebugListInterfacesRequest. ");
     }
-    auto p = std::dynamic_pointer_cast<yomk::msgs::dds::DebugListInterfacesRequest>(pkg);
+    auto p = std::dynamic_pointer_cast<const yomk::msgs::dds::DebugListInterfacesRequest>(pkg);
     if (!p)
     {
         return yomk::payload::Response(
@@ -289,14 +289,14 @@ yomk::payload::Response YomkDdsDebugHandler::listInterfaces(YomkMsgPtr pkg)
                         yomk::msgs::StringArray::shared(std::vector<std::string>(typeNames.begin(), typeNames.end())));
 }
 
-yomk::payload::Response YomkDdsDebugHandler::getTopicExample(YomkMsgPtr pkg)
+yomk::payload::Response YomkDdsDebugHandler::getTopicExample(YomkConstMsgPtr pkg)
 {
-        if (!pkg || pkg->name() != yomk::msgs::dds::DebugGetTopicExampleRequest::kName)
+        if (!pkg || pkg->typeName() != yomk::msgs::dds::DebugGetTopicExampleRequest::kTypeName)
     {
         return yomk::payload::Response(
             yomk::payload::ResStatus::Failed, " pkg is null or pkg is not DebugGetTopicExampleRequest. ");
     }
-    auto p = std::dynamic_pointer_cast<yomk::msgs::dds::DebugGetTopicExampleRequest>(pkg);
+    auto p = std::dynamic_pointer_cast<const yomk::msgs::dds::DebugGetTopicExampleRequest>(pkg);
     if (!p)
     {
         return yomk::payload::Response(
@@ -326,14 +326,14 @@ yomk::payload::Response YomkDdsDebugHandler::getTopicExample(YomkMsgPtr pkg)
             yomk::msgs::dds::TopicExampleInfo::shared(std::move(info)));
 }
 
-yomk::payload::Response YomkDdsDebugHandler::getTopicMsg(YomkMsgPtr pkg)
+yomk::payload::Response YomkDdsDebugHandler::getTopicMsg(YomkConstMsgPtr pkg)
 {
-        if (!pkg || pkg->name() != yomk::msgs::dds::DebugGetTopicMsgRequest::kName)
+        if (!pkg || pkg->typeName() != yomk::msgs::dds::DebugGetTopicMsgRequest::kTypeName)
     {
         return yomk::payload::Response(
             yomk::payload::ResStatus::Failed, " pkg is null or pkg is not DebugGetTopicMsgRequest. ");
     }
-    auto p = std::dynamic_pointer_cast<yomk::msgs::dds::DebugGetTopicMsgRequest>(pkg);
+    auto p = std::dynamic_pointer_cast<const yomk::msgs::dds::DebugGetTopicMsgRequest>(pkg);
     if (!p)
     {
         return yomk::payload::Response(
@@ -363,14 +363,14 @@ yomk::payload::Response YomkDdsDebugHandler::getTopicMsg(YomkMsgPtr pkg)
             yomk::msgs::dds::TopicMessageInfo::shared(std::move(info)));
 }
 
-yomk::payload::Response YomkDdsDebugHandler::startPub(YomkMsgPtr pkg)
+yomk::payload::Response YomkDdsDebugHandler::startPub(YomkConstMsgPtr pkg)
 {
-    if (!pkg || pkg->name() != yomk::msgs::dds::DebugTopicPubRequest::kName)
+    if (!pkg || pkg->typeName() != yomk::msgs::dds::DebugTopicPubRequest::kTypeName)
     {
         return yomk::payload::Response(
             yomk::payload::ResStatus::Failed, " pkg is null or pkg is not DebugTopicPubRequest. ");
     }
-    auto p = std::dynamic_pointer_cast<yomk::msgs::dds::DebugTopicPubRequest>(pkg);
+    auto p = std::dynamic_pointer_cast<const yomk::msgs::dds::DebugTopicPubRequest>(pkg);
     if (!p)
     {
         return yomk::payload::Response(
@@ -399,7 +399,7 @@ yomk::payload::Response YomkDdsDebugHandler::startPub(YomkMsgPtr pkg)
             yomk::msgs::dds::TopicPublishInfo::shared(std::move(info)));
 }
 
-yomk::payload::Response YomkDdsDebugHandler::stopPub(YomkMsgPtr pkg)
+yomk::payload::Response YomkDdsDebugHandler::stopPub(YomkConstMsgPtr pkg)
 {
     // pkg 无关：本端点是协议级停止的桥——无锁直置进程内控制面标志。
     // 绝不可取 mtx_：此刻可能正有 startPub 持锁长驻阻塞（repeat 循环），取锁即互锁死；
@@ -410,14 +410,14 @@ yomk::payload::Response YomkDdsDebugHandler::stopPub(YomkMsgPtr pkg)
     return yomk::payload::Response(yomk::payload::ResStatus::Succeeded, "stop requested");
 }
 
-yomk::payload::Response YomkDdsDebugHandler::getTopicInfo(YomkMsgPtr pkg)
+yomk::payload::Response YomkDdsDebugHandler::getTopicInfo(YomkConstMsgPtr pkg)
 {
-        if (!pkg || pkg->name() != yomk::msgs::dds::DebugGetTopicInfoRequest::kName)
+        if (!pkg || pkg->typeName() != yomk::msgs::dds::DebugGetTopicInfoRequest::kTypeName)
     {
         return yomk::payload::Response(
             yomk::payload::ResStatus::Failed, " pkg is null or pkg is not DebugGetTopicInfoRequest. ");
     }
-    auto p = std::dynamic_pointer_cast<yomk::msgs::dds::DebugGetTopicInfoRequest>(pkg);
+    auto p = std::dynamic_pointer_cast<const yomk::msgs::dds::DebugGetTopicInfoRequest>(pkg);
     if (!p)
     {
         return yomk::payload::Response(
@@ -442,14 +442,14 @@ yomk::payload::Response YomkDdsDebugHandler::getTopicInfo(YomkMsgPtr pkg)
             yomk::msgs::dds::TopicInfo::shared(std::move(info)));
 }
 
-yomk::payload::Response YomkDdsDebugHandler::listNodes(YomkMsgPtr pkg)
+yomk::payload::Response YomkDdsDebugHandler::listNodes(YomkConstMsgPtr pkg)
 {
-        if (!pkg || pkg->name() != yomk::msgs::dds::DebugListNodesRequest::kName)
+        if (!pkg || pkg->typeName() != yomk::msgs::dds::DebugListNodesRequest::kTypeName)
     {
         return yomk::payload::Response(
             yomk::payload::ResStatus::Failed, " pkg is null or pkg is not DebugListNodesRequest. ");
     }
-    auto p = std::dynamic_pointer_cast<yomk::msgs::dds::DebugListNodesRequest>(pkg);
+    auto p = std::dynamic_pointer_cast<const yomk::msgs::dds::DebugListNodesRequest>(pkg);
     if (!p)
     {
         return yomk::payload::Response(
@@ -469,14 +469,14 @@ yomk::payload::Response YomkDdsDebugHandler::listNodes(YomkMsgPtr pkg)
     return yomk::payload::Response(yomk::payload::ResStatus::Succeeded, "ok", yomk::msgs::StringArray::shared(names));
 }
 
-yomk::payload::Response YomkDdsDebugHandler::getNodeInfo(YomkMsgPtr pkg)
+yomk::payload::Response YomkDdsDebugHandler::getNodeInfo(YomkConstMsgPtr pkg)
 {
-        if (!pkg || pkg->name() != yomk::msgs::dds::DebugGetNodeInfoRequest::kName)
+        if (!pkg || pkg->typeName() != yomk::msgs::dds::DebugGetNodeInfoRequest::kTypeName)
     {
         return yomk::payload::Response(
             yomk::payload::ResStatus::Failed, " pkg is null or pkg is not DebugGetNodeInfoRequest. ");
     }
-    auto p = std::dynamic_pointer_cast<yomk::msgs::dds::DebugGetNodeInfoRequest>(pkg);
+    auto p = std::dynamic_pointer_cast<const yomk::msgs::dds::DebugGetNodeInfoRequest>(pkg);
     if (!p)
     {
         return yomk::payload::Response(
@@ -500,7 +500,7 @@ yomk::payload::Response YomkDdsDebugHandler::getNodeInfo(YomkMsgPtr pkg)
             yomk::msgs::dds::NodeInfo::shared(std::move(info)));
 }
 
-yomk::payload::Response YomkDdsDebugHandler::deleteNode(YomkMsgPtr pkg)
+yomk::payload::Response YomkDdsDebugHandler::deleteNode(YomkConstMsgPtr pkg)
 {
     (void)pkg;  // 单 debug 节点模型无参数载荷
 

@@ -43,7 +43,7 @@ using namespace yomk::payload;
 
 int main(int argc, char* argv[])
 {
-    yomk::server().boot_ptr(new MyBoot(argc, argv, {"/ConfigService"})).run();
+    yomk::server().boot(std::make_unique<MyBoot>(std::vector<std::string>{"/ConfigService"})).run();
     yomk::log().info("running, press Enter to exit.");
     getchar();
     return 0;
@@ -55,22 +55,18 @@ int main(int argc, char* argv[])
 #pragma once
 #include <yomk/server/YomkServerApi.h>
 
-using namespace yomk::payload;
+#include <string>
+#include <vector>
 
 class MyBoot : public YomkBoot
 {
 public:
-    MyBoot(int argc, char* argv[], const std::vector<std::string>& startSrvNames = {})
-        : m_argc(argc), m_argv(argv), m_startSrvNames(startSrvNames)
-    {
-    }
+    MyBoot(const std::vector<std::string>& startSrvNames = {}) : m_startSrvNames(startSrvNames) {}
     int before() override;
     int start() override;
     int after() override;
 
 private:
-    int m_argc;
-    char** m_argv;
     std::vector<std::string> m_startSrvNames;
 };
 ```
@@ -78,12 +74,16 @@ private:
 ### boot/MyBoot.cpp
 ```cpp
 #include <yomk/ctx/YomkContextApi.h>
+#include <yomk/event_loop/YomkEventLoopApi.h>
+#include <yomk/fn_pool/YomkFunctionPoolApi.h>
 #include <yomk/log/YomkLoggerApi.h>
+#include <yomk/srv_info/YomkServerInfoApi.h>
 
 #include "MyBoot.h"
 
 #include <filesystem>
 
+#include "interfaces/ConfigServiceUrl.h"
 #include "services/ConfigService.h"
 #include "typedefine/TypeDefine.h"
 
@@ -121,8 +121,8 @@ int MyBoot::start()
 
 int MyBoot::after()
 {
-    // 服务启动后加载配置文件
-    yomk::payload::Response resp = yomk::server().url("/ConfigService/load").request();
+    // 服务启动后加载配置文件（请求链一律引用 URL 常量，见 interfaces/ConfigServiceUrl.h）
+    yomk::payload::Response resp = yomk::server().url(yomk::url::kCfgLoad).request();
     if (resp.status != yomk::payload::ResStatus::Succeeded)
     {
         yomk::log().tag("MyBoot::after").error("load config failed: ", resp.msg);
@@ -130,7 +130,10 @@ int MyBoot::after()
     }
     yomk::log().tag("MyBoot::after").info("started successfully.");
 
-    resp = yomk::server().url("/ConfigService/get").msg(yomk::msgs::prj::ConfigKey::shared(yomk::payload::prj::ConfigKey{"name"})).request();
+    resp = yomk::server()
+               .url(yomk::url::kCfgGet)
+               .msg(yomk::msgs::prj::ConfigKey::shared(yomk::payload::prj::ConfigKey{"name"}))
+               .request();
     if (resp.status != yomk::payload::ResStatus::Succeeded)
     {
         yomk::log().tag("MyBoot::after").error("get config name failed: ", resp.msg);
@@ -141,7 +144,7 @@ int MyBoot::after()
     yomk::log().tag("MyBoot::after").info("config name: ", name->d);
 
     // 测试版本号接口：获取并输出工程版本号（来自 CMake project() 定义的 VERSION，编译期注入）
-    resp = yomk::server().url("/ConfigService/version").request();
+    resp = yomk::server().url(yomk::url::kCfgVersion).request();
     if (resp.status != yomk::payload::ResStatus::Succeeded)
     {
         yomk::log().tag("MyBoot::after").error("get version failed: ", resp.msg);
@@ -151,7 +154,10 @@ int MyBoot::after()
     auto version = yomk::msgs::unpack<yomk::msgs::String>(resp.data);
     yomk::log().tag("MyBoot::after").info("project version: ", version->d);
 
-    resp = yomk::server().url("/ConfigService/get").msg(yomk::msgs::prj::ConfigKey::shared(yomk::payload::prj::ConfigKey{"description"})).request();
+    resp = yomk::server()
+               .url(yomk::url::kCfgGet)
+               .msg(yomk::msgs::prj::ConfigKey::shared(yomk::payload::prj::ConfigKey{"description"}))
+               .request();
     if (resp.status != yomk::payload::ResStatus::Succeeded)
     {
         yomk::log().tag("MyBoot::after").error("get config description failed: ", resp.msg);
@@ -170,7 +176,7 @@ int MyBoot::after()
         yomk::log().tag("MyBoot::after").error("introspect functions failed: ", resp.msg);
         return -1;
     }
-    auto funcs = yomk::msgs::unpack<yomk::msgs::FuncInfoList>(resp.data);
+    auto funcs = yomk::msgs::unpack<yomk::msgs::FunctionEntryInfoList>(resp.data);
     if (!funcs)
     {
         yomk::log().tag("MyBoot::after").error("introspect functions: unexpected data type");
@@ -179,15 +185,57 @@ int MyBoot::after()
     yomk::log().tag("MyBoot::after").info("---- ConfigService 内省（/functions，", funcs->d.size(), " 个端点）----");
     for (const auto& fn : funcs->d)
     {
-        // description 为多行语义块（Semantic/Returns/Precond/Idempotent/SideEffect/Fail），原样透出
+        // description 为多行语义块（五章节：# Overview / # Inputs / # Outputs / # Behavior / # Notes），原样透出
         yomk::log().tag("MyBoot::after").info(fn.funcName, "  期望消息: ", fn.msgName.empty() ? "(无)" : fn.msgName, "\n", fn.description);
+    }
+
+    // ---- 框架要素演示：异步请求 ----
+    // async_cb(func).msg(msg).request()：投出后立即返回，应答在回调内处理，不阻塞启动流程
+    yomk::server()
+        .url(yomk::url::kCfgGet)
+        .async_cb([](yomk::payload::Response r) {
+            auto val = yomk::msgs::unpack<yomk::msgs::String>(r.data);
+            yomk::log().tag("MyBoot::after").info("async get name: ", val ? val->d : r.msg);
+        })
+        .msg(yomk::msgs::prj::ConfigKey::shared(yomk::payload::prj::ConfigKey{"name"}))
+        .request();
+
+    // ---- 框架要素演示：EventLoopOpts ----
+    // 线程隔离事件循环：建一个名为 work 的循环，投一条事件，处理器在循环自有线程执行
+    yomk::event_loop()
+        .loop("work")
+        .handle_fn([](YomkConstMsgPtr msg) -> yomk::payload::Response {
+            auto data = yomk::msgs::unpack<yomk::msgs::String>(msg);
+            yomk::log().tag("MyBoot::after").info("event loop got: ", data ? data->d : "(unpack failed)");
+            return yomk::payload::Response(yomk::payload::ResStatus::Succeeded, "ok");
+        })
+        .start();
+    yomk::event_loop().msg(yomk::msgs::String::shared("hello from loop")).loop("work").post();
+
+    // ---- 框架要素演示：FunctionPool ----
+    // 动态公共函数池：运行期按名安装一个函数，随后按名调用（不经 URL 路由，供各处共享复用）
+    yomk::fn_pool()
+        .fn_name("concat")
+        .fn([](YomkConstMsgPtr msg) -> yomk::payload::Response {
+            auto data = yomk::msgs::unpack<yomk::msgs::String>(msg);
+            if (!data)
+                return yomk::payload::Response(yomk::payload::ResStatus::Failed, data.error());
+            return yomk::payload::Response(yomk::payload::ResStatus::Succeeded, "ok",
+                yomk::msgs::String::shared(data->d + "!"));
+        })
+        .install();
+    resp = yomk::fn_pool().fn_name("concat").msg(yomk::msgs::String::shared("TemplateProject")).call();
+    if (resp.status == yomk::payload::ResStatus::Succeeded)
+    {
+        auto val = yomk::msgs::unpack<yomk::msgs::String>(resp.data);
+        yomk::log().tag("MyBoot::after").info("fn_pool concat: ", val ? val->d : resp.msg);
     }
 
     return 0;
 }
 ```
 
-> 内省消费链：`yomk::srv_info()` 需包含 `<yomk/srv_info/YomkServerInfoApi.h>`；返回的 `FuncInfoList` 逐条携带 funcName / msgName / description——description 即 installFunc 第四参的多行语义块，写端点的人填、调端点的人读，无需读源码。
+> 内省消费链：`yomk::srv_info()` 需包含 `<yomk/srv_info/YomkServerInfoApi.h>`；返回的 `FunctionEntryInfoList` 逐条携带 funcName / msgName / description——description 即 installFunc 第四参的多行语义块，写端点的人填、调端点的人读，无需读源码。
 ```cpp
 #pragma once
 #include <string>
@@ -197,7 +245,7 @@ int MyBoot::after()
  *  统一存放常量定义、宏定义、类型定义等可复用公共定义
  */
 
-// Context
+// ContextOpts
 constexpr const char* const CTX_CONFIG_PATH = "config_path";
 ```
 
@@ -231,10 +279,10 @@ struct ConfigKeyValue
 #include <yomk/msg/YomkMsg.h>
 #include "ProjectPayload.h"
 
-YOMK_DEFINE_MSG_NS(prj, yomk::payload::prj::ConfigKey, ConfigKey, req);
-// 访问: ptr->req.key
-YOMK_DEFINE_MSG_NS(prj, yomk::payload::prj::ConfigKeyValue, ConfigKeyValue, req);
-// 访问: ptr->req.key, ptr->req.value
+YOMK_DEFINE_MSG_NS(prj, yomk::payload::prj::ConfigKey, ConfigKey, d);
+// 访问: ptr->d.key
+YOMK_DEFINE_MSG_NS(prj, yomk::payload::prj::ConfigKeyValue, ConfigKeyValue, d);
+// 访问: ptr->d.key, ptr->d.value
 ```
 
 ### services/ConfigService.h
@@ -256,11 +304,11 @@ public:
     virtual int init() override;
 
 private:
-    yomk::payload::Response loadConfig(YomkMsgPtr pkg);
-    yomk::payload::Response getConfig(YomkMsgPtr pkg);
-    yomk::payload::Response setConfig(YomkMsgPtr pkg);
-    yomk::payload::Response reloadConfig(YomkMsgPtr pkg);
-    yomk::payload::Response version(YomkMsgPtr pkg);
+    yomk::payload::Response loadConfig(YomkConstMsgPtr msg);
+    yomk::payload::Response getConfig(YomkConstMsgPtr msg);
+    yomk::payload::Response setConfig(YomkConstMsgPtr msg);
+    yomk::payload::Response reloadConfig(YomkConstMsgPtr msg);
+    yomk::payload::Response version(YomkConstMsgPtr msg);
 
     std::string m_configPath;
     std::unordered_map<std::string, std::string> m_configMap;
@@ -273,6 +321,8 @@ private:
 #include <yomk/log/YomkLoggerApi.h>
 
 #include "ConfigService.h"
+
+#include "interfaces/ConfigServiceUrl.h"
 
 #include <algorithm>
 #include <fstream>
@@ -297,18 +347,18 @@ ConfigService::ConfigService(YomkServer* server) : YomkService(server)
 int ConfigService::init()
 {
     // 安装功能函数
-    installFunc("/load", &ConfigService::loadConfig, "", yomk::url::cfgLoadDesc);
-    installFunc("/get", &ConfigService::getConfig, yomk::msgs::prj::ConfigKey::kName, yomk::url::cfgGetDesc);
-    installFunc("/set", &ConfigService::setConfig, yomk::msgs::prj::ConfigKeyValue::kName, yomk::url::cfgSetDesc);
-    installFunc("/reload", &ConfigService::reloadConfig, "", yomk::url::cfgReloadDesc);
-    installFunc("/version", &ConfigService::version, "", yomk::url::cfgVersionDesc);
+    installFunc("/load", &ConfigService::loadConfig, "", yomk::url::kCfgLoadDesc);
+    installFunc("/get", &ConfigService::getConfig, yomk::msgs::prj::ConfigKey::kTypeName, yomk::url::kCfgGetDesc);
+    installFunc("/set", &ConfigService::setConfig, yomk::msgs::prj::ConfigKeyValue::kTypeName, yomk::url::kCfgSetDesc);
+    installFunc("/reload", &ConfigService::reloadConfig, "", yomk::url::kCfgReloadDesc);
+    installFunc("/version", &ConfigService::version, "", yomk::url::kCfgVersionDesc);
     yomk::log().tag("ConfigService::init").info("install func [ /load /get /set /reload /version ] to", name());
     return 0;
 }
 
-yomk::payload::Response ConfigService::loadConfig(YomkMsgPtr pkg)
+yomk::payload::Response ConfigService::loadConfig(YomkConstMsgPtr msg)
 {
-    // 从 Context 获取配置文件路径
+    // 从 ContextOpts 获取配置文件路径
     auto ctxVal = yomk::ctx().key(CTX_CONFIG_PATH).msg<yomk::msgs::String>().with_default(nullptr).get();
     if (!ctxVal)
         return yomk::payload::Response(yomk::payload::ResStatus::Failed, "config_path not found in context");
@@ -338,45 +388,45 @@ yomk::payload::Response ConfigService::loadConfig(YomkMsgPtr pkg)
     return yomk::payload::Response(yomk::payload::ResStatus::Succeeded, "ok");
 }
 
-yomk::payload::Response ConfigService::getConfig(YomkMsgPtr pkg)
+yomk::payload::Response ConfigService::getConfig(YomkConstMsgPtr msg)
 {
-    auto data = yomk::msgs::unpack<yomk::msgs::prj::ConfigKey>(pkg);
+    auto data = yomk::msgs::unpack<yomk::msgs::prj::ConfigKey>(msg);
     if (!data)
     {
         return {yomk::payload::ResStatus::Failed,
-                std::string("pkg is not ") + yomk::msgs::prj::ConfigKey::kName + ", got '" + yomk::msgs::typeOf(pkg) + "'"};
+                data.error()};
     }
 
-    auto it = m_configMap.find(data->req.key);
+    auto it = m_configMap.find(data->d.key);
     if (it == m_configMap.end())
     {
-        return yomk::payload::Response(yomk::payload::ResStatus::Failed, "key not found: " + data->req.key);
+        return yomk::payload::Response(yomk::payload::ResStatus::Failed, "key not found: " + data->d.key);
     }
 
     return yomk::payload::Response(yomk::payload::ResStatus::Succeeded, "ok", yomk::msgs::String::shared(it->second));
 }
 
-yomk::payload::Response ConfigService::setConfig(YomkMsgPtr pkg)
+yomk::payload::Response ConfigService::setConfig(YomkConstMsgPtr msg)
 {
-    auto data = yomk::msgs::unpack<yomk::msgs::prj::ConfigKeyValue>(pkg);
+    auto data = yomk::msgs::unpack<yomk::msgs::prj::ConfigKeyValue>(msg);
     if (!data)
     {
         return {yomk::payload::ResStatus::Failed,
-                std::string("pkg is not ") + yomk::msgs::prj::ConfigKeyValue::kName + ", got '" + yomk::msgs::typeOf(pkg) + "'"};
+                data.error()};
     }
 
-    m_configMap[data->req.key] = data->req.value;
-    yomk::log().tag("ConfigService::setConfig").info("set ", data->req.key, " = ", data->req.value);
+    m_configMap[data->d.key] = data->d.value;
+    yomk::log().tag("ConfigService::setConfig").info("set ", data->d.key, " = ", data->d.value);
     return yomk::payload::Response(yomk::payload::ResStatus::Succeeded, "ok");
 }
 
-yomk::payload::Response ConfigService::reloadConfig(YomkMsgPtr pkg)
+yomk::payload::Response ConfigService::reloadConfig(YomkConstMsgPtr msg)
 {
     m_configMap.clear();
     return loadConfig(nullptr);
 }
 
-yomk::payload::Response ConfigService::version(YomkMsgPtr pkg)
+yomk::payload::Response ConfigService::version(YomkConstMsgPtr msg)
 {
     // 版本号来自 CMake project() 定义的 VERSION，编译期通过 APP_VERSION 宏注入
     return yomk::payload::Response(yomk::payload::ResStatus::Succeeded, "ok", yomk::msgs::String::shared(std::string(APP_VERSION)));
@@ -586,7 +636,7 @@ struct UserInfo
 ```
 ```cpp
 // ProjectMsg.h
-YOMK_DEFINE_MSG_NS(prj, yomk::payload::prj::UserQuery, UserQuery, req);
+YOMK_DEFINE_MSG_NS(prj, yomk::payload::prj::UserQuery, UserQuery, d);
 YOMK_DEFINE_MSG_NS(prj, yomk::payload::prj::UserInfo, UserInfo, d);
 ```
 
@@ -607,8 +657,8 @@ public:
     virtual int init() override;
 
 private:
-    yomk::payload::Response getUser(YomkMsgPtr pkg);
-    yomk::payload::Response createUser(YomkMsgPtr pkg);
+    yomk::payload::Response getUser(YomkConstMsgPtr msg);
+    yomk::payload::Response createUser(YomkConstMsgPtr msg);
 };
 ```
 
@@ -623,34 +673,34 @@ UserService::UserService(YomkServer* server) : YomkService(server)
 
 int UserService::init()
 {
-    installFunc("/get_user", &UserService::getUser, yomk::msgs::prj::UserQuery::kName, yomk::url::usrGetUserDesc);
-    installFunc("/create_user", &UserService::createUser, yomk::msgs::prj::UserInfo::kName, yomk::url::usrCreateUserDesc);
+    installFunc("/get_user", &UserService::getUser, yomk::msgs::prj::UserQuery::kTypeName, yomk::url::kUsrGetUserDesc);
+    installFunc("/create_user", &UserService::createUser, yomk::msgs::prj::UserInfo::kTypeName, yomk::url::kUsrCreateUserDesc);
     yomk::log().tag("UserService::init").info("install func [ /get_user /create_user ] to", name());
     return 0;
 }
 
-yomk::payload::Response UserService::getUser(YomkMsgPtr pkg)
+yomk::payload::Response UserService::getUser(YomkConstMsgPtr msg)
 {
-    auto query = yomk::msgs::unpack<yomk::msgs::prj::UserQuery>(pkg);
+    auto query = yomk::msgs::unpack<yomk::msgs::prj::UserQuery>(msg);
     if (!query)
     {
         return {yomk::payload::ResStatus::Failed,
-            std::string("pkg is not ") + yomk::msgs::prj::UserQuery::kName + ", got '" + yomk::msgs::typeOf(pkg) + "'"};
+            query.error()};
     }
-    yomk::log().tag("UserService::getUser").info("query user: ", query->req.userId);
+    yomk::log().tag("UserService::getUser").info("query user: ", query->d.userId);
 
     // 业务逻辑...
-    UserInfo info{query->req.userId, "Alice", 25};
+    UserInfo info{query->d.userId, "Alice", 25};
     return yomk::payload::Response(yomk::payload::ResStatus::Succeeded, "ok", yomk::msgs::UserInfo::shared(info));
 }
 
-yomk::payload::Response UserService::createUser(YomkMsgPtr pkg)
+yomk::payload::Response UserService::createUser(YomkConstMsgPtr msg)
 {
-    auto user = yomk::msgs::unpack<yomk::msgs::prj::UserInfo>(pkg);
+    auto user = yomk::msgs::unpack<yomk::msgs::prj::UserInfo>(msg);
     if (!user)
     {
         return {yomk::payload::ResStatus::Failed,
-            std::string("pkg is not ") + yomk::msgs::prj::UserInfo::kName + ", got '" + yomk::msgs::typeOf(pkg) + "'"};
+            user.error()};
     }
     yomk::log().tag("UserService::createUser").info("create user: ", user->d.name);
 
@@ -673,7 +723,7 @@ yomk::payload::Response UserService::createUser(YomkMsgPtr pkg)
 
 ### 5. 启动列表（main.cpp 修改）
 ```cpp
-yomk::server().boot_ptr(new MyBoot(argc, argv, {"/ConfigService", "/UserService"})).run();
+yomk::server().boot(std::make_unique<MyBoot>(std::vector<std::string>{"/ConfigService", "/UserService"})).run();
 ```
 
 ### 6. CMakeLists.txt 添加源文件
@@ -688,11 +738,11 @@ add_executable(${PROJECT_NAME}
 
 ---
 
-## 示例2：Context Checker/Monitor
+## 示例2：ContextOpts Checker/Monitor
 
 ```cpp
 // 检查函数：只允许非空字符串
-yomk::payload::CheckStatus nonEmptyChecker(const yomk::payload::Context& ctx)
+yomk::payload::CheckStatus nonEmptyChecker(const yomk::payload::ContextOpts& ctx)
 {
     auto val = yomk::msgs::unpack<yomk::msgs::String>(ctx.value);
     if (!val || val->d.empty())
@@ -701,7 +751,7 @@ yomk::payload::CheckStatus nonEmptyChecker(const yomk::payload::Context& ctx)
 }
 
 // 监控函数：记录变更（仅通知发生了一次 set，回传该次键值快照）
-void changeLogger(const yomk::payload::Context& ctx)
+void changeLogger(const yomk::payload::ContextOpts& ctx)
 {
     auto val = yomk::msgs::unpack<yomk::msgs::String>(ctx.value);
     if (!val)
@@ -723,8 +773,12 @@ yomk::ctx().group("main").monitor().enable();
 yomk::ctx().key("config").value(yomk::msgs::String::shared("new_value")).set();  // 通过检查并触发监控
 yomk::ctx().key("config").value(yomk::msgs::String::shared("")).set();            // 被拒绝（Failed "set context key '{k}' rejected by checker"）
 
-// 类型化读（只读快照；未命中回退 with_default 的默认值）
-auto val = yomk::ctx().key("config").msg<yomk::msgs::String>().with_default(nullptr).get();
+// 类型化读（零拷贝只读快照；未命中回退 with_default 的默认值）
+auto val = yomk::ctx().key("config").msg<yomk::msgs::String>().with_default(nullptr).get();  // shared_ptr<const String>
+
+// 读-改-写（值语义）：get_copy() 取独立副本，改完 set 提交；改副本不会写穿存储
+auto copy = yomk::ctx().key("config").msg<yomk::msgs::String>().get_copy();
+if (copy) { copy->d = "patched"; yomk::ctx().key("config").value(copy).set(); }
 ```
 
 checker/monitor 使用**服务成员函数**时必须弱绑定，直接用 `weakFunc(&Class::Method)`（按目标类型自动适配），服务删除后 checker 默认放行、monitor 丢弃：
@@ -743,7 +797,7 @@ int MyService::init() {
 
 - **共同语义**：
   - monitor 仅通知发生了一次 set 事件，并回传该次 set 的键值快照——**不保证快照是最新值**；快照仅回调期有效，需留存请在回调内拷贝 ctx。
-  - **值对象一经 set 发布即只读**：get/monitor 拿到的都别名同一对象；改动请构造新对象再 `.set()`，勿原地修改（否则与并发读竞争、可能崩溃）。
+  - **值对象一经 set 发布即不可变**：`get()` 返回 `shared_ptr<const T>`、monitor 回调收到的是入库 clone 快照，类型系统上即无法原地修改；需要修改请 `get_copy()` 拿独立副本，改完 `.value(copy).set()` 提交。调用方在 set/create 之后继续改写自己的句柄也不影响存储（写时 clone 入表）。`clone()`/入库快照走**载荷拷贝构造**：值成员天然隔离，裸指针/句柄成员浅拷贝共享底层，需深拷贝时先在载荷上自定义拷贝构造/拷贝赋值（见 docs/YomkMsg.md「载荷拷贝语义」）。
   - 需最新值请在回调内用 `.msg<T>().with_default(...).get()` 重读；校验/拒绝请用 checker，勿用 monitor。
 - **同步（默认，`.async()` 省略或 false）**：
   - 在 set 调用线程上锁外内联执行、通知及时；顺序 set 下按调用序通知，**并发 set 下不保证跨线程顺序**。
@@ -752,26 +806,26 @@ int MyService::init() {
   - 在 set 写锁内投入该组自持的单线程监控池、set 返回后延迟执行；**入队序=提交序 ⇒ 恒按 set 提交序送达（并发 set 亦然）**，随服务 deinit / `yomk::server().shutdown()` 排空停止、不丢。
   - 适合耗时回调（跨服务/落盘/通知）解耦；池线程迭代执行、平栈不溢出，**更适合会在回调内再 set 的状态机/级联回写**（仍需保证收敛，否则任务自续活锁）。
 
-> 提示：正式工程建议 Context key 用 typedefine 常量定义（示例0 的 `CTX_CONFIG_PATH` 即范例），避免散落的裸字符串。
+> 提示：正式工程建议 ContextOpts key 用 typedefine 常量定义（示例0 的 `CTX_CONFIG_PATH` 即范例），避免散落的裸字符串。
 
-## 示例3：EventLoop 异步事件处理
+## 示例3：EventLoopOpts 异步事件处理
 
 ```cpp
 // 事件处理函数
-yomk::payload::Response taskHandler(YomkMsgPtr pkg)
+yomk::payload::Response taskHandler(YomkConstMsgPtr msg)
 {
-    auto taskData = yomk::msgs::unpack<yomk::msgs::String>(pkg);
+    auto taskData = yomk::msgs::unpack<yomk::msgs::String>(msg);
     if (!taskData)
     {
         return {yomk::payload::ResStatus::Failed,
-            std::string("pkg is not ") + yomk::msgs::String::kName + ", got '" + yomk::msgs::typeOf(pkg) + "'"};
+            taskData.error()};
     }
     yomk::log().tag("TaskHandler").debug("processing in thread: ", std::this_thread::get_id());
     return {yomk::payload::ResStatus::Succeeded, "task done"};
 }
 
 // 启动事件循环（handle_fn = 循环默认处理函数；msg_name 可加声明期望类型，仅内省元数据）
-yomk::event_loop().loop("worker_loop").handle_fn(taskHandler).msg_name(yomk::msgs::String::kName).start();
+yomk::event_loop().loop("worker_loop").handle_fn(taskHandler).msg_name(yomk::msgs::String::kTypeName).start();
 
 // 异步投递（走默认处理函数；tag 可选，仅内省可见）
 yomk::event_loop().msg(yomk::msgs::String::shared("task_1")).loop("worker_loop").post();
@@ -779,16 +833,24 @@ yomk::event_loop().msg(yomk::msgs::String::shared("task_tagged")).loop("worker_l
 
 // 单次事件指定临时处理器（优先于默认处理函数）
 yomk::event_loop().msg(yomk::msgs::String::shared("task_2")).loop("worker_loop")
-    .handle_fn([](YomkMsgPtr pkg) { return yomk::payload::Response{yomk::payload::ResStatus::Succeeded, "one-shot done"}; })
+    .handle_fn([](YomkConstMsgPtr msg) { return yomk::payload::Response{yomk::payload::ResStatus::Succeeded, "one-shot done"}; })
     .post();
 
-// 同步投递（阻塞等待事件执行完成；返回 ResStatus 仅表示受理/完成状态，
-// 执行结果体现在处理函数内部——取回结果写共享 Context 或在处理函数内回调投递）
-yomk::payload::ResStatus rs = yomk::event_loop().msg(yomk::msgs::String::shared("task_3"))
-                                  .loop("worker_loop").post_wait();
+// 异步取结果：on_done 回调在事件执行完毕后调用一次，参数即处理函数的 Response
+// 回调在循环线程执行：只做轻量处理、不得阻塞、不得在回调内对同一循环 post_wait/stop/destroy，
+// 捕获对象生命周期须覆盖执行（成员函数用 weakFunc），且不得与 post_wait() 同时使用
+yomk::event_loop().msg(yomk::msgs::String::shared("task_3")).loop("worker_loop")
+    .on_done([](yomk::payload::Response result) {
+        // 轻量处理 result.status / result.msg（异常与销毁丢弃也经此以 Failed 终结）
+    })
+    .post();
+
+// 同步投递：阻塞等待执行完成，返回值即处理函数的执行结果（status/msg/data 原样透传，语义同 request()）
+yomk::payload::Response result = yomk::event_loop().msg(yomk::msgs::String::shared("task_4"))
+                                     .loop("worker_loop").post_wait();
 
 // 内省：状态 + 队列头 5 条 tag 采样
-yomk::event_loop().loop("worker_loop").tag_count(5).get_info();
+yomk::event_loop().loop("worker_loop").tag_count(5).info();
 
 // 停止：仅退出工作线程，未执行的排队事件保留在队列（再次 start() 续跑，事件不丢失；
 // 注意同名 start() 复用既有实例，本次累积的 handle_fn/msg_name 不生效）
@@ -798,19 +860,19 @@ yomk::event_loop().loop("worker_loop").stop();
 yomk::event_loop().loop("worker_loop").destroy();
 ```
 
-失败契约：循环不存在 `Failed` "event loop '{n}' does not exist"；已停止（未销毁）时投递 `Failed` "event loop '{n}' not running, post rejected"（post_wait 同款 "...post wait rejected"）。
+失败契约：循环不存在 `Failed` "event loop '{n}' does not exist"；已停止（未销毁）时投递 `Failed` "event loop '{n}' not running, post rejected"（post_wait 同款 "...post wait rejected"）；`destroy()` 丢弃在队事件时等待者 / 回调收到 `Failed` "event loop destroyed, pending event discarded"；处理函数抛异常收敛为 `Failed` "event handler threw: <what>"（循环继续存活）；`.on_done()` 与 `post_wait()` 互斥（同时设置返回 `Invalid` 且不发请求）。
 
 ## 示例4：FunctionPool 公共函数池
 
 ```cpp
 // 定义公共函数
-yomk::payload::Response validateAmount(YomkMsgPtr pkg)
+yomk::payload::Response validateAmount(YomkConstMsgPtr msg)
 {
-    auto amountStr = yomk::msgs::unpack<yomk::msgs::String>(pkg);
+    auto amountStr = yomk::msgs::unpack<yomk::msgs::String>(msg);
     if (!amountStr)
     {
         return {yomk::payload::ResStatus::Failed,
-            std::string("pkg is not ") + yomk::msgs::String::kName + ", got '" + yomk::msgs::typeOf(pkg) + "'"};
+            amountStr.error()};
     }
     double amount = std::stod(amountStr->d);
     if (amount <= 0)
@@ -819,7 +881,7 @@ yomk::payload::Response validateAmount(YomkMsgPtr pkg)
 }
 
 // 注册（msg_name/description 可省略，仅内省元数据）+ 调用（阻塞至函数执行完成）
-yomk::fn_pool().fn_name("validate_amount").fn(validateAmount).msg_name(yomk::msgs::String::kName).install();
+yomk::fn_pool().fn_name("validate_amount").fn(validateAmount).msg_name(yomk::msgs::String::kTypeName).install();
 yomk::payload::Response resp = yomk::fn_pool().fn_name("validate_amount").msg(yomk::msgs::String::shared("100.5")).call();
 
 // 同名重复 install 即运行时热替换，无需先注销（返回 Succeeded）
@@ -845,14 +907,30 @@ void MyService::deinit() {
 
 ## 示例5：服务内省（调试）
 
-内省类型元数据由 installFunc 第三参声明（引用 `T::kName`、禁手写）、函数说明由第四参声明（自由字符串，仅作内省元数据，不参与运行时校验）：
+内省类型元数据由 installFunc 第三参声明（引用 `T::kTypeName`、禁手写）、函数说明由第四参声明（多行五章节块，仅作内省元数据，不参与运行时校验）：
 
 ```cpp
 int DemoService::init()
 {
-    installFunc("/with_type", &DemoService::withType, yomk::msgs::String::kName);  // 内省可见类型 String
-    installFunc("/with_desc", &DemoService::withType, yomk::msgs::String::kName, "对函数的说明");  // 四参：内省可见类型 + 说明
-    installFunc("/no_type", &DemoService::noType, "", "Semantic: 无类型演示端点");  // 不声明类型，内省无类型
+    installFunc("/with_type", &DemoService::withType, yomk::msgs::String::kTypeName);  // 内省可见类型 String
+    installFunc("/with_desc", &DemoService::withType, yomk::msgs::String::kTypeName, "对函数的说明");  // 四参：内省可见类型 + 说明
+    // 四参说明按五章节填写（某章节无内容时保留标题、正文留空）
+    installFunc("/no_type", &DemoService::noType, "", R"(
+# Overview
+无类型演示端点：不声明期望消息类型，内省 msgName 为空串。
+
+# Inputs
+无（不带请求包）。
+
+# Outputs
+data 无负载，msg "ok"。
+
+# Behavior
+同步纯读；幂等。
+
+# Notes
+仅演示内省元数据，无实际业务。
+)");  // 不声明类型，内省无类型
     return 0;
 }
 
@@ -860,15 +938,15 @@ int DemoService::init()
 yomk::payload::Response resp = yomk::srv_info().services();
 auto arr = yomk::msgs::unpack<yomk::msgs::StringArray>(resp.data);  // arr->d: ["/DemoService", "/YomkServerInfo", ...]
 
-// 指定服务的函数清单（FuncInfoList 结构化清单：funcName/msgName/description，msg 恒 "ok"）
+// 指定服务的函数清单（FunctionEntryInfoList 结构化清单：funcName/msgName/description，msg 恒 "ok"）
 resp = yomk::srv_info().srv_name("/DemoService").functions();
 
-// 单函数元信息（结构化 FuncInfo 包，msg 恒 "ok"）
-resp = yomk::srv_info().fn_url("/DemoService/with_type").get_info();  // Succeeded，msgName = "String"
-resp = yomk::srv_info().fn_url("/DemoService/with_desc").get_info();  // Succeeded，msgName = "String"，description = "对函数的说明"
-resp = yomk::srv_info().fn_url("/DemoService/not_exist").get_info();  // Failed
+// 单函数元信息（结构化 FunctionEntryInfo 包，msg 恒 "ok"）
+resp = yomk::srv_info().fn_url("/DemoService/with_type").info();  // Succeeded，msgName = "String"
+resp = yomk::srv_info().fn_url("/DemoService/with_desc").info();  // Succeeded，msgName = "String"，description = "对函数的说明"
+resp = yomk::srv_info().fn_url("/DemoService/not_exist").info();  // Failed
 
-// 全量拓扑（ServerServiceInfoList 层级包：serviceName 服务名 + funcs 函数元信息列表）
+// 全量拓扑（ServiceInfoList 层级包：serviceName 服务名 + funcs 函数元信息列表）
 resp = yomk::srv_info().all();
 ```
 
@@ -884,11 +962,11 @@ yomk::ctx().key("str_key").monitor_fn(myMonitor).async(true).apply();
 // 键名清单（StringArray；末位可选组名，缺省 main）
 yomk::payload::Response resp = yomk::ctx().keys();                // arr->d: ["str_key"]
 
-// 单键元信息：结构化 ContextKeyInfo 包（key/typeName/checkerOn/monitorCount/asyncMonitorCount/group，msg 恒 "ok"）
+// 单键元信息：结构化 ContextEntryInfo 包（key/typeName/enableChecker/monitorCount/asyncMonitorCount/group，msg 恒 "ok"）
 resp = yomk::ctx().key("str_key").info();     // Succeeded
 resp = yomk::ctx().key("not_exist").info();   // Failed
 
-// 组名清单（StringArray）与跨组聚合（ContextGroupInfoList：组名 groupName + 该组全部键元信息 keys）
+// 组名清单（StringArray）与跨组聚合（ContextGroupInfoList：组名 groupName + 组级开关 checkerEnabled/monitorEnabled + 该组全部键元信息 keys）
 resp = yomk::ctx().groups();
 resp = yomk::ctx().all();
 ```
@@ -897,25 +975,25 @@ resp = yomk::ctx().all();
 
 ### EventLoop 模块内省
 
-Event 可携带 tag 标记（`post` 链上 `.tag(t)` 可选，缺省空）；启动时可用 `.msg_name(yomk::msgs::String::kName)` 声明默认处理函数期望的消息类型（引用 T::kName 禁手写，仅内省元数据）：
+Event 可携带 tag 标记（`post` 链上 `.tag(t)` 可选，缺省空）；启动时可用 `.msg_name(yomk::msgs::String::kTypeName)` 声明默认处理函数期望的消息类型（引用 T::kTypeName 禁手写，仅内省元数据）：
 
 ```cpp
 yomk::event_loop().loop("loop_a").start();
-yomk::event_loop().loop("loop_b").handle_fn(defaultHandle).msg_name(yomk::msgs::String::kName).start();
+yomk::event_loop().loop("loop_b").handle_fn(defaultHandle).msg_name(yomk::msgs::String::kTypeName).start();
 
 // 投递事件时可选打 tag（仅内省标记，不参与路由/处理）
 yomk::event_loop().msg(yomk::msgs::String::shared("data")).loop("loop_a").handle_fn(myHandle).tag("tag1").post();
 
 // 循环名清单（StringArray 字典序）
-yomk::payload::Response resp = yomk::event_loop().list();   // arr->d: ["loop_a", "loop_b"]
+yomk::payload::Response resp = yomk::event_loop().loops();   // arr->d: ["loop_a", "loop_b"]
 
-// 单循环元信息：EventLoopInfo（loopName/running/pending/hasDefaultFunc/msgName/nextTags）
+// 单循环元信息：EventLoopEntryInfo（loopName/running/pendingCount/hasDefaultHandleFunc/msgName/nextTags）
 // nextTags 存原值取 n 条（队列不足 n 时全部列出），n 缺省 3；msg 恒 "ok"
-resp = yomk::event_loop().loop("loop_a").get_info();
-resp = yomk::event_loop().loop("loop_a").tag_count(5).get_info();
-resp = yomk::event_loop().loop("not_exist").get_info();     // Failed
+resp = yomk::event_loop().loop("loop_a").info();
+resp = yomk::event_loop().loop("loop_a").tag_count(5).info();
+resp = yomk::event_loop().loop("not_exist").info();     // Failed
 
-// 全量循环元信息（EventLoopInfoList，元素为单查同款）
+// 全量循环元信息（EventLoopEntryInfoList，元素为单查同款）
 resp = yomk::event_loop().all();
 ```
 
@@ -926,18 +1004,18 @@ resp = yomk::event_loop().all();
 注册时可用 `.msg_name(m)` 声明期望消息类型、`.description(d)` 追加函数说明（与 installFunc 第三/四参同款语义，仅内省元数据）：
 
 ```cpp
-yomk::fn_pool().fn_name("func_a").fn(funcA).msg_name(yomk::msgs::String::kName).install();
-yomk::fn_pool().fn_name("func_desc").fn(funcA).msg_name(yomk::msgs::String::kName).description("函数说明").install();
+yomk::fn_pool().fn_name("func_a").fn(funcA).msg_name(yomk::msgs::String::kTypeName).install();
+yomk::fn_pool().fn_name("func_desc").fn(funcA).msg_name(yomk::msgs::String::kTypeName).description("函数说明").install();
 yomk::fn_pool().fn_name("func_b").fn(funcB).install();
 
 // 注册函数名清单（StringArray）
-yomk::payload::Response resp = yomk::fn_pool().list();     // arr->d: ["func_a", "func_b", "func_desc"]
+yomk::payload::Response resp = yomk::fn_pool().fn_names();     // arr->d: ["func_a", "func_b", "func_desc"]
 
-// 单函数元信息（结构化 FuncInfo 包，msg 恒 "ok"；未注册 Failed）
-resp = yomk::fn_pool().fn_name("func_a").get_info();       // funcName="func_a" msgName="String"
-resp = yomk::fn_pool().fn_name("not_exist").get_info();    // Failed
+// 单函数元信息（结构化 FunctionEntryInfo 包，msg 恒 "ok"；未注册 Failed）
+resp = yomk::fn_pool().fn_name("func_a").info();       // funcName="func_a" msgName="String"
+resp = yomk::fn_pool().fn_name("not_exist").info();    // Failed
 
-// 全量函数元信息（FuncInfoList）
+// 全量函数元信息（FunctionEntryInfoList）
 resp = yomk::fn_pool().all();
 ```
 
@@ -950,20 +1028,20 @@ yomk::log_mgr().dir("/tmp").file("info_logger").create();          // 创建文�
 yomk::log().tag("auto_logger").info("hello");  // tag 即控制台日志器名：按需自动创建并显示 [auto_logger]
 
 // 日志器名清单：按类型查询（StringArray，纯名、字典序）
-yomk::payload::Response resp = yomk::log_mgr().console().list();
+yomk::payload::Response resp = yomk::log_mgr().console().loggers();
 // arr->d: ["auto_logger", "main"]（main 为框架预创建的默认日志器）
-resp = yomk::log_mgr().file().list();
+resp = yomk::log_mgr().file().loggers();
 // arr->d: ["info_logger"]
 
-// 单器状态（LoggerInfo：loggerName/type/dir，msg 恒 "ok"；两表允许同名，须按类型精确单查）
-resp = yomk::log_mgr().console("main").get_info();       // Succeeded，type="console"，dir 空串
-resp = yomk::log_mgr().file("info_logger").get_info();   // Succeeded，type="file"，dir="/tmp"
-resp = yomk::log_mgr().console("not_exist").get_info();  // Failed
+// 单器状态（LoggerEntryInfo：loggerName/type/dir，msg 恒 "ok"；两表允许同名，须按类型精确单查）
+resp = yomk::log_mgr().console("main").info();       // Succeeded，type="console"，dir 空串
+resp = yomk::log_mgr().file("info_logger").info();   // Succeeded，type="file"，dir="/tmp"
+resp = yomk::log_mgr().console("not_exist").info();  // Failed
 
-// 全量清单（LoggerInfoList，每条内嵌 LoggerState 状态段=逐器门控层真值 + proxyOn 报对应侧代理态）
+// 全量清单（LoggerEntryInfoList，每条内嵌 LoggerStatus 状态段=逐器门控层真值 + proxyOn 报对应侧代理态）
 resp = yomk::log_mgr().all();
 
-// 全局主闸状态单查（LoggerState：六级别开关 + proxyOn；独立于逐器门控层，两层归因）
+// 全局主闸状态单查（LoggerStatus：六级别开关 + proxyOn；独立于逐器门控层，两层归因）
 resp = yomk::log_mgr().console().status();   // 控制台侧主闸 + 控制台代理态
 resp = yomk::log_mgr().file().status();      // 文件侧主闸 + 文件代理态（两套独立）
 
@@ -975,34 +1053,34 @@ yomk::log_mgr().console("auto_logger").level(yomk::payload::LogLevel::Info).enab
 ## 示例6：文件日志与门控/代理
 
 ```cpp
-// 创建文件日志器（.dir() 须先于 .file() 累积），再经 to_sink 写入，最后显式刷盘
+// 创建文件日志器（.dir() 须先于 .file() 累积），再经 to_file 写入，最后显式刷盘
 yomk::log_mgr().dir("./logs").file("app").create();
-yomk::log().to_sink("app").info("Application started");
-yomk::log().to_sink("app").tag("Security").warn("Suspicious activity");   // .tag 可与 to_sink 叠加
+yomk::log().to_file("app").info("Application started");
+yomk::log().to_file("app").tag("Security").warn("Suspicious activity");   // .tag 可与 to_file 叠加
 yomk::log_mgr().file("app").flush();
 
 // 文件门控两级 AND：无具名 = 全局主闸，具名 = 仅该日志器（未命中 Failed 不惰性创建）
 yomk::log_mgr().file("app").level(yomk::payload::LogLevel::Info).disable();
-yomk::log().to_sink("app").info("hidden while off");    // 被门控吞掉，缓冲无此行
+yomk::log().to_file("app").info("hidden while off");    // 被门控吞掉，缓冲无此行
 yomk::log_mgr().file("app").level(yomk::payload::LogLevel::Info).enable();
 
 // 删除日志器：同名 console/file 两表一并清除（均无命中才 Failed）；移除时析构自动落盘，
 // 但不删除磁盘上的 .log 文件（数据保全，清理归调用方）
-yomk::payload::Response del = yomk::log_mgr().file("app").remove();   // Succeeded, msg: "deleted console:0 file:1"
+yomk::payload::Response del = yomk::log_mgr().file("app").remove();   // Succeeded, msg: "removed console:0 file:1"
 yomk::log_mgr().file("app").remove();                                 // Failed, msg: "logger 'app' not found"
 // 注：默认日志器 "main" 无特殊保护，删除后下次写控制台日志惰性重建
 
 // 控制台日志代理
-bool myLogProxy(const yomk::payload::Log& log)
+bool myLogProxy(const yomk::payload::LogOpts& log)
 {
-    std::cout << "[" << log.logger << "] " << log.log << std::endl;
+    std::cout << "[" << log.loggerName << "] " << log.content << std::endl;
     return false;   // 消费该条，不再走框架默认输出
 }
 yomk::log_mgr().console().proxy(myLogProxy).apply();
 yomk::log_mgr().console().proxy(nullptr).apply();   // 卸载代理恢复默认输出；内省状态段 proxyOn 随之回 false
 
 // 文件日志代理：与控制台代理相互独立，false 拦截该条不落盘、true 穿透默认落盘
-yomk::log_mgr().file().proxy([](const yomk::payload::Log& log) {
+yomk::log_mgr().file().proxy([](const yomk::payload::LogOpts& log) {
     return log.level != yomk::payload::LogLevel::Debug;   // 拦截 DEBUG 不落盘，其余放行
 }).apply();
 yomk::log_mgr().file().proxy(nullptr).apply();
@@ -1052,16 +1130,48 @@ ExtensionName/
 // /ExtensionService/* 扩展服务 URL 常量：与 SDK 内置模块同风格（参考 yomk/fn_pool/YomkFunctionPoolUrl.h），
 // inline constexpr std::string_view 编译期常量，请求链全程 string_view 透传，调用路径零堆分配。
 // yomk::url::ext 为扩展子命名空间：扩展的 url 常量落各自子命名空间，不占 yomk::url 根；
-// 域已由命名空间表达，常量名不再自我前缀（version 而非 extVersion）。
+// 常量名一律 k 前缀 + PascalCase：域已由命名空间表达，不再自我前缀（kVersion 而非 kExtVersion）；
+// 语义描述常量取同名 + Desc（kVersionDesc）。规范见 docs/yomk命名原则.md §1.4 / §5。
 namespace yomk::url::ext
 {
-// /ExtensionService/*（语义描述与 URL 常量同置：installFunc 第四参引用 versionDesc）
-inline constexpr std::string_view version = "/ExtensionService/version";
-inline constexpr const char* versionDesc = R"(
-Semantic: 返回扩展版本号
-Returns: data 为 String 包（"extension v<版本号>"）
-Idempotent: true
-SideEffect: 无（纯读）
+// /ExtensionService/*（语义描述与 URL 常量集中置放：URL 集中在前、Desc 集中在后，按序一一对应）
+inline constexpr std::string_view kVersion = "/ExtensionService/version";
+inline constexpr std::string_view kEcho = "/ExtensionService/echo";
+
+// 语义描述常量：与上方 URL 常量按序一一对应（installFunc 第四参引用；格式惯例见 docs/YomkServer.md「内省描述惯例」）
+inline constexpr const char* kVersionDesc = R"(
+# Overview
+返回扩展版本号，用于确认当前加载的扩展构建版本。
+
+# Inputs
+无（不带请求包）。
+
+# Outputs
+data 为 String 包（"extension v<版本号>"，版本号由编译期 EXTENSION_VERSION 注入），msg "ok"。
+
+# Behavior
+同步纯读，不修改任何状态；幂等。
+
+# Notes
+无失败分支。
+)";
+
+inline constexpr const char* kEchoDesc = R"(
+# Overview
+原样回显请求文本，用于演示扩展的带包请求往返（自定义消息收发与解包校验）。
+
+# Inputs
+data 为 ExtEchoReq 包（d.text 为待回显文本）。
+
+# Outputs
+成功：data 为 ExtEchoRsp 包（d.text 与请求一致），msg "ok"；
+失败：data 为空，msg 为解包失败原因（"msg is not yomk::msgs::ext::ExtEchoReq, got '<实际类型>'"）。
+
+# Behavior
+同步纯读，不修改任何状态；对合法 ExtEchoReq 幂等。
+
+# Notes
+分发期不校验消息类型，错型/空包由本函数 unpack 判空兜错回 Failed。
 )";
 }  // namespace yomk::url::ext
 ```
@@ -1074,15 +1184,19 @@ SideEffect: 无（纯读）
 #include "yomk/server/YomkServerPayload.h"
 
 // Extension 扩展专属载荷（namespace yomk::payload::ext，扩展专属子命名空间，不占 yomk::payload 根）。
-// 模板自带示例载荷 ExtTask（当前业务未使用，仅作形态示例，新增业务时替换之）；
-// 新增业务数据结构在此定义，形态参考 yomk/fn_pool/YomkFunctionPoolPayload.h：
+// 扩展业务的数据结构在此定义，形态参考 yomk/fn_pool/YomkFunctionPoolPayload.h：
+// 模板自带 echo 业务的一对请求/应答载荷，均被 ExtensionService 实际使用；新增业务在此按同形式追加。
 //
 namespace yomk::payload::ext
 {
-struct ExtTask
+struct ExtEchoReq
 {
-    std::string taskName;
-    YomkMsgPtr pkg;
+    std::string text;
+};
+
+struct ExtEchoRsp
+{
+    std::string text;
 };
 }  // namespace yomk::payload::ext
 ```
@@ -1096,28 +1210,32 @@ struct ExtTask
 
 // Extension 扩展专属消息包（成员名均为 d，与 SDK 各 Yomk{Module}Msg.h 同一设计）。
 // 消息经 YOMK_DEFINE_MSG_NS 声明：类落 yomk::msgs::ext 子命名空间（不占 yomk::msgs 根），
-// kName 为全限定 "yomk::msgs::ext::ExtTask"，命名空间隔离与运行期类型 ID 唯一由同一机制保证。
-// 模板自带示例消息 ExtTask（与示例载荷 ExtTask 配套，仅作形态示例，新增业务时替换之），
+// kTypeName 为全限定 "yomk::msgs::ext::ExtEchoReq"，命名空间隔离与运行期类型 ID 唯一由同一机制保证。
+// 各处声明的期望消息类型名（installFunc 第三参 / unpack 期望类型）一律引用 T::kTypeName，禁止手写消息名字符串。
+// 模板自带 echo 业务的一对请求/应答消息（与同名载荷配套，installFunc/unpack/应答构造均在用），
 // 新增业务消息在此按同形式追加，参考 yomk/fn_pool/YomkFunctionPoolMsg.h：
 //
-YOMK_DEFINE_MSG_NS(ext, yomk::payload::ext::ExtTask, ExtTask, d);
+YOMK_DEFINE_MSG_NS(ext, yomk::payload::ext::ExtEchoReq, ExtEchoReq, d);
+YOMK_DEFINE_MSG_NS(ext, yomk::payload::ext::ExtEchoRsp, ExtEchoRsp, d);
 ```
 
 ### include/extension/ExtensionApi.h
 ```cpp
 #pragma once
+#include "ExtensionMsg.h"
 #include "ExtensionPayload.h"
 #include "ExtensionUrl.h"
 #include "yomk/server/YomkServerApi.h"
 
 // Extension 模块 API 头（四件套之 Api，与 SDK 各 Yomk{Module}Api.h 同一链式域入口设计）。
 // 设计约定：
-// 1. Api 头是模块自己的 API，只写本模块业务的终结方法（模板仅 version()），
+// 1. Api 头是模块自己的 API，只写本模块业务的终结方法（模板为 version() 与 echo(req)），
 //    不重复封装通用请求链（url/msg/request 归 yomk::server()）；
 // 2. 也可以完全不写 API 方法，但须在本文件注释写清统一调用方式及 url 的功能作用，
-//    如：yomk::server().url(yomk::url::ext::version).request() —— version 即 /ExtensionService/version 版本查询；
-// 3. 请求一律优先使用统一请求接口 yomk::server().url(<url>).request()，
-//    扩展终结方法只是其上的薄封装（如 yomk::ext().version()），屏蔽裸 URL、不另造请求通道。
+//    如：yomk::server().url(yomk::url::ext::kVersion).request() —— version 即 /ExtensionService/version 版本查询；
+//    yomk::server().url(yomk::url::ext::kEcho).msg(<msg>).request() —— echo 即 /ExtensionService/echo 回显；
+// 3. 请求一律优先使用统一请求接口 yomk::server().url(<url>).msg(<msg>).request()，
+//    扩展终结方法只是其上的薄封装（如 yomk::ext().version()、yomk::ext().echo(req)），屏蔽裸 URL、不另造请求通道。
 // Builder 落 yomk::detail::ext 子命名空间，域入口 yomk::ext() 保持不变。
 namespace yomk::detail::ext
 {
@@ -1130,7 +1248,17 @@ public:
      */
     yomk::payload::Response version()
     {
-        return yomk::server().url(yomk::url::ext::version).request();
+        return yomk::server().url(yomk::url::ext::kVersion).request();
+    }
+
+    /**
+     * @brief 回显终结
+     * @param req 回显请求载荷（原样回显 d.text）
+     * @return Response 应答包; 成功 data 为 ExtEchoRsp，错型/空包回 Failed; 未初始化返回 Invalid
+     */
+    yomk::payload::Response echo(const yomk::payload::ext::ExtEchoReq& req)
+    {
+        return yomk::server().url(yomk::url::ext::kEcho).msg(yomk::msgs::ext::ExtEchoReq::shared(req)).request();
     }
 };
 }  // namespace yomk::detail::ext
@@ -1167,7 +1295,8 @@ public:
     virtual int init() override;
 
 private:
-    yomk::payload::Response version(YomkMsgPtr pkg);
+    yomk::payload::Response version(YomkConstMsgPtr msg);
+    yomk::payload::Response echo(YomkConstMsgPtr msg);
 };
 }  // namespace yomk::service::ext
 ```
@@ -1178,6 +1307,8 @@ private:
 
 #include "extension/ExtensionService.h"
 
+#include "extension/ExtensionApi.h"
+
 namespace yomk::service::ext
 {
 ExtensionService::ExtensionService(YomkServer* server) : YomkService(server)
@@ -1187,15 +1318,28 @@ ExtensionService::ExtensionService(YomkServer* server) : YomkService(server)
 
 int ExtensionService::init()
 {
-    installFunc("/version", &ExtensionService::version, "", yomk::url::ext::versionDesc);
-    yomk::log().tag("ExtensionService::init").info("install func [ /version ] to", name());
+    installFunc("/version", &ExtensionService::version, "", yomk::url::ext::kVersionDesc);
+    installFunc("/echo", &ExtensionService::echo, yomk::msgs::ext::ExtEchoReq::kTypeName, yomk::url::ext::kEchoDesc);
+    yomk::log().tag("ExtensionService::init").info("install func [ /version /echo ] to", name());
     return 0;
 }
 
-yomk::payload::Response ExtensionService::version(YomkMsgPtr pkg)
+yomk::payload::Response ExtensionService::version(YomkConstMsgPtr msg)
 {
     std::string version = "extension v" EXTENSION_VERSION;
     return yomk::payload::Response(yomk::payload::ResStatus::Succeeded, "ok", yomk::msgs::String::shared(version));
+}
+
+yomk::payload::Response ExtensionService::echo(YomkConstMsgPtr msg)
+{
+    // 分发期不校验消息类型，错型/空包由 unpack 判空在此兜错回 Failed
+    auto req = yomk::msgs::unpack<yomk::msgs::ext::ExtEchoReq>(msg);
+    if (!req)
+    {
+        return yomk::payload::Response(yomk::payload::ResStatus::Failed, req.error());
+    }
+    return yomk::payload::Response(yomk::payload::ResStatus::Succeeded, "ok",
+        yomk::msgs::ext::ExtEchoRsp::shared(yomk::payload::ext::ExtEchoRsp{req->d.text}));
 }
 }  // namespace yomk::service::ext
 ```
@@ -1219,7 +1363,7 @@ message(STATUS "ExtensionName libraries: ${ExtensionName_LIBRARIES}")
 add_executable(TestExtensionName TestExtensionName.cpp)
 target_link_libraries(TestExtensionName PRIVATE ExtensionName::ExtensionName YomkServer::YomkServer)
 
-# 测试程序仅供扩展开发验证使用，仅编译到 test/build/，不随扩展安装
+# 测试程序仅供扩展开发验证使用，仅编译到扩展根构建树的 build/test/，不随扩展安装
 ```
 
 ### test/TestExtensionName.cpp
@@ -1228,46 +1372,109 @@ target_link_libraries(TestExtensionName PRIVATE ExtensionName::ExtensionName Yom
 #include <yomk/extension/ExtensionService.h>
 #include <yomk/server/YomkServerApi.h>
 
+#include <atomic>
+#include <chrono>
 #include <iostream>
+#include <string>
+#include <thread>
 
 using namespace yomk::payload;
 
 static int g_pass = 0;
 static int g_fail = 0;
 
+static void check(bool ok, const std::string& name, const std::string& detail)
+{
+    if (ok)
+    {
+        std::cout << "[PASS] " << name << ": " << detail << std::endl;
+        g_pass++;
+    }
+    else
+    {
+        std::cout << "[FAIL] " << name << ": " << detail << std::endl;
+        g_fail++;
+    }
+}
+
 int main(int argc, char* argv[])
 {
     yomk::server().init();
 
+    // 注册 ExtensionService（扩展服务需先注册才能使用；实例所有权移交 server）
     yomk::server().srv<yomk::service::ext::ExtensionService>().create();
 
-    // 测试版本查询（url 常量见 ExtensionUrl.h，经 ExtensionApi.h 已引入）
-    yomk::payload::Response resp = yomk::server().url(yomk::url::ext::version).request();
-    if (resp.status == yomk::payload::ResStatus::Succeeded)
+    // 1. 无包同步请求：裸 URL 常量 + unpack String（url 常量见 ExtensionUrl.h，经 ExtensionApi.h 已引入）
+    Response resp = yomk::server().url(yomk::url::ext::kVersion).request();
+    if (resp.status == ResStatus::Succeeded)
     {
         auto version = yomk::msgs::unpack<yomk::msgs::String>(resp.data);
-        std::cout << "[PASS] version: " << version->d << std::endl;
-        g_pass++;
+        check(static_cast<bool>(version), "version request", version ? version->d : "");
     }
     else
     {
-        std::cout << "[FAIL] version request failed: " << resp.msg << std::endl;
-        g_fail++;
+        check(false, "version request", resp.msg);
     }
 
-    // 测试扩展链式域入口（四件套 ExtensionApi.h 的 yomk::ext()）
-    yomk::payload::Response extResp = yomk::ext().version();
-    if (extResp.status == yomk::payload::ResStatus::Succeeded)
+    // 2. 链式域入口等价性（四件套 ExtensionApi.h 的 yomk::ext()）
+    Response extResp = yomk::ext().version();
+    check(extResp.status == ResStatus::Succeeded, "ext().version()",
+        extResp.status == ResStatus::Succeeded ? "succeeded" : extResp.msg);
+
+    // 3. 带包请求正常路径：自定义消息往返（ExtEchoReq 进 ExtEchoRsp 出）
+    Response echoResp = yomk::ext().echo({"hello"});
+    if (echoResp.status == ResStatus::Succeeded)
     {
-        auto extVersion = yomk::msgs::unpack<yomk::msgs::String>(extResp.data);
-        std::cout << "[PASS] ext().version(): " << extVersion->d << std::endl;
-        g_pass++;
+        auto rsp = yomk::msgs::unpack<yomk::msgs::ext::ExtEchoRsp>(echoResp.data);
+        check(static_cast<bool>(rsp) && rsp->d.text == "hello", "echo round-trip",
+            rsp ? rsp->d.text : echoResp.msg);
     }
     else
     {
-        std::cout << "[FAIL] ext().version() request failed: " << extResp.msg << std::endl;
-        g_fail++;
+        check(false, "echo round-trip", echoResp.msg);
     }
+
+    // 4. 中文往返：顺带验证消息编解码无编码假设
+    Response utf8Resp = yomk::ext().echo({"你好，扩展"});
+    if (utf8Resp.status == ResStatus::Succeeded)
+    {
+        auto rsp = yomk::msgs::unpack<yomk::msgs::ext::ExtEchoRsp>(utf8Resp.data);
+        check(static_cast<bool>(rsp) && rsp->d.text == "你好，扩展", "echo utf-8 round-trip",
+            rsp ? rsp->d.text : utf8Resp.msg);
+    }
+    else
+    {
+        check(false, "echo utf-8 round-trip", utf8Resp.msg);
+    }
+
+    // 5. 异步请求：async_cb(func).msg(msg).request()，回调内拿到应答
+    std::atomic<bool> done{false};
+    Response asyncResp;
+    yomk::server()
+        .url(yomk::url::ext::kEcho)
+        .async_cb([&done, &asyncResp](Response r) { asyncResp = r; done = true; })
+        .msg(yomk::msgs::ext::ExtEchoReq::shared(yomk::payload::ext::ExtEchoReq{"async"}))
+        .request();
+    for (int i = 0; !done && i < 100; ++i)
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    if (done && asyncResp.status == ResStatus::Succeeded)
+    {
+        auto rsp = yomk::msgs::unpack<yomk::msgs::ext::ExtEchoRsp>(asyncResp.data);
+        check(static_cast<bool>(rsp) && rsp->d.text == "async", "echo async request",
+            rsp ? rsp->d.text : asyncResp.msg);
+    }
+    else
+    {
+        check(false, "echo async request", done ? asyncResp.msg : "callback timeout");
+    }
+
+    // 6. 失败路径：对 /echo 发错型消息（String），期望 Failed 且 msg 携带 unpack 不符文案
+    Response badResp = yomk::server()
+                           .url(yomk::url::ext::kEcho)
+                           .msg(yomk::msgs::String::shared("wrong type"))
+                           .request();
+    check(badResp.status == ResStatus::Failed && badResp.msg.find("msg is not") != std::string::npos,
+        "echo wrong-type failure", badResp.msg);
 
     std::cout << "\n========== Test Summary ==========" << std::endl;
     std::cout << "PASS: " << g_pass << std::endl;
@@ -1328,7 +1535,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_NAME="ExtensionName"
 BUILD_DIR="${SCRIPT_DIR}/build"
 TEST_DIR="${SCRIPT_DIR}/test"
-TEST_BUILD_DIR="${TEST_DIR}/build"
+TEST_BUILD_DIR="${BUILD_DIR}/test"
 _ORIG_DIR="$(pwd)"
 
 # 路径规范化：展开 ~ 、相对路径补全
@@ -1523,7 +1730,8 @@ install(FILES
 
 | URL | 功能 | 说明 |
 |-----|------|------|
-| `/ExtensionService/version` | 版本查询 | 返回扩展版本信息 |
+| `/ExtensionService/version` | 版本查询 | 返回扩展版本信息（无请求包） |
+| `/ExtensionService/echo` | 回显 | 原样回显请求文本（带包请求，错型回 Failed） |
 
 ## 前置条件
 
@@ -1537,7 +1745,7 @@ install(FILES
 source build_ubuntu.sh
 ```
 
-> 交互式编译：依次询问 YomkServer 安装路径（前置路径）与扩展安装路径，默认均取 `$YOMK_PREFIX_PATH`，可修改。扩展库与 YomkServer 安装到一起（头文件由 `YomkServer::YomkServer` 的 INTERFACE include 统一提供）。测试程序仅编译到 `test/build/` 供验证，不随扩展安装。
+> 交互式编译：依次询问 YomkServer 安装路径（前置路径）与扩展安装路径，默认均取 `$YOMK_PREFIX_PATH`，可修改。扩展库与 YomkServer 安装到一起（头文件由 `YomkServer::YomkServer` 的 INTERFACE include 统一提供）。构建产物只落扩展根下一棵构建树 `build/`，测试程序编译到其中 `build/test/` 供验证，不随扩展安装。
 
 ## 工程结构
 
@@ -1549,7 +1757,7 @@ ExtensionName/
 │       ├── ExtensionApi.h      # 模块 API：链式域入口 yomk::ext()（四件套，参考 include/yomk 各域设计）
 │       ├── ExtensionMsg.h      # 模块消息包目录（YOMK_DEFINE_MSG_NS，消息落 yomk::msgs::ext）
 │       ├── ExtensionPayload.h  # 模块专属载荷目录（namespace yomk::payload::ext）
-│       └── ExtensionUrl.h      # 模块 URL 常量（namespace yomk::url::ext）
+│       └── ExtensionUrl.h      # 模块 URL 常量与语义描述常量（namespace yomk::url::ext，URL 集中在前、描述集中在后按序一一对应）
 ├── src/
 │   └── ExtensionService.cpp
 ├── test/
@@ -1568,11 +1776,10 @@ ExtensionName/
 
 ```cpp
 #include <yomk/server/YomkServerApi.h>
-#include <yomk/extension/ExtensionUrl.h>
-#include <yomk/extension/ExtensionService.h>
-#include <iostream>
+#include <yomk/extension/ExtensionApi.h>
+#include <yomk/log/YomkLoggerApi.h>
 
-using namespace yomk::payload;
+using namespace yomk;
 
 int main(int argc, char* argv[])
 {
@@ -1581,13 +1788,28 @@ int main(int argc, char* argv[])
     // 注册 ExtensionService（扩展服务需先注册才能使用）
     yomk::server().srv<yomk::service::ext::ExtensionService>().create();
 
-    // 版本查询请求（url 常量见 ExtensionUrl.h）
-    yomk::payload::Response resp = yomk::server().url(yomk::url::ext::version).request();
+    // 版本查询：扩展链式域入口（推荐）与裸 URL 请求等价
+    yomk::payload::Response resp = yomk::ext().version();
     if (resp.status == yomk::payload::ResStatus::Succeeded)
     {
         auto version = yomk::msgs::unpack<yomk::msgs::String>(resp.data);
-        std::cout << "version: " << version->d << std::endl;   // 输出: extension v0.0.1
+        yomk::log().info("version: ", version->d);   // 输出: extension v0.0.1
     }
+
+    // 回显：带包请求（自定义消息 ExtEchoReq 进、ExtEchoRsp 出）
+    yomk::payload::Response echo = yomk::ext().echo({"hello"});
+    if (echo.status == yomk::payload::ResStatus::Succeeded)
+    {
+        auto rsp = yomk::msgs::unpack<yomk::msgs::ext::ExtEchoRsp>(echo.data);
+        yomk::log().info("echo: ", rsp->d.text);   // 输出: hello
+    }
+
+    // 异步请求：async_cb(func).msg(msg).request()，回调内拿应答
+    yomk::server()
+        .url(yomk::url::ext::kEcho)
+        .async_cb([](yomk::payload::Response r) { /* 应答处理 */ })
+        .msg(yomk::msgs::ext::ExtEchoReq::shared(yomk::payload::ext::ExtEchoReq{"async"}))
+        .request();
 
     return 0;
 }

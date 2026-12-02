@@ -42,31 +42,31 @@ YomkDdsHandler::~YomkDdsHandler() = default;
 int YomkDdsHandler::init()
 {
     installFunc("/get_version", &YomkDdsHandler::getVersion, "", yomk::url::dds::GetVersionDesc);
-    installFunc("/load_xml", &YomkDdsHandler::loadXml, yomk::msgs::dds::LoadXmlRequest::kName, yomk::url::dds::LoadXmlDesc);
-    installFunc("/create_node", &YomkDdsHandler::createNode, yomk::msgs::dds::CreateNodeRequest::kName, yomk::url::dds::CreateNodeDesc);
-    installFunc("/delete_node", &YomkDdsHandler::deleteNode, yomk::msgs::String::kName, yomk::url::dds::DeleteNodeDesc);
-    installFunc("/register_pub_topic", &YomkDdsHandler::registerPubTopic, yomk::msgs::dds::RegisterPubTopicRequest::kName, yomk::url::dds::RegisterPubTopicDesc);
-    installFunc("/register_sub_topic", &YomkDdsHandler::registerSubTopic, yomk::msgs::dds::RegisterSubTopicRequest::kName, yomk::url::dds::RegisterSubTopicDesc);
-    installFunc("/publish", &YomkDdsHandler::publish, yomk::msgs::dds::PublishRequest::kName, yomk::url::dds::PublishDesc);
-    installFunc("/loan", &YomkDdsHandler::loan, yomk::msgs::dds::LoanRequest::kName, yomk::url::dds::LoanDesc);
-    installFunc("/discard_loan", &YomkDdsHandler::discardLoan, yomk::msgs::dds::DiscardLoanRequest::kName, yomk::url::dds::DiscardLoanDesc);
+    installFunc("/load_xml", &YomkDdsHandler::loadXml, yomk::msgs::dds::LoadXmlRequest::kTypeName, yomk::url::dds::LoadXmlDesc);
+    installFunc("/create_node", &YomkDdsHandler::createNode, yomk::msgs::dds::CreateNodeRequest::kTypeName, yomk::url::dds::CreateNodeDesc);
+    installFunc("/delete_node", &YomkDdsHandler::deleteNode, yomk::msgs::String::kTypeName, yomk::url::dds::DeleteNodeDesc);
+    installFunc("/register_pub_topic", &YomkDdsHandler::registerPubTopic, yomk::msgs::dds::RegisterPubTopicRequest::kTypeName, yomk::url::dds::RegisterPubTopicDesc);
+    installFunc("/register_sub_topic", &YomkDdsHandler::registerSubTopic, yomk::msgs::dds::RegisterSubTopicRequest::kTypeName, yomk::url::dds::RegisterSubTopicDesc);
+    installFunc("/publish", &YomkDdsHandler::publish, yomk::msgs::dds::PublishRequest::kTypeName, yomk::url::dds::PublishDesc);
+    installFunc("/loan", &YomkDdsHandler::loan, yomk::msgs::dds::LoanRequest::kTypeName, yomk::url::dds::LoanDesc);
+    installFunc("/discard_loan", &YomkDdsHandler::discardLoan, yomk::msgs::dds::DiscardLoanRequest::kTypeName, yomk::url::dds::DiscardLoanDesc);
     return 0;
 }
 
-yomk::payload::Response YomkDdsHandler::getVersion(YomkMsgPtr pkg)
+yomk::payload::Response YomkDdsHandler::getVersion(YomkConstMsgPtr pkg)
 {
     std::string version = "YomkDds v" YOMKDDS_VERSION_STRING;
     return yomk::payload::Response(yomk::payload::ResStatus::Succeeded, "ok", yomk::msgs::String::shared(version));
 }
 
-yomk::payload::Response YomkDdsHandler::loadXml(YomkMsgPtr pkg)
+yomk::payload::Response YomkDdsHandler::loadXml(YomkConstMsgPtr pkg)
 {
-        if (!pkg || pkg->name() != yomk::msgs::dds::LoadXmlRequest::kName)
+        if (!pkg || pkg->typeName() != yomk::msgs::dds::LoadXmlRequest::kTypeName)
     {
         return yomk::payload::Response(
             yomk::payload::ResStatus::Failed, " pkg is null or pkg is not LoadXmlRequest. ");
     }
-    auto p = std::dynamic_pointer_cast<yomk::msgs::dds::LoadXmlRequest>(pkg);
+    auto p = std::dynamic_pointer_cast<const yomk::msgs::dds::LoadXmlRequest>(pkg);
     if (!p)
     {
         return yomk::payload::Response(
@@ -110,14 +110,14 @@ yomk::payload::Response YomkDdsHandler::loadXml(YomkMsgPtr pkg)
     return yomk::payload::Response(yomk::payload::ResStatus::Succeeded, "ok");
 }
 
-yomk::payload::Response YomkDdsHandler::createNode(YomkMsgPtr pkg)
+yomk::payload::Response YomkDdsHandler::createNode(YomkConstMsgPtr pkg)
 {
-        if (!pkg || pkg->name() != yomk::msgs::dds::CreateNodeRequest::kName)
+        if (!pkg || pkg->typeName() != yomk::msgs::dds::CreateNodeRequest::kTypeName)
     {
         return yomk::payload::Response(
             yomk::payload::ResStatus::Failed, " pkg is null or pkg is not CreateNodeRequest. ");
     }
-    auto p = std::dynamic_pointer_cast<yomk::msgs::dds::CreateNodeRequest>(pkg);
+    auto p = std::dynamic_pointer_cast<const yomk::msgs::dds::CreateNodeRequest>(pkg);
     if (!p)
     {
         return yomk::payload::Response(
@@ -166,14 +166,14 @@ yomk::payload::Response YomkDdsHandler::createNode(YomkMsgPtr pkg)
     return yomk::payload::Response(yomk::payload::ResStatus::Succeeded, "ok");
 }
 
-yomk::payload::Response YomkDdsHandler::deleteNode(YomkMsgPtr pkg)
+yomk::payload::Response YomkDdsHandler::deleteNode(YomkConstMsgPtr pkg)
 {
-        if (!pkg || pkg->name() != yomk::msgs::String::kName)
+        if (!pkg || pkg->typeName() != yomk::msgs::String::kTypeName)
     {
         return yomk::payload::Response(
             yomk::payload::ResStatus::Failed, " pkg is null or pkg is not String. ");
     }
-    auto p = std::dynamic_pointer_cast<yomk::msgs::String>(pkg);
+    auto p = std::dynamic_pointer_cast<const yomk::msgs::String>(pkg);
     if (!p)
     {
         return yomk::payload::Response(
@@ -191,14 +191,14 @@ yomk::payload::Response YomkDdsHandler::deleteNode(YomkMsgPtr pkg)
     return yomk::payload::Response(yomk::payload::ResStatus::Succeeded, "ok");
 }
 
-yomk::payload::Response YomkDdsHandler::registerPubTopic(YomkMsgPtr pkg)
+yomk::payload::Response YomkDdsHandler::registerPubTopic(YomkConstMsgPtr pkg)
 {
-        if (!pkg || pkg->name() != yomk::msgs::dds::RegisterPubTopicRequest::kName)
+        if (!pkg || pkg->typeName() != yomk::msgs::dds::RegisterPubTopicRequest::kTypeName)
     {
         return yomk::payload::Response(
             yomk::payload::ResStatus::Failed, " pkg is null or pkg is not RegisterPubTopicRequest. ");
     }
-    auto p = std::dynamic_pointer_cast<yomk::msgs::dds::RegisterPubTopicRequest>(pkg);
+    auto p = std::dynamic_pointer_cast<const yomk::msgs::dds::RegisterPubTopicRequest>(pkg);
     if (!p)
     {
         return yomk::payload::Response(
@@ -223,14 +223,14 @@ yomk::payload::Response YomkDdsHandler::registerPubTopic(YomkMsgPtr pkg)
     return yomk::payload::Response(yomk::payload::ResStatus::Succeeded, "ok");
 }
 
-yomk::payload::Response YomkDdsHandler::registerSubTopic(YomkMsgPtr pkg)
+yomk::payload::Response YomkDdsHandler::registerSubTopic(YomkConstMsgPtr pkg)
 {
-        if (!pkg || pkg->name() != yomk::msgs::dds::RegisterSubTopicRequest::kName)
+        if (!pkg || pkg->typeName() != yomk::msgs::dds::RegisterSubTopicRequest::kTypeName)
     {
         return yomk::payload::Response(
             yomk::payload::ResStatus::Failed, " pkg is null or pkg is not RegisterSubTopicRequest. ");
     }
-    auto p = std::dynamic_pointer_cast<yomk::msgs::dds::RegisterSubTopicRequest>(pkg);
+    auto p = std::dynamic_pointer_cast<const yomk::msgs::dds::RegisterSubTopicRequest>(pkg);
     if (!p)
     {
         return yomk::payload::Response(
@@ -255,14 +255,14 @@ yomk::payload::Response YomkDdsHandler::registerSubTopic(YomkMsgPtr pkg)
     return yomk::payload::Response(yomk::payload::ResStatus::Succeeded, "ok");
 }
 
-yomk::payload::Response YomkDdsHandler::publish(YomkMsgPtr pkg)
+yomk::payload::Response YomkDdsHandler::publish(YomkConstMsgPtr pkg)
 {
-        if (!pkg || pkg->name() != yomk::msgs::dds::PublishRequest::kName)
+        if (!pkg || pkg->typeName() != yomk::msgs::dds::PublishRequest::kTypeName)
     {
         return yomk::payload::Response(
             yomk::payload::ResStatus::Failed, " pkg is null or pkg is not PublishRequest. ");
     }
-    auto p = std::dynamic_pointer_cast<yomk::msgs::dds::PublishRequest>(pkg);
+    auto p = std::dynamic_pointer_cast<const yomk::msgs::dds::PublishRequest>(pkg);
     if (!p)
     {
         return yomk::payload::Response(
@@ -285,14 +285,14 @@ yomk::payload::Response YomkDdsHandler::publish(YomkMsgPtr pkg)
     return yomk::payload::Response(yomk::payload::ResStatus::Succeeded, "ok");
 }
 
-yomk::payload::Response YomkDdsHandler::loan(YomkMsgPtr pkg)
+yomk::payload::Response YomkDdsHandler::loan(YomkConstMsgPtr pkg)
 {
-        if (!pkg || pkg->name() != yomk::msgs::dds::LoanRequest::kName)
+        if (!pkg || pkg->typeName() != yomk::msgs::dds::LoanRequest::kTypeName)
     {
         return yomk::payload::Response(
             yomk::payload::ResStatus::Failed, " pkg is null or pkg is not LoanRequest. ");
     }
-    auto p = std::dynamic_pointer_cast<yomk::msgs::dds::LoanRequest>(pkg);
+    auto p = std::dynamic_pointer_cast<const yomk::msgs::dds::LoanRequest>(pkg);
     if (!p)
     {
         return yomk::payload::Response(
@@ -320,14 +320,14 @@ yomk::payload::Response YomkDdsHandler::loan(YomkMsgPtr pkg)
     return resp;
 }
 
-yomk::payload::Response YomkDdsHandler::discardLoan(YomkMsgPtr pkg)
+yomk::payload::Response YomkDdsHandler::discardLoan(YomkConstMsgPtr pkg)
 {
-        if (!pkg || pkg->name() != yomk::msgs::dds::DiscardLoanRequest::kName)
+        if (!pkg || pkg->typeName() != yomk::msgs::dds::DiscardLoanRequest::kTypeName)
     {
         return yomk::payload::Response(
             yomk::payload::ResStatus::Failed, " pkg is null or pkg is not DiscardLoanRequest. ");
     }
-    auto p = std::dynamic_pointer_cast<yomk::msgs::dds::DiscardLoanRequest>(pkg);
+    auto p = std::dynamic_pointer_cast<const yomk::msgs::dds::DiscardLoanRequest>(pkg);
     if (!p)
     {
         return yomk::payload::Response(

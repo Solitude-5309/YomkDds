@@ -28,15 +28,15 @@ public:
     virtual int init() override;
 
 private:
-    yomk::payload::Response getVersion(YomkMsgPtr pkg);
-    yomk::payload::Response loadXml(YomkMsgPtr pkg);
-    yomk::payload::Response createNode(YomkMsgPtr pkg);
-    yomk::payload::Response deleteNode(YomkMsgPtr pkg);
-    yomk::payload::Response registerPubTopic(YomkMsgPtr pkg);
-    yomk::payload::Response registerSubTopic(YomkMsgPtr pkg);
-    yomk::payload::Response publish(YomkMsgPtr pkg);
-    yomk::payload::Response loan(YomkMsgPtr pkg);
-    yomk::payload::Response discardLoan(YomkMsgPtr pkg);
+    yomk::payload::Response getVersion(YomkConstMsgPtr pkg);
+    yomk::payload::Response loadXml(YomkConstMsgPtr pkg);
+    yomk::payload::Response createNode(YomkConstMsgPtr pkg);
+    yomk::payload::Response deleteNode(YomkConstMsgPtr pkg);
+    yomk::payload::Response registerPubTopic(YomkConstMsgPtr pkg);
+    yomk::payload::Response registerSubTopic(YomkConstMsgPtr pkg);
+    yomk::payload::Response publish(YomkConstMsgPtr pkg);
+    yomk::payload::Response loan(YomkConstMsgPtr pkg);
+    yomk::payload::Response discardLoan(YomkConstMsgPtr pkg);
 
 private:
     std::map<std::string, std::unique_ptr<FastDDSNode>> nodes_;

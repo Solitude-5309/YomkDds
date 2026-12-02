@@ -133,7 +133,7 @@ auto resp = yomk::dds().debug().domain(0).create();      // 1. 创建调试节�
 // 2. 收敛查询：连续 5 次 200ms 快照不变即返回结构化 TopicInfoList 包
 resp = yomk::dds().debug().rounds(5).interval(200).topics();
 auto arr = yomk::msgs::unpack<yomk::msgs::dds::TopicInfoList>(resp.data);
-if (arr != nullptr)
+if (arr)
 {
     // 终端形态由调用方决定：此处仅打主题名（附类型名同理，取 typeName）
     for (const auto &info : arr->d.d) { std::cout << info.topicName << "\n"; }

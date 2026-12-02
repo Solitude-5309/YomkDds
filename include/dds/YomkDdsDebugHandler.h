@@ -26,21 +26,21 @@ public:
     virtual int init() override;
 
 private:
-    yomk::payload::Response getVersion(YomkMsgPtr pkg);
-    yomk::payload::Response createNode(YomkMsgPtr pkg);
-    yomk::payload::Response printTopic(YomkMsgPtr pkg);
-    yomk::payload::Response listTopics(YomkMsgPtr pkg);
-    yomk::payload::Response getTopicInfo(YomkMsgPtr pkg);
-    yomk::payload::Response findTopics(YomkMsgPtr pkg);
-    yomk::payload::Response showInterface(YomkMsgPtr pkg);
-    yomk::payload::Response listInterfaces(YomkMsgPtr pkg);
-    yomk::payload::Response getTopicExample(YomkMsgPtr pkg);
-    yomk::payload::Response getTopicMsg(YomkMsgPtr pkg);
-    yomk::payload::Response startPub(YomkMsgPtr pkg);
-    yomk::payload::Response stopPub(YomkMsgPtr pkg);
-    yomk::payload::Response listNodes(YomkMsgPtr pkg);
-    yomk::payload::Response getNodeInfo(YomkMsgPtr pkg);
-    yomk::payload::Response deleteNode(YomkMsgPtr pkg);
+    yomk::payload::Response getVersion(YomkConstMsgPtr pkg);
+    yomk::payload::Response createNode(YomkConstMsgPtr pkg);
+    yomk::payload::Response printTopic(YomkConstMsgPtr pkg);
+    yomk::payload::Response listTopics(YomkConstMsgPtr pkg);
+    yomk::payload::Response getTopicInfo(YomkConstMsgPtr pkg);
+    yomk::payload::Response findTopics(YomkConstMsgPtr pkg);
+    yomk::payload::Response showInterface(YomkConstMsgPtr pkg);
+    yomk::payload::Response listInterfaces(YomkConstMsgPtr pkg);
+    yomk::payload::Response getTopicExample(YomkConstMsgPtr pkg);
+    yomk::payload::Response getTopicMsg(YomkConstMsgPtr pkg);
+    yomk::payload::Response startPub(YomkConstMsgPtr pkg);
+    yomk::payload::Response stopPub(YomkConstMsgPtr pkg);
+    yomk::payload::Response listNodes(YomkConstMsgPtr pkg);
+    yomk::payload::Response getNodeInfo(YomkConstMsgPtr pkg);
+    yomk::payload::Response deleteNode(YomkConstMsgPtr pkg);
 
 private:
     // Single debug node: at most one per process, re-create requires delete

@@ -66,37 +66,37 @@ namespace
     constexpr uint32_t TEST_DOMAIN = 200;
 
     // 构造 /create_node 请求包
-    YomkMsgPtr mkNode(uint32_t domainId)
+    YomkConstMsgPtr mkNode(uint32_t domainId)
     {
         return yomk::msgs::dds::DebugCreateNodeRequest::shared(DebugCreateNodeRequest{domainId});
     }
 
     // 构造 /topic_print 请求包（no-op 输出回调：登记路径不产生真实流量）
-    YomkMsgPtr mkPrint(const std::string &topicName)
+    YomkConstMsgPtr mkPrint(const std::string &topicName)
     {
         return yomk::msgs::dds::DebugPrintTopicRequest::shared(DebugPrintTopicRequest{topicName, [](const std::string &) {}});
     }
 
     // 构造 /list_topics 请求包（stableRounds=1 单次快照路径，免收敛等待）
-    YomkMsgPtr mkList()
+    YomkConstMsgPtr mkList()
     {
         return yomk::msgs::dds::DebugListTopicsRequest::shared(DebugListTopicsRequest{1, 100});
     }
 
     // 构造 /topic_info 请求包（未发现用例传 rounds=1 走单次快照快速路径；命中用例传收敛参数）
-    YomkMsgPtr mkInfo(const std::string &topicName, uint32_t stableRounds, uint32_t intervalMs)
+    YomkConstMsgPtr mkInfo(const std::string &topicName, uint32_t stableRounds, uint32_t intervalMs)
     {
         return yomk::msgs::dds::DebugGetTopicInfoRequest::shared(DebugGetTopicInfoRequest{topicName, stableRounds, intervalMs});
     }
 
     // 构造 /list_nodes 请求包（stableRounds=1 单次快照路径，免收敛等待）
-    YomkMsgPtr mkNodeList()
+    YomkConstMsgPtr mkNodeList()
     {
         return yomk::msgs::dds::DebugListNodesRequest::shared(DebugListNodesRequest{1, 50});
     }
 
     // 构造 /node_info 请求包（未发现用例传 rounds=1 走单次快照快速路径；命中用例传收敛参数）
-    YomkMsgPtr mkNodeInfo(const std::string &nodeName, uint32_t stableRounds, uint32_t intervalMs)
+    YomkConstMsgPtr mkNodeInfo(const std::string &nodeName, uint32_t stableRounds, uint32_t intervalMs)
     {
         return yomk::msgs::dds::DebugGetNodeInfoRequest::shared(DebugGetNodeInfoRequest{nodeName, stableRounds, intervalMs});
     }
@@ -119,7 +119,7 @@ int main()
     check(listed.status == yomk::payload::ResStatus::Succeeded && listed.data != nullptr,
           "list_topics（入域无 writer，单次快照）→ eOk（空列表路径）");
     auto arr = yomk::msgs::unpack<yomk::msgs::dds::TopicInfoList>(listed.data);
-    check(arr != nullptr && arr->d.d.empty(), "list_topics 返回包可解包为空 TopicInfoList");
+    check(static_cast<bool>(arr) && arr->d.d.empty(), "list_topics 返回包可解包为空 TopicInfoList");
 
     // interface_list：同域无任何类型，空集按 find 族语义 eNo（收敛参数链路同直通节点层）
     auto ifaceListMiss = testInvoke(svc, "/list_interfaces", yomk::msgs::dds::DebugListInterfacesRequest::shared(DebugListInterfacesRequest{1, 50}));
@@ -157,7 +157,7 @@ int main()
     check(listedNodes.status == yomk::payload::ResStatus::Succeeded && listedNodes.data != nullptr,
           "list_nodes（入域无命名参与者，单次快照）→ eOk（空列表路径）");
     auto nodeArr = yomk::msgs::unpack<yomk::msgs::StringArray>(listedNodes.data);;
-    check(nodeArr != nullptr && nodeArr->d.empty(), "list_nodes 返回包可解包为空 StringArray");
+    check(static_cast<bool>(nodeArr) && nodeArr->d.empty(), "list_nodes 返回包可解包为空 StringArray");
 
     // topic_info 未发现主题：node_ 已建、域内无该主题，单次快照快速路径 → eNo
     auto infoAbsent = testInvoke(svc, "/get_topic_info", mkInfo("t_info_absent", 1, 50));
@@ -246,11 +246,11 @@ int main()
             check(hitNodes.status == yomk::payload::ResStatus::Succeeded && hitNodes.data != nullptr,
                   "list_nodes(5,100ms) → eOk（参与者发现收敛命中）");
             auto nodesArr = yomk::msgs::unpack<yomk::msgs::StringArray>(hitNodes.data);;
-            check(nodesArr != nullptr, "list_nodes 返回包可解包为 StringArray");
+            check(static_cast<bool>(nodesArr), "list_nodes 返回包可解包为 StringArray");
             bool hasPeer = false;
             bool noBadLine = true;  // 每行非空、非 "/" 且不含 GUID 串特征 '|'（无效名参与者跳过的证据）
             bool noSelf = true;
-            if (nodesArr != nullptr)
+            if (nodesArr)
             {
                 for (const auto &name : nodesArr->d)
                 {
@@ -314,8 +314,8 @@ int main()
                 check(hit.status == yomk::payload::ResStatus::Succeeded && hit.data != nullptr,
                       "topicInfo(t_info_hit,5,100ms) → eOk（独立收敛命中）");
                 auto info = yomk::msgs::unpack<yomk::msgs::dds::TopicInfo>(hit.data);
-                check(info != nullptr, "topicInfo 返回包可解包为结构化 TopicInfo");
-                if (info != nullptr)
+                check(static_cast<bool>(info), "topicInfo 返回包可解包为结构化 TopicInfo");
+                if (info)
                 {
                     const auto &ti = info->msg;
                     check(ti.topicName == HIT_TOPIC, "topicInfo topicName 回填被查询主题名");
@@ -350,7 +350,7 @@ int main()
                 check(listHit.status == yomk::payload::ResStatus::Succeeded, "list_topics(5,100ms) → eOk");
                 auto listInfos = yomk::msgs::unpack<yomk::msgs::dds::TopicInfoList>(listHit.data);
                 std::vector<yomk::payload::dds::TopicInfo> listRows;
-                if (listInfos != nullptr)
+                if (listInfos)
                 {
                     listRows = listInfos->d.d;
                 }
@@ -368,7 +368,7 @@ int main()
                 check(findHit.status == yomk::payload::ResStatus::Succeeded,
                       "topic_find(yomk::dds_idl::std_msgs::MString,5,100ms) → eOk（按类型反查命中）");
                 auto findArr = yomk::msgs::unpack<yomk::msgs::StringArray>(findHit.data);;
-                check(findArr != nullptr && findArr->d.size() == 1 && findArr->d[0] == HIT_TOPIC,
+                check(static_cast<bool>(findArr) && findArr->d.size() == 1 && findArr->d[0] == HIT_TOPIC,
                       "topic_find 命中唯一行为主题名（类型精确匹配，按主题名排序）");
                 auto findMiss = testInvoke(svc,
                         "/find_topics", yomk::msgs::dds::DebugFindTopicsRequest::shared(DebugFindTopicsRequest{"Not::Exist", 1, 50}));
@@ -383,15 +383,15 @@ int main()
                 check(ifaceHit.status == yomk::payload::ResStatus::Succeeded,
                       "interface_show(yomk::dds_idl::std_msgs::MString,5,100ms) → eOk（按类型名命中）");
                 auto ifacePkg = yomk::msgs::unpack<yomk::msgs::dds::InterfaceInfo>(ifaceHit.data);
-                check(ifacePkg != nullptr && ifacePkg->msg.root.typeName == "yomk::dds_idl::std_msgs::MString",
+                check(static_cast<bool>(ifacePkg) && ifacePkg->msg.root.typeName == "yomk::dds_idl::std_msgs::MString",
                       "interface_show 载荷为 InterfaceInfo 且 root.typeName 为查询类型名");
-                check(ifacePkg != nullptr && ifacePkg->msg.root.members.size() == 1 &&
+                check(static_cast<bool>(ifacePkg) && ifacePkg->msg.root.members.size() == 1 &&
                           ifacePkg->msg.root.members[0].name == "data" &&
                           ifacePkg->msg.root.members[0].typeName == "string",
                       "interface_show root 成员表恰一项 data/string（声明序 + IDL 类型表达式）");
-                check(ifacePkg != nullptr && ifacePkg->msg.dependencies.empty(),
+                check(static_cast<bool>(ifacePkg) && ifacePkg->msg.dependencies.empty(),
                       "interface_show MString 无 struct 依赖 → dependencies 为空");
-                if (ifacePkg != nullptr)
+                if (ifacePkg)
                 {
                     std::cout << "[OBSERVE] iface root=" << ifacePkg->msg.root.typeName
                               << " members=" << ifacePkg->msg.root.members.size()
@@ -411,7 +411,7 @@ int main()
                 check(ifaceListHit.status == yomk::payload::ResStatus::Succeeded && ifaceListHit.data != nullptr,
                       "interface_list 命中 → eOk（发现缓存收集类型名）");
                 auto ifaceListArr = yomk::msgs::unpack<yomk::msgs::StringArray>(ifaceListHit.data);;
-                check(ifaceListArr != nullptr && ifaceListArr->d.size() == 1 &&
+                check(static_cast<bool>(ifaceListArr) && ifaceListArr->d.size() == 1 &&
                           ifaceListArr->d[0] == "yomk::dds_idl::std_msgs::MString",
                       "interface_list 去重清单唯一行 == yomk::dds_idl::std_msgs::MString");
                 for (const auto &l : ifaceListArr->d)
@@ -425,8 +425,8 @@ int main()
                 check(exampleHit.status == yomk::payload::ResStatus::Succeeded && exampleHit.data != nullptr,
                       "topic_example(hello_world,5,100ms) → eOk（发布示例命中）");
                 auto examplePkg = yomk::msgs::unpack<yomk::msgs::dds::TopicExampleInfo>(exampleHit.data);
-                check(examplePkg != nullptr, "topic_example 返回包可解包为结构化 TopicExampleInfo");
-                if (examplePkg != nullptr)
+                check(static_cast<bool>(examplePkg), "topic_example 返回包可解包为结构化 TopicExampleInfo");
+                if (examplePkg)
                 {
                     const auto &ex = examplePkg->msg;
                     check(ex.topicName == HIT_TOPIC, "topic_example topicName 回填被查询主题名");
@@ -453,9 +453,9 @@ int main()
                           pubHit.msg.find("delivered") != std::string::npos,
                       "topic_pub(hello_world, 合法 JSON) → eOk delivered（ack 确认送达）");
                 auto pubPkg = yomk::msgs::unpack<yomk::msgs::dds::TopicPublishInfo>(pubHit.data);
-                check(pubPkg != nullptr && pubPkg->msg.topicName == HIT_TOPIC,
+                check(static_cast<bool>(pubPkg) && pubPkg->msg.topicName == HIT_TOPIC,
                       "topic_pub 载荷为 TopicPublishInfo 且 topicName 回填目标主题");
-                check(pubPkg != nullptr && pubPkg->msg.total == 1 && pubPkg->msg.failed == 0,
+                check(static_cast<bool>(pubPkg) && pubPkg->msg.total == 1 && pubPkg->msg.failed == 0,
                       "topic_pub 单次模式统计 total=1/failed=0（写成功一次无失败）");
 
                 // 非法 JSON：解析失败不建 writer，不发布
@@ -541,8 +541,8 @@ int main()
                 check(msgHit.status == yomk::payload::ResStatus::Succeeded && msgHit.data != nullptr,
                       "topic_msg(hello_world,5,100ms) → eOk（消息描述命中）");
                 auto msgPkg = yomk::msgs::unpack<yomk::msgs::dds::TopicMessageInfo>(msgHit.data);
-                check(msgPkg != nullptr, "topic_msg 返回包可解包为结构化 TopicMessageInfo");
-                if (msgPkg != nullptr)
+                check(static_cast<bool>(msgPkg), "topic_msg 返回包可解包为结构化 TopicMessageInfo");
+                if (msgPkg)
                 {
                     const auto &tm = msgPkg->msg;
                     check(tm.topicName == HIT_TOPIC, "topic_msg topicName 回填被查询主题名");
@@ -617,8 +617,8 @@ int main()
                 check(hitNodeInfo.status == yomk::payload::ResStatus::Succeeded && hitNodeInfo.data != nullptr,
                       "nodeInfo(test-svc-nodeinfo,5,100ms) → eOk（独立收敛命中）");
                 auto nodePkg = yomk::msgs::unpack<yomk::msgs::dds::NodeInfo>(hitNodeInfo.data);
-                check(nodePkg != nullptr, "nodeInfo 返回包可解包为结构化 NodeInfo");
-                if (nodePkg != nullptr)
+                check(static_cast<bool>(nodePkg), "nodeInfo 返回包可解包为结构化 NodeInfo");
+                if (nodePkg)
                 {
                     const auto &ni = nodePkg->msg;
                     check(ni.nodeName == PEER_NAME, "nodeInfo nodeName 为 participant_name 原样");

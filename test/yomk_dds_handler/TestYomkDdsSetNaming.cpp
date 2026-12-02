@@ -57,20 +57,20 @@ namespace
     constexpr const char *SN_TOPIC_MISMATCH = "/chatter_mismatch"; // S2 不对称段
 
     // 构造 /create_node 请求包
-    YomkMsgPtr mkNode(uint32_t domainId, const std::string &nodeName)
+    YomkConstMsgPtr mkNode(uint32_t domainId, const std::string &nodeName)
     {
         return yomk::msgs::dds::CreateNodeRequest::shared(CreateNodeRequest{nodeName, domainId});
     }
 
     // 构造 /register_pub_topic 请求包（type 所有权移交服务端）
-    YomkMsgPtr mkPub(const std::string &nodeName, const std::string &topicName,
+    YomkConstMsgPtr mkPub(const std::string &nodeName, const std::string &topicName,
                      yomk::dds_idl::std_msgs::MStringPubSubType *type)
     {
         return yomk::msgs::dds::RegisterPubTopicRequest::shared(RegisterPubTopicRequest{nodeName, topicName, type});
     }
 
     // 构造 /register_sub_topic 请求包
-    YomkMsgPtr mkSub(const std::string &nodeName, const std::string &topicName,
+    YomkConstMsgPtr mkSub(const std::string &nodeName, const std::string &topicName,
                      yomk::dds_idl::std_msgs::MStringPubSubType *type,
                      std::function<void(const void *)> cb)
     {
@@ -78,7 +78,7 @@ namespace
     }
 
     // 构造 /publish 请求包（负载第三参为非 const 指针，与 Publish 契约一致）
-    YomkMsgPtr mkPubMsg(const std::string &nodeName, const std::string &topicName,
+    YomkConstMsgPtr mkPubMsg(const std::string &nodeName, const std::string &topicName,
                         yomk::dds_idl::std_msgs::MString *msg)
     {
         return yomk::msgs::dds::PublishRequest::shared(PublishRequest{nodeName, topicName, msg});

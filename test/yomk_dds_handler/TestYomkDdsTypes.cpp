@@ -60,7 +60,7 @@ namespace
     constexpr uint32_t TEST_DOMAIN = 200;
 
     // 构造 /create_node 请求包
-    YomkMsgPtr mkNode(uint32_t domainId, const std::string &nodeName)
+    YomkConstMsgPtr mkNode(uint32_t domainId, const std::string &nodeName)
     {
         return yomk::msgs::dds::CreateNodeRequest::shared(CreateNodeRequest{nodeName, domainId});
     }

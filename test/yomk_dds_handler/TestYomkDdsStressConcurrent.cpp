@@ -75,7 +75,7 @@ namespace
     constexpr uint32_t TEST_DOMAIN = 212; // MC7-concurrent 专用域
     constexpr int NTHREADS = 4;           // nproc=2 适度超订（用户决策：多线程模型独立压测）
 
-    YomkMsgPtr mkNode(uint32_t domainId, const std::string &nodeName)
+    YomkConstMsgPtr mkNode(uint32_t domainId, const std::string &nodeName)
     {
         return yomk::msgs::dds::CreateNodeRequest::shared(CreateNodeRequest{nodeName, domainId});
     }
@@ -221,7 +221,7 @@ namespace
                     loanAttempts.fetch_add(1, std::memory_order_relaxed);
                     auto lr = testInvoke(svc, "/loan", yomk::msgs::dds::LoanRequest::shared(LoanRequest{node, topic}));
                     auto lres = yomk::msgs::unpack<yomk::msgs::dds::LoanSample>(lr.data);;
-                    void *s = (lres != nullptr) ? lres->msg.sample : nullptr;
+                    void *s = lres ? lres->msg.sample : nullptr;
                     if (lr.status == yomk::payload::ResStatus::Succeeded && s != nullptr)
                     {
                         loanOk.fetch_add(1, std::memory_order_relaxed);
@@ -309,7 +309,7 @@ namespace
                 {
                     auto lr = testInvoke(svc, "/loan", yomk::msgs::dds::LoanRequest::shared(LoanRequest{name, "c2_topic"}));
                     auto lres = yomk::msgs::unpack<yomk::msgs::dds::LoanSample>(lr.data);;
-                    void *s = (lres != nullptr) ? lres->msg.sample : nullptr;
+                    void *s = lres ? lres->msg.sample : nullptr;
                     if (lr.status == yomk::payload::ResStatus::Succeeded && s != nullptr)
                     {
                         loanOk.fetch_add(1, std::memory_order_relaxed);

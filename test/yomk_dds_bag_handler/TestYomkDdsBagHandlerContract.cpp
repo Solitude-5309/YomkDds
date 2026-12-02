@@ -99,8 +99,8 @@ namespace
         check(resp.msg == "ok", "/version msg == ok");
 
         auto ver = yomk::msgs::unpack<yomk::msgs::String>(resp.data);;
-        check(ver != nullptr, "/version data 可解包为 String");
-        if (ver != nullptr)
+        check(static_cast<bool>(ver), "/version data 可解包为 String");
+        if (ver)
         {
             check(ver->d.rfind("YomkDds v", 0) == 0, "/version 版本串前缀为 YomkDds v");
         }
@@ -109,10 +109,10 @@ namespace
         check(respNull.status == yomk::payload::ResStatus::Succeeded, "/version 传 nullptr 仍 eOk（忽略 pkg）");
     }
 
-    // T3：/create_node、/bag_record 的解包双守卫（nullptr / 异类包 / 改名伪造）
+    // T3：/create_node、/bag_record 的解包双守卫（nullptr / 异类包；类型名类级静态后改名伪造不可行）
     void testUnpackGuards(YomkDdsBagHandler *svc)
     {
-        auto checkGuards = [&](const char *ep, const char *expectName, YomkMsgPtr wrongPkg)
+        auto checkGuards = [&](const char *ep, YomkConstMsgPtr wrongPkg)
         {
             // (a) nullptr → 第一守卫 !pkg
             auto ra = testInvoke(svc, ep, nullptr);
@@ -120,26 +120,21 @@ namespace
                       ra.msg.find("pkg is null or pkg is not") != std::string::npos,
                   std::string(ep) + " : nullptr 包命中第一守卫 eNo");
 
-            // (b) 异类包（保留自身名）→ 第一守卫 name()!=expectName
+            // (b) 异类包（自身类型名）→ 第一守卫 typeName()!=kTypeName
             auto rb = testInvoke(svc, ep, wrongPkg);
             check(rb.status == yomk::payload::ResStatus::Failed &&
                       rb.msg.find("pkg is null or pkg is not") != std::string::npos,
                   std::string(ep) + " : 异类包命中第一守卫 eNo");
 
-            // (c) 改名伪造：异类包改名为期望名 → 第一守卫通过、dynamic_pointer_cast 失败命中第二守卫
-            wrongPkg->name(expectName);
-            auto rc = testInvoke(svc, ep, wrongPkg);
-            check(rc.status == yomk::payload::ResStatus::Failed &&
-                      rc.msg.find("dynamic_pointer_cast failed") != std::string::npos,
-                  std::string(ep) + " : 改名伪造命中第二守卫(dynamic_pointer_cast 失败) eNo");
+            // (c) 改名伪造已结构性不可能：类型名为类级静态 kTypeName，无每实例名可改
         };
 
-        checkGuards("/create_node", yomk::msgs::dds::BagCreateNodeRequest::kName, yomk::msgs::String::shared("wrong"));
-        checkGuards("/record", yomk::msgs::dds::BagRecordRequest::kName, yomk::msgs::String::shared("wrong"));
-        checkGuards("/get_info", yomk::msgs::dds::BagInfoRequest::kName, yomk::msgs::String::shared("wrong"));
-        checkGuards("/reindex", yomk::msgs::dds::BagReindexRequest::kName, yomk::msgs::String::shared("wrong"));
-        checkGuards("/convert", yomk::msgs::dds::BagConvertRequest::kName, yomk::msgs::String::shared("wrong"));
-        checkGuards("/play", yomk::msgs::dds::BagPlayRequest::kName, yomk::msgs::String::shared("wrong"));
+        checkGuards("/create_node", yomk::msgs::String::shared("wrong"));
+        checkGuards("/record", yomk::msgs::String::shared("wrong"));
+        checkGuards("/get_info", yomk::msgs::String::shared("wrong"));
+        checkGuards("/reindex", yomk::msgs::String::shared("wrong"));
+        checkGuards("/convert", yomk::msgs::String::shared("wrong"));
+        checkGuards("/play", yomk::msgs::String::shared("wrong"));
     }
 
     // T4：/delete_node 特殊契约——单节点模型无参载荷，(void)pkg 不走解包守卫
@@ -239,8 +234,8 @@ namespace
         check(rOk.status == yomk::payload::ResStatus::Succeeded && rOk.msg == "ok",
               "/bag_info 真实 bag 目录 → eOk ok");
         auto info = yomk::msgs::unpack<yomk::msgs::dds::BagInfo>(rOk.data);
-        check(info != nullptr, "回执可解包为 BagInfo 包（非 StringArray）");
-        if (info != nullptr)
+        check(static_cast<bool>(info), "回执可解包为 BagInfo 包（非 StringArray）");
+        if (info)
         {
             check(info->msg.files.size() == 1 && info->msg.files[0] == "bag_0.mcap",
                   "BagInfo.files 透传 metadata relative_file_paths");
@@ -347,7 +342,7 @@ namespace
         check(rOk.status == yomk::payload::ResStatus::Succeeded && rOk.msg == "ok",
               "/bag_convert 真实输入+最小 cfg → eOk ok");
         auto result = yomk::msgs::unpack<yomk::msgs::dds::ConvertResult>(rOk.data);
-        check(result != nullptr && result->msg.bags.size() == 1 &&
+        check(static_cast<bool>(result) && result->msg.bags.size() == 1 &&
                   result->msg.bags[0].uri == outDir &&
                   result->msg.bags[0].messageCount == 2 && result->msg.bags[0].byteCount > 0 &&
                   result->msg.bags[0].topicCount == 1,

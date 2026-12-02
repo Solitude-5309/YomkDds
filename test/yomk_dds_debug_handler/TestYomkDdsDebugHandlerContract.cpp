@@ -47,8 +47,8 @@ namespace
         check(resp.msg == "ok", "/version msg == ok");
 
         auto ver = yomk::msgs::unpack<yomk::msgs::String>(resp.data);;
-        check(ver != nullptr, "/version data 可解包为 String");
-        if (ver != nullptr)
+        check(static_cast<bool>(ver), "/version data 可解包为 String");
+        if (ver)
         {
             check(ver->d.rfind("YomkDds v", 0) == 0, "/version 版本串前缀为 YomkDds v");
         }
@@ -58,11 +58,10 @@ namespace
     }
 
     // T3：/create_node、/print_topic、/list_topics、/topic_info、/list_nodes、/node_info 的解包双守卫
-    // （nullptr / 异类包 / 改名伪造；DebugGetTopicInfoRequest/DebugListTopicsRequest 只留 rounds/interval 后
-    // 守卫包名不变，无需改断言）
+    // （nullptr / 异类包；类型名类级静态后改名伪造不可行，双守卫仅余运行时兜底）
     void testUnpackGuards(YomkDdsDebugHandler *svc)
     {
-        auto checkGuards = [&](const char *ep, const char *expectName, YomkMsgPtr wrongPkg)
+        auto checkGuards = [&](const char *ep, YomkConstMsgPtr wrongPkg)
         {
             // (a) nullptr → 第一守卫 !pkg
             auto ra = testInvoke(svc, ep, nullptr);
@@ -70,27 +69,22 @@ namespace
                       ra.msg.find("pkg is null or pkg is not") != std::string::npos,
                   std::string(ep) + " : nullptr 包命中第一守卫 eNo");
 
-            // (b) 异类包（保留自身名）→ 第一守卫 name()!=expectName
+            // (b) 异类包（自身类型名）→ 第一守卫 typeName()!=kTypeName
             auto rb = testInvoke(svc, ep, wrongPkg);
             check(rb.status == yomk::payload::ResStatus::Failed &&
                       rb.msg.find("pkg is null or pkg is not") != std::string::npos,
                   std::string(ep) + " : 异类包命中第一守卫 eNo");
 
-            // (c) 改名伪造：异类包改名为期望名 → 第一守卫通过、dynamic_pointer_cast 失败命中第二守卫
-            wrongPkg->name(expectName);
-            auto rc = testInvoke(svc, ep, wrongPkg);
-            check(rc.status == yomk::payload::ResStatus::Failed &&
-                      rc.msg.find("dynamic_pointer_cast failed") != std::string::npos,
-                  std::string(ep) + " : 改名伪造命中第二守卫(dynamic_pointer_cast 失败) eNo");
+            // (c) 改名伪造已结构性不可能：类型名为类级静态 kTypeName，无每实例名可改
         };
 
-        checkGuards("/create_node", yomk::msgs::dds::DebugCreateNodeRequest::kName, yomk::msgs::String::shared("wrong"));
-        checkGuards("/print_topic", yomk::msgs::dds::DebugPrintTopicRequest::kName, yomk::msgs::dds::DebugCreateNodeRequest::shared(DebugCreateNodeRequest{0}));
-        checkGuards("/list_topics", yomk::msgs::dds::DebugListTopicsRequest::kName, yomk::msgs::String::shared("wrong"));
-        checkGuards("/get_topic_info", yomk::msgs::dds::DebugGetTopicInfoRequest::kName, yomk::msgs::String::shared("wrong"));
-        checkGuards("/find_topics", yomk::msgs::dds::DebugFindTopicsRequest::kName, yomk::msgs::String::shared("wrong"));
-        checkGuards("/list_nodes", yomk::msgs::dds::DebugListNodesRequest::kName, yomk::msgs::String::shared("wrong"));
-        checkGuards("/get_node_info", yomk::msgs::dds::DebugGetNodeInfoRequest::kName, yomk::msgs::String::shared("wrong"));
+        checkGuards("/create_node", yomk::msgs::String::shared("wrong"));
+        checkGuards("/print_topic", yomk::msgs::dds::DebugCreateNodeRequest::shared(DebugCreateNodeRequest{0}));
+        checkGuards("/list_topics", yomk::msgs::String::shared("wrong"));
+        checkGuards("/get_topic_info", yomk::msgs::String::shared("wrong"));
+        checkGuards("/find_topics", yomk::msgs::String::shared("wrong"));
+        checkGuards("/list_nodes", yomk::msgs::String::shared("wrong"));
+        checkGuards("/get_node_info", yomk::msgs::String::shared("wrong"));
     }
 
     // T4：/delete_node 特殊契约——单节点模型无参载荷，(void)pkg 不走解包守卫

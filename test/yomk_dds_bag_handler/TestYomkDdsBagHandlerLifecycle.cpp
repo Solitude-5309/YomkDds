@@ -162,9 +162,9 @@ int main()
 
     check(rec.status == yomk::payload::ResStatus::Succeeded, "完整录制（yomk::ctrl::dds::g_bagRecordStop 收尾）→ eOk");
     auto result = yomk::msgs::unpack<yomk::msgs::dds::RecordResult>(rec.data);
-    check(result != nullptr && !result->msg.topics.empty(),
+    check(static_cast<bool>(result) && !result->msg.topics.empty(),
           "record 回执可解包为 RecordResult（bagDir + 逐主题统计）");
-    if (result != nullptr && !result->msg.topics.empty())
+    if (static_cast<bool>(result) && !result->msg.topics.empty())
     {
         check(result->msg.bagDir.rfind("bag_", 0) == 0, "bagDir 为 bag_ 前缀目录名");
         const auto& stat = result->msg.topics.front();
@@ -257,8 +257,8 @@ int main()
     auto playOk = testInvoke(svc, "/play", yomk::msgs::dds::BagPlayRequest::shared(BagPlayRequest{playBagDir}));
     check(playOk.status == yomk::payload::ResStatus::Succeeded, "/bag_play 真实 bag 回放 → eOk");
     auto played = yomk::msgs::unpack<yomk::msgs::dds::PlayResult>(playOk.data);
-    check(played != nullptr, "play 回执可解包为 PlayResult（非 StringArray）");
-    if (played != nullptr)
+    check(static_cast<bool>(played), "play 回执可解包为 PlayResult（非 StringArray）");
+    if (played)
     {
         check(played->msg.bagDir == playBagDir, "PlayResult.bagDir 原样回执");
         check(played->msg.topics.size() == 1, "PlayResult.topics 单项（bag 预扫单主题）");

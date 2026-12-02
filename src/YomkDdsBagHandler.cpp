@@ -27,38 +27,38 @@ YomkDdsBagHandler::~YomkDdsBagHandler() = default;
 int YomkDdsBagHandler::init()
 {
     installFunc("/get_version", &YomkDdsBagHandler::getVersion, "", yomk::url::dds::GetVersionDesc);
-    installFunc("/create_node", &YomkDdsBagHandler::createNode, yomk::msgs::dds::BagCreateNodeRequest::kName, yomk::url::dds::BagCreateNodeDesc);
-    installFunc("/record", &YomkDdsBagHandler::record, yomk::msgs::dds::BagRecordRequest::kName, yomk::url::dds::BagRecordDesc);
-    installFunc("/get_info", &YomkDdsBagHandler::getInfo, yomk::msgs::dds::BagInfoRequest::kName, yomk::url::dds::BagGetInfoDesc);
-    installFunc("/reindex", &YomkDdsBagHandler::reindex, yomk::msgs::dds::BagReindexRequest::kName, yomk::url::dds::BagReindexDesc);
-    installFunc("/convert", &YomkDdsBagHandler::convert, yomk::msgs::dds::BagConvertRequest::kName, yomk::url::dds::BagConvertDesc);
-    installFunc("/play", &YomkDdsBagHandler::play, yomk::msgs::dds::BagPlayRequest::kName, yomk::url::dds::BagPlayDesc);
+    installFunc("/create_node", &YomkDdsBagHandler::createNode, yomk::msgs::dds::BagCreateNodeRequest::kTypeName, yomk::url::dds::BagCreateNodeDesc);
+    installFunc("/record", &YomkDdsBagHandler::record, yomk::msgs::dds::BagRecordRequest::kTypeName, yomk::url::dds::BagRecordDesc);
+    installFunc("/get_info", &YomkDdsBagHandler::getInfo, yomk::msgs::dds::BagInfoRequest::kTypeName, yomk::url::dds::BagGetInfoDesc);
+    installFunc("/reindex", &YomkDdsBagHandler::reindex, yomk::msgs::dds::BagReindexRequest::kTypeName, yomk::url::dds::BagReindexDesc);
+    installFunc("/convert", &YomkDdsBagHandler::convert, yomk::msgs::dds::BagConvertRequest::kTypeName, yomk::url::dds::BagConvertDesc);
+    installFunc("/play", &YomkDdsBagHandler::play, yomk::msgs::dds::BagPlayRequest::kTypeName, yomk::url::dds::BagPlayDesc);
     installFunc("/stop_record", &YomkDdsBagHandler::stopRecord, "", yomk::url::dds::BagStopRecordDesc);
     installFunc("/pause_record", &YomkDdsBagHandler::pauseRecord, "", yomk::url::dds::BagPauseRecordDesc);
     installFunc("/resume_record", &YomkDdsBagHandler::resumeRecord, "", yomk::url::dds::BagResumeRecordDesc);
     installFunc("/stop_play", &YomkDdsBagHandler::stopPlay, "", yomk::url::dds::BagStopPlayDesc);
     installFunc("/pause_play", &YomkDdsBagHandler::pausePlay, "", yomk::url::dds::BagPausePlayDesc);
     installFunc("/resume_play", &YomkDdsBagHandler::resumePlay, "", yomk::url::dds::BagResumePlayDesc);
-    installFunc("/set_play_rate", &YomkDdsBagHandler::setPlayRate, yomk::msgs::dds::BagPlayRateRequest::kName, yomk::url::dds::BagSetPlayRateDesc);
+    installFunc("/set_play_rate", &YomkDdsBagHandler::setPlayRate, yomk::msgs::dds::BagPlayRateRequest::kTypeName, yomk::url::dds::BagSetPlayRateDesc);
     installFunc("/delete_node", &YomkDdsBagHandler::deleteNode, "", yomk::url::dds::BagDeleteNodeDesc);
     return 0;
 }
 
-yomk::payload::Response YomkDdsBagHandler::getVersion(YomkMsgPtr pkg)
+yomk::payload::Response YomkDdsBagHandler::getVersion(YomkConstMsgPtr pkg)
 {
     (void)pkg;  // 无参数载荷
     std::string version = "YomkDds v" YOMKDDS_VERSION_STRING;
     return yomk::payload::Response(yomk::payload::ResStatus::Succeeded, "ok", yomk::msgs::String::shared(version));
 }
 
-yomk::payload::Response YomkDdsBagHandler::createNode(YomkMsgPtr pkg)
+yomk::payload::Response YomkDdsBagHandler::createNode(YomkConstMsgPtr pkg)
 {
-        if (!pkg || pkg->name() != yomk::msgs::dds::BagCreateNodeRequest::kName)
+        if (!pkg || pkg->typeName() != yomk::msgs::dds::BagCreateNodeRequest::kTypeName)
     {
         return yomk::payload::Response(
             yomk::payload::ResStatus::Failed, " pkg is null or pkg is not BagCreateNodeRequest. ");
     }
-    auto p = std::dynamic_pointer_cast<yomk::msgs::dds::BagCreateNodeRequest>(pkg);
+    auto p = std::dynamic_pointer_cast<const yomk::msgs::dds::BagCreateNodeRequest>(pkg);
     if (!p)
     {
         return yomk::payload::Response(
@@ -98,14 +98,14 @@ yomk::payload::Response YomkDdsBagHandler::createNode(YomkMsgPtr pkg)
     return yomk::payload::Response(yomk::payload::ResStatus::Succeeded, "ok");
 }
 
-yomk::payload::Response YomkDdsBagHandler::record(YomkMsgPtr pkg)
+yomk::payload::Response YomkDdsBagHandler::record(YomkConstMsgPtr pkg)
 {
-        if (!pkg || pkg->name() != yomk::msgs::dds::BagRecordRequest::kName)
+        if (!pkg || pkg->typeName() != yomk::msgs::dds::BagRecordRequest::kTypeName)
     {
         return yomk::payload::Response(
             yomk::payload::ResStatus::Failed, " pkg is null or pkg is not BagRecordRequest. ");
     }
-    auto p = std::dynamic_pointer_cast<yomk::msgs::dds::BagRecordRequest>(pkg);
+    auto p = std::dynamic_pointer_cast<const yomk::msgs::dds::BagRecordRequest>(pkg);
     if (!p)
     {
         return yomk::payload::Response(
@@ -167,14 +167,14 @@ yomk::payload::Response YomkDdsBagHandler::record(YomkMsgPtr pkg)
             yomk::msgs::dds::RecordResult::shared(std::move(result)));
 }
 
-yomk::payload::Response YomkDdsBagHandler::getInfo(YomkMsgPtr pkg)
+yomk::payload::Response YomkDdsBagHandler::getInfo(YomkConstMsgPtr pkg)
 {
-        if (!pkg || pkg->name() != yomk::msgs::dds::BagInfoRequest::kName)
+        if (!pkg || pkg->typeName() != yomk::msgs::dds::BagInfoRequest::kTypeName)
     {
         return yomk::payload::Response(
             yomk::payload::ResStatus::Failed, " pkg is null or pkg is not BagInfoRequest. ");
     }
-    auto p = std::dynamic_pointer_cast<yomk::msgs::dds::BagInfoRequest>(pkg);
+    auto p = std::dynamic_pointer_cast<const yomk::msgs::dds::BagInfoRequest>(pkg);
     if (!p)
     {
         return yomk::payload::Response(
@@ -221,14 +221,14 @@ yomk::payload::Response YomkDdsBagHandler::getInfo(YomkMsgPtr pkg)
             yomk::msgs::dds::BagInfo::shared(std::move(result)));
 }
 
-yomk::payload::Response YomkDdsBagHandler::reindex(YomkMsgPtr pkg)
+yomk::payload::Response YomkDdsBagHandler::reindex(YomkConstMsgPtr pkg)
 {
-        if (!pkg || pkg->name() != yomk::msgs::dds::BagReindexRequest::kName)
+        if (!pkg || pkg->typeName() != yomk::msgs::dds::BagReindexRequest::kTypeName)
     {
         return yomk::payload::Response(
             yomk::payload::ResStatus::Failed, " pkg is null or pkg is not BagReindexRequest. ");
     }
-    auto p = std::dynamic_pointer_cast<yomk::msgs::dds::BagReindexRequest>(pkg);
+    auto p = std::dynamic_pointer_cast<const yomk::msgs::dds::BagReindexRequest>(pkg);
     if (!p)
     {
         return yomk::payload::Response(
@@ -256,14 +256,14 @@ yomk::payload::Response YomkDdsBagHandler::reindex(YomkMsgPtr pkg)
     return yomk::payload::Response(yomk::payload::ResStatus::Succeeded, "ok");
 }
 
-yomk::payload::Response YomkDdsBagHandler::convert(YomkMsgPtr pkg)
+yomk::payload::Response YomkDdsBagHandler::convert(YomkConstMsgPtr pkg)
 {
-        if (!pkg || pkg->name() != yomk::msgs::dds::BagConvertRequest::kName)
+        if (!pkg || pkg->typeName() != yomk::msgs::dds::BagConvertRequest::kTypeName)
     {
         return yomk::payload::Response(
             yomk::payload::ResStatus::Failed, " pkg is null or pkg is not BagConvertRequest. ");
     }
-    auto p = std::dynamic_pointer_cast<yomk::msgs::dds::BagConvertRequest>(pkg);
+    auto p = std::dynamic_pointer_cast<const yomk::msgs::dds::BagConvertRequest>(pkg);
     if (!p)
     {
         return yomk::payload::Response(
@@ -308,14 +308,14 @@ yomk::payload::Response YomkDdsBagHandler::convert(YomkMsgPtr pkg)
             yomk::msgs::dds::ConvertResult::shared(std::move(result)));
 }
 
-yomk::payload::Response YomkDdsBagHandler::play(YomkMsgPtr pkg)
+yomk::payload::Response YomkDdsBagHandler::play(YomkConstMsgPtr pkg)
 {
-        if (!pkg || pkg->name() != yomk::msgs::dds::BagPlayRequest::kName)
+        if (!pkg || pkg->typeName() != yomk::msgs::dds::BagPlayRequest::kTypeName)
     {
         return yomk::payload::Response(
             yomk::payload::ResStatus::Failed, " pkg is null or pkg is not BagPlayRequest. ");
     }
-    auto p = std::dynamic_pointer_cast<yomk::msgs::dds::BagPlayRequest>(pkg);
+    auto p = std::dynamic_pointer_cast<const yomk::msgs::dds::BagPlayRequest>(pkg);
     if (!p)
     {
         return yomk::payload::Response(
@@ -390,7 +390,7 @@ yomk::payload::Response YomkDdsBagHandler::play(YomkMsgPtr pkg)
             yomk::msgs::dds::PlayResult::shared(std::move(result)));
 }
 
-yomk::payload::Response YomkDdsBagHandler::deleteNode(YomkMsgPtr pkg)
+yomk::payload::Response YomkDdsBagHandler::deleteNode(YomkConstMsgPtr pkg)
 {
     (void)pkg;  // 单 bag 节点模型无参数载荷
 
@@ -404,7 +404,7 @@ yomk::payload::Response YomkDdsBagHandler::deleteNode(YomkMsgPtr pkg)
     return yomk::payload::Response(yomk::payload::ResStatus::Succeeded, "ok");
 }
 
-yomk::payload::Response YomkDdsBagHandler::stopRecord(YomkMsgPtr pkg)
+yomk::payload::Response YomkDdsBagHandler::stopRecord(YomkConstMsgPtr pkg)
 {
     // 控制桥：无锁直置控制面标志，绝不取 mtx_——/record 持锁长驻阻塞期间本端点必须可调度
     // （取锁即与运行中的录制互锁死）；录制循环轮询到置位即收尾返回并带回逐主题统计
@@ -413,7 +413,7 @@ yomk::payload::Response YomkDdsBagHandler::stopRecord(YomkMsgPtr pkg)
     return yomk::payload::Response(yomk::payload::ResStatus::Succeeded, "stop requested");
 }
 
-yomk::payload::Response YomkDdsBagHandler::pauseRecord(YomkMsgPtr pkg)
+yomk::payload::Response YomkDdsBagHandler::pauseRecord(YomkConstMsgPtr pkg)
 {
     // 无锁约束同 stopRecord；暂停冻结订阅写路径（逐条检查 paused），恢复由 /resume_record 语义侧控制
     (void)pkg;
@@ -421,7 +421,7 @@ yomk::payload::Response YomkDdsBagHandler::pauseRecord(YomkMsgPtr pkg)
     return yomk::payload::Response(yomk::payload::ResStatus::Succeeded, "pause requested");
 }
 
-yomk::payload::Response YomkDdsBagHandler::resumeRecord(YomkMsgPtr pkg)
+yomk::payload::Response YomkDdsBagHandler::resumeRecord(YomkConstMsgPtr pkg)
 {
     // 无锁约束同 stopRecord；恢复后订阅写路径继续落盘（paused 逐条检查在写路径）
     (void)pkg;
@@ -429,7 +429,7 @@ yomk::payload::Response YomkDdsBagHandler::resumeRecord(YomkMsgPtr pkg)
     return yomk::payload::Response(yomk::payload::ResStatus::Succeeded, "resume requested");
 }
 
-yomk::payload::Response YomkDdsBagHandler::stopPlay(YomkMsgPtr pkg)
+yomk::payload::Response YomkDdsBagHandler::stopPlay(YomkConstMsgPtr pkg)
 {
     // 无锁约束同 stopRecord；回放线程在各阻塞处轮询置位，收尾返回并带回逐主题统计
     (void)pkg;
@@ -437,7 +437,7 @@ yomk::payload::Response YomkDdsBagHandler::stopPlay(YomkMsgPtr pkg)
     return yomk::payload::Response(yomk::payload::ResStatus::Succeeded, "stop requested");
 }
 
-yomk::payload::Response YomkDdsBagHandler::pausePlay(YomkMsgPtr pkg)
+yomk::payload::Response YomkDdsBagHandler::pausePlay(YomkConstMsgPtr pkg)
 {
     // 无锁约束同 stopPlay；暂停冻结时间轴（读线程被队列满反压自然停住）
     (void)pkg;
@@ -445,7 +445,7 @@ yomk::payload::Response YomkDdsBagHandler::pausePlay(YomkMsgPtr pkg)
     return yomk::payload::Response(yomk::payload::ResStatus::Succeeded, "pause requested");
 }
 
-yomk::payload::Response YomkDdsBagHandler::resumePlay(YomkMsgPtr pkg)
+yomk::payload::Response YomkDdsBagHandler::resumePlay(YomkConstMsgPtr pkg)
 {
     // 无锁约束同 stopPlay；恢复后重锚时间基准（对齐 ros2 PlayerClock 语义）
     (void)pkg;
@@ -453,14 +453,14 @@ yomk::payload::Response YomkDdsBagHandler::resumePlay(YomkMsgPtr pkg)
     return yomk::payload::Response(yomk::payload::ResStatus::Succeeded, "resume requested");
 }
 
-yomk::payload::Response YomkDdsBagHandler::setPlayRate(YomkMsgPtr pkg)
+yomk::payload::Response YomkDdsBagHandler::setPlayRate(YomkConstMsgPtr pkg)
 {
-    if (!pkg || pkg->name() != yomk::msgs::dds::BagPlayRateRequest::kName)
+    if (!pkg || pkg->typeName() != yomk::msgs::dds::BagPlayRateRequest::kTypeName)
     {
         return yomk::payload::Response(
             yomk::payload::ResStatus::Failed, " pkg is null or pkg is not BagPlayRateRequest. ");
     }
-    auto p = std::dynamic_pointer_cast<yomk::msgs::dds::BagPlayRateRequest>(pkg);
+    auto p = std::dynamic_pointer_cast<const yomk::msgs::dds::BagPlayRateRequest>(pkg);
     if (!p)
     {
         return yomk::payload::Response(

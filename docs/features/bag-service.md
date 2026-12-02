@@ -95,7 +95,7 @@ int main()
     //    （topicName/typeName/count/bytes，保持录制清单顺序）；目录行与 "topic: N 条 / M 字节"
     //    行文本由调用方渲染，展示格式自行约定
     auto rec = yomk::msgs::unpack<yomk::msgs::dds::RecordResult>(resp.data);
-    if (rec != nullptr)
+    if (rec)
     {
         std::cout << rec->msg.bagDir << "\n";
         for (const auto &stat : rec->msg.topics)

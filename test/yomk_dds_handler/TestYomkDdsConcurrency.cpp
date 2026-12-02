@@ -64,7 +64,7 @@ namespace
     constexpr uint32_t TEST_DOMAIN = 210;
 
     // 构造 /create_node 请求包
-    YomkMsgPtr mkNode(uint32_t domainId, const std::string &nodeName)
+    YomkConstMsgPtr mkNode(uint32_t domainId, const std::string &nodeName)
     {
         return yomk::msgs::dds::CreateNodeRequest::shared(CreateNodeRequest{nodeName, domainId});
     }
@@ -193,7 +193,7 @@ namespace
                     // loan(MInt32,alignof=4)→池内填值→discard：并发借出各得独立池样本，复用的 happens-before 由 mtx_ 建立
                     auto lresp = testInvoke(svc, "/loan", yomk::msgs::dds::LoanRequest::shared(LoanRequest{"a3_node", topic}));
                     auto lres = yomk::msgs::unpack<yomk::msgs::dds::LoanSample>(lresp.data);;
-                    void *s = (lres != nullptr) ? lres->msg.sample : nullptr;
+                    void *s = lres ? lres->msg.sample : nullptr;
                     if (lresp.status == yomk::payload::ResStatus::Succeeded && s != nullptr)
                     {
                         loanOk.fetch_add(1);

@@ -71,13 +71,18 @@ ${SUDO} cmake --install "${BUILD_DIR}" || fail "cmake 安装失败"
 # -------------sl 3.1 编译安装 msg 类型库（经 scripts/yomkdds_build_idl.sh 从 idl/*.idl 直编） ----------------
 # idl/ 仅存 .idl 源文件（生成源码不入库）：逐个经 yomkdds_build_idl.sh 完成
 # fastddsgen 生成（loan 支持）→ 编译 → 安装（含 posix_local 目的地校正、
-# yomk/dds 域层级去重与同名层合并）。Fast-DDS 已随主安装落入前缀，
+# yomk/dds 域层级去重与同名层合并）。生成目录固定 build_idl/<IDL 文件名>/
+# （-d 复用 + .idl_sha 快照：IDL 未变跳过重新生成，保留产物 mtime 增量编译，
+# 避免每次全量重建重复编译；被 .gitignore 的 build*/ 规则忽略），
+# 父目录须先建（脚本对 -d 有父目录存在校验）。Fast-DDS 已随主安装落入前缀，
 # yomkdds_build_idl.sh 的 find_package 经 CMAKE_PREFIX_PATH（安装前缀 + 框架前缀回退）解析；
 # 编译以调用者身份执行、仅 install 走特权（与主安装相同的特权边界）
+mkdir -p "${SCRIPT_DIR}/build_idl"
 for idl_file in "${SCRIPT_DIR}"/idl/*.idl; do
     [ -f "${idl_file}" ] || continue
     echo "-- 构建 msg 类型库: $(basename "${idl_file}")"
     bash "${SCRIPT_DIR}/scripts/yomkdds_build_idl.sh" "${idl_file}" -p "${INSTALL_PREFIX}" \
+        -d "${SCRIPT_DIR}/build_idl/$(basename "${idl_file%.idl}")" \
         || fail "msg 类型库构建失败: ${idl_file}"
 done
 # -------------el 3.1 编译安装 msg 类型库 ----------------

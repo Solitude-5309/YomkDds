@@ -131,14 +131,19 @@ Python-only 用户不装 C++ YomkDds 库，其 Fast-DDS 运行时依赖由本扩
 ```bash
 bash scripts/yomkdds_build_idl.sh idl/std_msgs.idl                       # 交互输入安装路径
 bash scripts/yomkdds_build_idl.sh idl/std_msgs.idl -p /opt/yomk          # 推荐：-p 指定（可 tab 补全）
+bash scripts/yomkdds_build_idl.sh idl/std_msgs.idl -p /opt/yomk -d build_idl/std_msgs
+# -d 固定生成目录（复用增量编译，目录不存在则创建，父目录须已存在）；
 # 交互输入时若前缀父目录不存在会判定为疑似拼写错误并拒绝；调试输入链路:
 # INSTALL_IDL_DEBUG=1 bash scripts/yomkdds_build_idl.sh ...
 ```
 
 流程与产物：
 
-1. **生成**：当前目录 `./build_idl_<YYYYMMDD_HHMMSS>/` 下生成类型工程（被 .gitignore 的 `build*/` 规则忽略）
+1. **生成**：`<生成目录>`（`-d` 指定，固定目录复用；缺省当前目录
+   `./build_idl_<YYYYMMDD_HHMMSS>/`，均被 .gitignore 的 `build*/` 规则忽略）下生成类型工程
    （`fastddsgen -python -d . -de final <idl>`，`-de final` 即 loan 支持）；
+   复用目录时以 `.idl_sha` 快照比对——IDL 未变跳过重新生成、保留产物原 mtime，
+   后续 `cmake --build` 增量秒级完成（避免 SWIG 大文件全量重编）；
    工程可重复编译，留作源码归档或删除均可
 2. **编译**：生成目录内 cmake 配置/编译；自定义前缀无 Fast-DDS 安装树时，
    依赖解析自动回退框架前缀（`$YOMK_PREFIX_PATH`）

@@ -10,7 +10,7 @@ target_link_libraries(TestFastDDSBagNodeValidation PRIVATE yomkdds_under_test st
 
 add_test(NAME TestFastDDSBagNodeValidation COMMAND ${YOMKDDS_TEST_LAUNCHER} $<TARGET_FILE:TestFastDDSBagNodeValidation>)
 set_tests_properties(TestFastDDSBagNodeValidation PROPERTIES
-    ENVIRONMENT "LSAN_OPTIONS=suppressions=${CMAKE_SOURCE_DIR}/lsan.supp:print_suppressions=0;TSAN_OPTIONS=suppressions=${CMAKE_SOURCE_DIR}/tsan.supp:print_suppressions=0"
+    ENVIRONMENT "LSAN_OPTIONS=suppressions=${CMAKE_SOURCE_DIR}/harness/lsan.supp:print_suppressions=0;TSAN_OPTIONS=suppressions=${CMAKE_SOURCE_DIR}/harness/tsan.supp:print_suppressions=0"
 )
 
 add_executable(TestFastDDSBagNodeRecord TestFastDDSBagNodeRecord.cpp)
@@ -18,7 +18,7 @@ target_link_libraries(TestFastDDSBagNodeRecord PRIVATE yomkdds_under_test std_ms
 
 add_test(NAME TestFastDDSBagNodeRecord COMMAND ${YOMKDDS_TEST_LAUNCHER} $<TARGET_FILE:TestFastDDSBagNodeRecord>)
 set_tests_properties(TestFastDDSBagNodeRecord PROPERTIES
-    ENVIRONMENT "LSAN_OPTIONS=suppressions=${CMAKE_SOURCE_DIR}/lsan.supp:print_suppressions=0;TSAN_OPTIONS=suppressions=${CMAKE_SOURCE_DIR}/tsan.supp:print_suppressions=0"
+    ENVIRONMENT "LSAN_OPTIONS=suppressions=${CMAKE_SOURCE_DIR}/harness/lsan.supp:print_suppressions=0;TSAN_OPTIONS=suppressions=${CMAKE_SOURCE_DIR}/harness/tsan.supp:print_suppressions=0"
 )
 
 # bag info 用例：手写 metadata.json 临时目录直测静态函数 bagInfo（结构化字段断言 +
@@ -28,7 +28,7 @@ target_link_libraries(TestFastDDSBagNodeInfo PRIVATE yomkdds_under_test std_msgs
 
 add_test(NAME TestFastDDSBagNodeInfo COMMAND ${YOMKDDS_TEST_LAUNCHER} $<TARGET_FILE:TestFastDDSBagNodeInfo>)
 set_tests_properties(TestFastDDSBagNodeInfo PROPERTIES
-    ENVIRONMENT "LSAN_OPTIONS=suppressions=${CMAKE_SOURCE_DIR}/lsan.supp:print_suppressions=0;TSAN_OPTIONS=suppressions=${CMAKE_SOURCE_DIR}/tsan.supp:print_suppressions=0"
+    ENVIRONMENT "LSAN_OPTIONS=suppressions=${CMAKE_SOURCE_DIR}/harness/lsan.supp:print_suppressions=0;TSAN_OPTIONS=suppressions=${CMAKE_SOURCE_DIR}/harness/tsan.supp:print_suppressions=0"
 )
 
 # bag reindex 用例：McapWriter 造真实分片临时目录直测静态函数 bagReindex（编号序收集/
@@ -39,7 +39,7 @@ target_link_libraries(TestFastDDSBagNodeReindex PRIVATE yomkdds_under_test std_m
 
 add_test(NAME TestFastDDSBagNodeReindex COMMAND ${YOMKDDS_TEST_LAUNCHER} $<TARGET_FILE:TestFastDDSBagNodeReindex>)
 set_tests_properties(TestFastDDSBagNodeReindex PROPERTIES
-    ENVIRONMENT "LSAN_OPTIONS=suppressions=${CMAKE_SOURCE_DIR}/lsan.supp:print_suppressions=0;TSAN_OPTIONS=suppressions=${CMAKE_SOURCE_DIR}/tsan.supp:print_suppressions=0"
+    ENVIRONMENT "LSAN_OPTIONS=suppressions=${CMAKE_SOURCE_DIR}/harness/lsan.supp:print_suppressions=0;TSAN_OPTIONS=suppressions=${CMAKE_SOURCE_DIR}/harness/tsan.supp:print_suppressions=0"
 )
 
 # bag convert 用例：McapWriter 造真实分片临时目录直测静态函数 bagConvert（配置解析/
@@ -50,7 +50,7 @@ target_link_libraries(TestFastDDSBagNodeConvert PRIVATE yomkdds_under_test std_m
 
 add_test(NAME TestFastDDSBagNodeConvert COMMAND ${YOMKDDS_TEST_LAUNCHER} $<TARGET_FILE:TestFastDDSBagNodeConvert>)
 set_tests_properties(TestFastDDSBagNodeConvert PROPERTIES
-    ENVIRONMENT "LSAN_OPTIONS=suppressions=${CMAKE_SOURCE_DIR}/lsan.supp:print_suppressions=0;TSAN_OPTIONS=suppressions=${CMAKE_SOURCE_DIR}/tsan.supp:print_suppressions=0"
+    ENVIRONMENT "LSAN_OPTIONS=suppressions=${CMAKE_SOURCE_DIR}/harness/lsan.supp:print_suppressions=0;TSAN_OPTIONS=suppressions=${CMAKE_SOURCE_DIR}/harness/tsan.supp:print_suppressions=0"
 )
 
 # bag play 用例：McapWriter 造真实分片 bag（手写 metadata.json，写侧同款落盘形态）+
@@ -62,5 +62,5 @@ target_link_libraries(TestFastDDSBagNodePlay PRIVATE yomkdds_under_test)
 
 add_test(NAME TestFastDDSBagNodePlay COMMAND ${YOMKDDS_TEST_LAUNCHER} $<TARGET_FILE:TestFastDDSBagNodePlay>)
 set_tests_properties(TestFastDDSBagNodePlay PROPERTIES
-    ENVIRONMENT "LSAN_OPTIONS=suppressions=${CMAKE_SOURCE_DIR}/lsan.supp:print_suppressions=0;TSAN_OPTIONS=suppressions=${CMAKE_SOURCE_DIR}/tsan.supp:print_suppressions=0"
+    ENVIRONMENT "LSAN_OPTIONS=suppressions=${CMAKE_SOURCE_DIR}/harness/lsan.supp:print_suppressions=0;TSAN_OPTIONS=suppressions=${CMAKE_SOURCE_DIR}/harness/tsan.supp:print_suppressions=0"
 )

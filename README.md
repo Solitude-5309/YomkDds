@@ -155,7 +155,7 @@ cmake --build build/test -j
 ./test/run_tests.sh --sanitizer asan,tsan  # 插桩全量回归：asan、tsan 各一轮顺序执行
 ```
 
-运行器行为：失败即停（含 SHM 残留复查）、日志落盘 `test/test_logs/<时间戳>/`、每测试独立临时目录运行、`timeout` 超时保护、sanitizer 插桩回归（suppressions 分别经 `LSAN_OPTIONS=test/lsan.supp` 与 `TSAN_OPTIONS=test/tsan.supp`，tsan 轮以 `setarch -R` 禁用 ASLR 包裹运行）。
+运行器行为：失败即停（含 SHM 残留复查）、日志落盘 `test/test_logs/<时间戳>/`、每测试独立临时目录运行、`timeout` 超时保护、sanitizer 插桩回归（suppressions 分别经 `LSAN_OPTIONS=test/harness/lsan.supp` 与 `TSAN_OPTIONS=test/harness/tsan.supp`，tsan 轮以 `setarch -R` 禁用 ASLR 包裹运行）。
 
 ### 5.3 单独运行与压测规模
 

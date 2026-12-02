@@ -9,7 +9,7 @@ target_link_libraries(TestYomkDdsBagHandlerContract PRIVATE yomkdds_under_test)
 
 add_test(NAME TestYomkDdsBagHandlerContract COMMAND ${YOMKDDS_TEST_LAUNCHER} $<TARGET_FILE:TestYomkDdsBagHandlerContract>)
 set_tests_properties(TestYomkDdsBagHandlerContract PROPERTIES
-    ENVIRONMENT "LSAN_OPTIONS=suppressions=${CMAKE_SOURCE_DIR}/lsan.supp:print_suppressions=0;TSAN_OPTIONS=suppressions=${CMAKE_SOURCE_DIR}/tsan.supp:print_suppressions=0"
+    ENVIRONMENT "LSAN_OPTIONS=suppressions=${CMAKE_SOURCE_DIR}/harness/lsan.supp:print_suppressions=0;TSAN_OPTIONS=suppressions=${CMAKE_SOURCE_DIR}/harness/tsan.supp:print_suppressions=0"
 )
 
 add_executable(TestYomkDdsBagHandlerLifecycle TestYomkDdsBagHandlerLifecycle.cpp)
@@ -17,5 +17,5 @@ target_link_libraries(TestYomkDdsBagHandlerLifecycle PRIVATE yomkdds_under_test 
 
 add_test(NAME TestYomkDdsBagHandlerLifecycle COMMAND ${YOMKDDS_TEST_LAUNCHER} $<TARGET_FILE:TestYomkDdsBagHandlerLifecycle>)
 set_tests_properties(TestYomkDdsBagHandlerLifecycle PROPERTIES
-    ENVIRONMENT "LSAN_OPTIONS=suppressions=${CMAKE_SOURCE_DIR}/lsan.supp:print_suppressions=0;TSAN_OPTIONS=suppressions=${CMAKE_SOURCE_DIR}/tsan.supp:print_suppressions=0"
+    ENVIRONMENT "LSAN_OPTIONS=suppressions=${CMAKE_SOURCE_DIR}/harness/lsan.supp:print_suppressions=0;TSAN_OPTIONS=suppressions=${CMAKE_SOURCE_DIR}/harness/tsan.supp:print_suppressions=0"
 )

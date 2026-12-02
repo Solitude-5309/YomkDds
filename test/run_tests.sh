@@ -20,7 +20,7 @@
 #                    "unexpected memory mapping"，退出码 66）。
 #                    注：GCC 11.4 libtsan 死锁检测器曾对 FastDDSDebugNode 的 cv 等待模式报
 #                    确定性假阳性 double lock（exit 66）并级联假 data race，已在源码侧以
-#                    sleep 轮询等价规避（workerLoop 去 cv 化，论证链见 test/tsan.supp 头注），
+#                    sleep 轮询等价规避（workerLoop 去 cv 化，论证链见 test/harness/tsan.supp 头注），
 #                    tsan 轮现可全绿
 #       （默认 off 行为不变；插桩可执行缺失时自动配置+构建独立目录 build/test-<套件>，不污染默认 build/test；
 #        构建输出实时透传控制台，进度百分比逐行可见，不落盘日志文件——插桩全新全量编译需数分钟）
@@ -512,12 +512,12 @@ run_one_suite() {
             unset TSAN_OPTIONS
             export ASAN_OPTIONS="detect_leaks=1:halt_on_error=1"
             export UBSAN_OPTIONS="print_stacktrace=1:halt_on_error=1"
-            export LSAN_OPTIONS="suppressions=${SCRIPT_DIR}/lsan.supp:print_suppressions=0"
+            export LSAN_OPTIONS="suppressions=${SCRIPT_DIR}/harness/lsan.supp:print_suppressions=0"
             echo "-- sanitizer: asan（ASan+UBSan 插桩；suppressions 走 LSAN_OPTIONS）"
             ;;
         tsan)
             unset ASAN_OPTIONS UBSAN_OPTIONS LSAN_OPTIONS
-            export TSAN_OPTIONS="suppressions=${SCRIPT_DIR}/tsan.supp:print_suppressions=0:halt_on_error=1"
+            export TSAN_OPTIONS="suppressions=${SCRIPT_DIR}/harness/tsan.supp:print_suppressions=0:halt_on_error=1"
             SAN_RUNNER=(setarch "$(uname -m)" -R)
             echo "-- sanitizer: tsan（setarch -R 禁用 ASLR 包裹运行；suppressions 走 TSAN_OPTIONS）"
             ;;

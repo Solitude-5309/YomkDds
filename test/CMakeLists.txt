@@ -64,7 +64,7 @@ add_library(yomkdds_under_test STATIC
 target_include_directories(yomkdds_under_test PUBLIC
     ${YOMKDDS_ROOT}/include/dds
     ${YOMKDDS_ROOT}/src
-    ${CMAKE_CURRENT_SOURCE_DIR}   # TestCheck.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/harness   # 测试公共头 TestCheck.h / TestServiceAccess.h（基座设施归 harness/）
 )
 # 与主库一致的版本宏（getVersion 拼接 "YomkDds v" YOMKDDS_VERSION_STRING）
 # MC9：随主库改名 YOMKDDS_VERSION→YOMKDDS_VERSION_STRING，避免与 YomkDdsAPI.h 的 YOMKDDS_VERSION() API 宏冲突

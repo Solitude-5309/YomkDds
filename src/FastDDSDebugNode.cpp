@@ -653,7 +653,7 @@ bool FastDDSDebugNode::subscribeTopic(const std::string& topicName, std::string*
     // 立即登记，本端 SPDP/EDP 发现尚未完成，会对"发布者早已在线"误报
     pendingSince_[topicName] = std::chrono::steady_clock::now();
     // 此处仅登记，建订由工作线程轮询取件（刻意不用 cv 即时唤醒：GCC 11.4 libtsan 死锁检测器
-    // 对该 cv 等待模式报确定性 double lock 假阳性，定罪链见 test/tsan.supp 头注）
+    // 对该 cv 等待模式报确定性 double lock 假阳性，定罪链见 test/harness/tsan.supp 头注）
     return true;
 }
 
@@ -2186,7 +2186,7 @@ bool FastDDSDebugNode::tryStartSubscription(const std::string& topicName,
 
 // 订阅建立工作线程：sleep 有界轮询兼顾"新发现/新登记响应"与"TypeObject 稍后就绪的重试"，
 // 查交集按锁序 mtx_ → seenMtx_ 嵌套。等待刻意不用 condition_variable：GCC 11.4 libtsan 死锁
-// 检测器对该模式报确定性 double lock 假阳性并级联假 data race（定罪链见 test/tsan.supp 头注）。
+// 检测器对该模式报确定性 double lock 假阳性并级联假 data race（定罪链见 test/harness/tsan.supp 头注）。
 // 附带职责：登记满 kPendingHintDelayMs 仍无 writer 的主题打一次性等待提示（仅提示不改状态）。
 void FastDDSDebugNode::workerLoop()
 {

@@ -10,5 +10,5 @@ target_link_libraries(TestFastDDSDebugNode PRIVATE yomkdds_under_test std_msgs)
 # 注册到 CTest；LSAN/TSAN 抑制文件经环境变量注入（各自仅在 asan/tsan 模式生效，其它模式无副作用）
 add_test(NAME TestFastDDSDebugNode COMMAND ${YOMKDDS_TEST_LAUNCHER} $<TARGET_FILE:TestFastDDSDebugNode>)
 set_tests_properties(TestFastDDSDebugNode PROPERTIES
-    ENVIRONMENT "LSAN_OPTIONS=suppressions=${CMAKE_SOURCE_DIR}/lsan.supp:print_suppressions=0;TSAN_OPTIONS=suppressions=${CMAKE_SOURCE_DIR}/tsan.supp:print_suppressions=0"
+    ENVIRONMENT "LSAN_OPTIONS=suppressions=${CMAKE_SOURCE_DIR}/harness/lsan.supp:print_suppressions=0;TSAN_OPTIONS=suppressions=${CMAKE_SOURCE_DIR}/harness/tsan.supp:print_suppressions=0"
 )

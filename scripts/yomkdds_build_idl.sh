@@ -1,13 +1,15 @@
 #!/bin/bash
 # scripts/yomkdds_build_idl.sh —— IDL 消息类型一键 生成/编译/安装（支持 loan 的 msg 类型）
-# 用法: bash scripts/yomkdds_build_idl.sh <idl 文件路径> [-p|--prefix 安装前缀]
-#       安装前缀推荐用 -p 传入（可 tab 补全已存在路径），缺省交互询问
+# 用法: bash scripts/yomkdds_build_idl.sh <idl 文件路径> [-p|--prefix 安装前缀] [-d|--dir 生成目录]
+#       安装前缀推荐用 -p 传入（可 tab 补全已存在路径），缺省交互询问；
+#       生成目录可用 -d 传入（固定目录复用，重复生成/重装幂等），缺省 ./build_idl_<时间戳>
 # 流程:
-#   1. 生成：当前目录 ./build_idl_<时间戳> 下生成支持 loan 的类型工程
+#   1. 生成：<生成目录>（-d 指定，缺省当前目录 ./build_idl_<时间戳>）下生成支持 loan 的类型工程
 #      （fastddsgen -python -d . -de final <idl>）；
+#      复用目录时以 .idl_sha 快照比对跳过重新生成（IDL 未变保留产物原 mtime，增量编译）
 #      生成工具使用 $YOMK_PREFIX_PATH 安装树内的 fastddsgen（/opt/yomk/scripts/fastddsgen），
 #      不使用源码 thirdparty 中的生成工具
-#   2. 编译：在 ./build_idl_<时间戳> 内 cmake 配置/编译
+#   2. 编译：在 <生成目录> 内 cmake 配置/编译
 #      （CMAKE_PREFIX_PATH 指向安装前缀，find_package(fastcdr/fastdds) 经前缀内
 #      Fast-DDS 安装树解析）
 #   3. 安装：默认 $YOMK_PREFIX_PATH（交互询问，支持修改），与现有安装一致：
@@ -49,19 +51,22 @@ java -version >/dev/null 2>&1 || fail "缺少依赖: java（sudo apt install ope
 echo "-- 依赖检查通过: cmake, python3, g++, swig, python3-dev, java"
 # -------------el 1. 依赖检查 ----------------
 
-# -------------sl 2. 解析参数（IDL 文件 + 可选 -p 安装前缀） ----------------
+# -------------sl 2. 解析参数（IDL 文件 + 可选 -p 安装前缀 / -d 生成目录） ----------------
 IDL_FILE=""
 ARG_PREFIX=""
+ARG_GENDIR=""
 while [ $# -gt 0 ]; do
     case "$1" in
         -p|--prefix) [ $# -ge 2 ] || fail "-p/--prefix 需要目录参数"
                      ARG_PREFIX="$2"; shift ;;
-        -h|--help)   sed -n '2,12p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -d|--dir)    [ $# -ge 2 ] || fail "-d/--dir 需要目录参数"
+                     ARG_GENDIR="$2"; shift ;;
+        -h|--help)   sed -n '2,18p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *)           if [ -z "${IDL_FILE}" ]; then IDL_FILE="$1"; else fail "多余参数: $1"; fi ;;
     esac
     shift
 done
-[ -n "${IDL_FILE}" ] || fail "用法: bash scripts/yomkdds_build_idl.sh <idl 文件路径> [-p|--prefix 安装前缀]"
+[ -n "${IDL_FILE}" ] || fail "用法: bash scripts/yomkdds_build_idl.sh <idl 文件路径> [-p|--prefix 安装前缀] [-d|--dir 生成目录]"
 IDL_FILE="$(_normalize_path "${IDL_FILE}")"
 [ -f "${IDL_FILE}" ] || fail "IDL 文件不存在: ${IDL_FILE}"
 IDL_STEM="$(basename "${IDL_FILE}")"
@@ -133,16 +138,36 @@ DDS_DIR="${SITE_PACKAGES}/yomk/dds_idl"
 ${SUDO} mkdir -p "${DDS_DIR}" || fail "扩展域目录创建失败: ${DDS_DIR}"
 # -------------el 3. 交互确定安装路径 ----------------
 
-# -------------sl 4. 生成（./build_idl_<时间戳>，支持 loan） ----------------
-GENDIR="$(pwd)/build_idl_$(date +%Y%m%d_%H%M%S)"
+# -------------sl 4. 生成（<生成目录>：-d 指定或缺省时间戳，支持 loan） ----------------
+if [ -n "${ARG_GENDIR}" ]; then
+    GENDIR="$(_normalize_path "${ARG_GENDIR}")"
+    GENDIR="${GENDIR%/}"
+    [ -e "${GENDIR}" ] && [ ! -d "${GENDIR}" ] && fail "生成目录路径已存在且不是目录: ${GENDIR}"
+    GENDIR_PARENT="$(dirname "${GENDIR}")"
+    # 与 -p 同防错逻辑：父目录不存在大概率拼错路径，硬失败防静默错建
+    [ -d "${GENDIR_PARENT}" ] || fail "生成目录的父目录不存在: ${GENDIR_PARENT} —— 疑似路径拼写错误，请核对后重试"
+    echo "-- 生成目录（-d 指定，已存在则复用）: ${GENDIR}"
+else
+    GENDIR="$(pwd)/build_idl_$(date +%Y%m%d_%H%M%S)"
+    echo "-- 生成目录: ${GENDIR}"
+fi
 mkdir -p "${GENDIR}"
-echo "-- 生成目录: ${GENDIR}"
-echo "-- 生成 loan 支持 msg: fastddsgen -python -d . -de final ${IDL_FILE}"
-# 生成器包装脚本未带执行位，经 sh 调起（不改安装树文件）；
-# cwd 为 GENDIR，-d . 相对 cwd 落在 GENDIR 本层
-cd "${GENDIR}"
-sh "${FASTDDSGEN}" -python -d . -de final "${IDL_FILE}" || fail "fastddsgen 生成失败"
-[ -f "${GENDIR}/CMakeLists.txt" ] || fail "生成产物缺少 CMakeLists.txt: ${GENDIR}"
+# IDL 未变时跳过重新生成：复用目录场景（-d 固定目录）下 fastddsgen 重新生成会刷新
+# 文件 mtime，cmake 将全量重编（SWIG 绑定大文件耗时）；以 .idl_sha 快照比对，一致则
+# 保留既有生成产物原 mtime，cmake --build 增量秒级完成；时间戳新目录无快照必走生成
+IDL_SHA="$(sha256sum "${IDL_FILE}" | awk '{print $1}')"
+if [ -f "${GENDIR}/CMakeLists.txt" ] && [ -f "${GENDIR}/.idl_sha" ] \
+        && [ "$(cat "${GENDIR}/.idl_sha")" = "${IDL_SHA}" ]; then
+    echo "-- IDL 未变（sha256 快照一致），跳过重新生成，直接增量编译: ${GENDIR}"
+else
+    echo "-- 生成 loan 支持 msg: fastddsgen -python -d . -de final ${IDL_FILE}"
+    # 生成器包装脚本未带执行位，经 sh 调起（不改安装树文件）；
+    # cwd 为 GENDIR，-d . 相对 cwd 落在 GENDIR 本层
+    cd "${GENDIR}"
+    sh "${FASTDDSGEN}" -python -d . -de final "${IDL_FILE}" || fail "fastddsgen 生成失败"
+    [ -f "${GENDIR}/CMakeLists.txt" ] || fail "生成产物缺少 CMakeLists.txt: ${GENDIR}"
+    printf '%s\n' "${IDL_SHA}" > "${GENDIR}/.idl_sha"
+fi
 # Python 模块源目的地（生成的 CMakeLists 经 sysconfig purelib(vars={'base': 前缀}) 计算）
 MODULE_SRC_BASE="$(python3 -c "from sysconfig import get_path; print(get_path('purelib', vars={'base': '${INSTALL_PREFIX}'}))")"
 # -------------el 4. 生成 ----------------

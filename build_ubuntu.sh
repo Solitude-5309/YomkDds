@@ -157,11 +157,13 @@ cd "${_ORIG_DIR}"
 
 # 步骤 2/3: 编译安装标准 msg 类型库（fastddsgen 生成工程，含 SWIG Python 绑定）
 # 源码 msg/ 目录已删除，改用 scripts/yomkdds_build_idl.sh 一键 生成/编译/安装 idl/std_msgs.idl：
-# -p 非交互传入扩展安装路径（与主库安装到一起）；yomkdds_build_idl.sh 内部自带依赖检查、
+# -p 非交互传入扩展安装路径（与主库安装到一起）；-d 固定生成目录 <仓根>/build_idl（
+# 已跟踪在 .gitignore build*/ 内），重复构建时 cmake 增量编译——IDL 未变时秒级完成，
+# 不再每次时间戳目录全量重建；yomkdds_build_idl.sh 内部自带依赖检查、
 # sudo 特权处理、目的地校正、ldconfig 刷新与导入验证，失败码透传即中止
 echo ""
 echo "步骤 2/3: 编译 msg 类型库（scripts/yomkdds_build_idl.sh → idl/std_msgs.idl）"
-bash "${SCRIPT_DIR}/scripts/yomkdds_build_idl.sh" "${SCRIPT_DIR}/idl/std_msgs.idl" -p "${INSTALL_DIR}"
+bash "${SCRIPT_DIR}/scripts/yomkdds_build_idl.sh" "${SCRIPT_DIR}/idl/std_msgs.idl" -p "${INSTALL_DIR}" -d "${SCRIPT_DIR}/build_idl"
 if [ $? -ne 0 ]; then
     echo "msg 类型库编译安装失败"
     cd "${_ORIG_DIR}"

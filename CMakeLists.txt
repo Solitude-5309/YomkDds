@@ -5,7 +5,7 @@ include(cmake/AbiInfo.cmake)
 # YomkServer 版本检测模块：find_package(YomkServer) 之后调用 yomk_server_version_check()
 include(cmake/YomkServerVersionCheck.cmake)
 
-project(YomkDds VERSION 2.8.1 LANGUAGES CXX)
+project(YomkDds VERSION 2.8.2 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -50,6 +50,10 @@ add_library(${PROJECT_NAME} SHARED
     src/FastDDSBagNode.cpp
 )
 target_link_libraries(${PROJECT_NAME} PRIVATE YomkServer::YomkServer)
+# fastdds：find_package(fastdds 3) 定义的 IMPORTED target 实名即裸名 fastdds（Fast DDS 3.6.1
+# 无命名空间形态；target 自带 INTERFACE include 根与 fastcdr/foonathan_memory 依赖链），
+# 同名引用解析为 target 而非 -l 库名；下游经 ProjectConfig.cmake.in 的 find_dependency(fastdds)
+# 加载同名导入 target 后按同机制解析，无第二安装态
 target_link_libraries(${PROJECT_NAME} PUBLIC fastdds)
 # MC9：版本号对象宏改名 YOMKDDS_VERSION→YOMKDDS_VERSION_STRING，消除与 YomkDdsAPI.h 公共 API 宏
 # YOMKDDS_VERSION() 的同名冲突（clang-tidy 报 clang-diagnostic-macro-redefined）。

@@ -26,21 +26,21 @@ YomkDdsBagHandler::~YomkDdsBagHandler() = default;
 
 int YomkDdsBagHandler::init()
 {
-    installFunc("/get_version", &YomkDdsBagHandler::getVersion, "", yomk::url::dds::GetVersionDesc);
-    installFunc("/create_node", &YomkDdsBagHandler::createNode, yomk::msgs::dds::BagCreateNodeRequest::kTypeName, yomk::url::dds::BagCreateNodeDesc);
-    installFunc("/record", &YomkDdsBagHandler::record, yomk::msgs::dds::BagRecordRequest::kTypeName, yomk::url::dds::BagRecordDesc);
-    installFunc("/get_info", &YomkDdsBagHandler::getInfo, yomk::msgs::dds::BagInfoRequest::kTypeName, yomk::url::dds::BagGetInfoDesc);
-    installFunc("/reindex", &YomkDdsBagHandler::reindex, yomk::msgs::dds::BagReindexRequest::kTypeName, yomk::url::dds::BagReindexDesc);
-    installFunc("/convert", &YomkDdsBagHandler::convert, yomk::msgs::dds::BagConvertRequest::kTypeName, yomk::url::dds::BagConvertDesc);
-    installFunc("/play", &YomkDdsBagHandler::play, yomk::msgs::dds::BagPlayRequest::kTypeName, yomk::url::dds::BagPlayDesc);
-    installFunc("/stop_record", &YomkDdsBagHandler::stopRecord, "", yomk::url::dds::BagStopRecordDesc);
-    installFunc("/pause_record", &YomkDdsBagHandler::pauseRecord, "", yomk::url::dds::BagPauseRecordDesc);
-    installFunc("/resume_record", &YomkDdsBagHandler::resumeRecord, "", yomk::url::dds::BagResumeRecordDesc);
-    installFunc("/stop_play", &YomkDdsBagHandler::stopPlay, "", yomk::url::dds::BagStopPlayDesc);
-    installFunc("/pause_play", &YomkDdsBagHandler::pausePlay, "", yomk::url::dds::BagPausePlayDesc);
-    installFunc("/resume_play", &YomkDdsBagHandler::resumePlay, "", yomk::url::dds::BagResumePlayDesc);
-    installFunc("/set_play_rate", &YomkDdsBagHandler::setPlayRate, yomk::msgs::dds::BagPlayRateRequest::kTypeName, yomk::url::dds::BagSetPlayRateDesc);
-    installFunc("/delete_node", &YomkDdsBagHandler::deleteNode, "", yomk::url::dds::BagDeleteNodeDesc);
+    installFunc("/get_version", &YomkDdsBagHandler::getVersion, "", yomk::url::dds::kGetVersionDesc);
+    installFunc("/create_node", &YomkDdsBagHandler::createNode, yomk::msgs::dds::BagCreateNodeRequest::kTypeName, yomk::url::dds::kBagCreateNodeDesc);
+    installFunc("/record", &YomkDdsBagHandler::record, yomk::msgs::dds::BagRecordRequest::kTypeName, yomk::url::dds::kBagRecordDesc);
+    installFunc("/get_info", &YomkDdsBagHandler::getInfo, yomk::msgs::dds::BagInfoRequest::kTypeName, yomk::url::dds::kBagGetInfoDesc);
+    installFunc("/reindex", &YomkDdsBagHandler::reindex, yomk::msgs::dds::BagReindexRequest::kTypeName, yomk::url::dds::kBagReindexDesc);
+    installFunc("/convert", &YomkDdsBagHandler::convert, yomk::msgs::dds::BagConvertRequest::kTypeName, yomk::url::dds::kBagConvertDesc);
+    installFunc("/play", &YomkDdsBagHandler::play, yomk::msgs::dds::BagPlayRequest::kTypeName, yomk::url::dds::kBagPlayDesc);
+    installFunc("/stop_record", &YomkDdsBagHandler::stopRecord, "", yomk::url::dds::kBagStopRecordDesc);
+    installFunc("/pause_record", &YomkDdsBagHandler::pauseRecord, "", yomk::url::dds::kBagPauseRecordDesc);
+    installFunc("/resume_record", &YomkDdsBagHandler::resumeRecord, "", yomk::url::dds::kBagResumeRecordDesc);
+    installFunc("/stop_play", &YomkDdsBagHandler::stopPlay, "", yomk::url::dds::kBagStopPlayDesc);
+    installFunc("/pause_play", &YomkDdsBagHandler::pausePlay, "", yomk::url::dds::kBagPausePlayDesc);
+    installFunc("/resume_play", &YomkDdsBagHandler::resumePlay, "", yomk::url::dds::kBagResumePlayDesc);
+    installFunc("/set_play_rate", &YomkDdsBagHandler::setPlayRate, yomk::msgs::dds::BagPlayRateRequest::kTypeName, yomk::url::dds::kBagSetPlayRateDesc);
+    installFunc("/delete_node", &YomkDdsBagHandler::deleteNode, "", yomk::url::dds::kBagDeleteNodeDesc);
     return 0;
 }
 

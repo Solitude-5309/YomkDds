@@ -27,21 +27,21 @@ YomkDdsDebugHandler::~YomkDdsDebugHandler() = default;
 
 int YomkDdsDebugHandler::init()
 {
-    installFunc("/get_version", &YomkDdsDebugHandler::getVersion, "", yomk::url::dds::GetVersionDesc);
-    installFunc("/create_node", &YomkDdsDebugHandler::createNode, yomk::msgs::dds::DebugCreateNodeRequest::kTypeName, yomk::url::dds::DebugCreateNodeDesc);
-    installFunc("/print_topic", &YomkDdsDebugHandler::printTopic, yomk::msgs::dds::DebugPrintTopicRequest::kTypeName, yomk::url::dds::DebugPrintTopicDesc);
-    installFunc("/list_topics", &YomkDdsDebugHandler::listTopics, yomk::msgs::dds::DebugListTopicsRequest::kTypeName, yomk::url::dds::DebugListTopicsDesc);
-    installFunc("/get_topic_info", &YomkDdsDebugHandler::getTopicInfo, yomk::msgs::dds::DebugGetTopicInfoRequest::kTypeName, yomk::url::dds::DebugGetTopicInfoDesc);
-    installFunc("/find_topics", &YomkDdsDebugHandler::findTopics, yomk::msgs::dds::DebugFindTopicsRequest::kTypeName, yomk::url::dds::DebugFindTopicsDesc);
-    installFunc("/show_interface", &YomkDdsDebugHandler::showInterface, yomk::msgs::dds::DebugShowInterfaceRequest::kTypeName, yomk::url::dds::DebugShowInterfaceDesc);
-    installFunc("/list_interfaces", &YomkDdsDebugHandler::listInterfaces, yomk::msgs::dds::DebugListInterfacesRequest::kTypeName, yomk::url::dds::DebugListInterfacesDesc);
-    installFunc("/get_topic_example", &YomkDdsDebugHandler::getTopicExample, yomk::msgs::dds::DebugGetTopicExampleRequest::kTypeName, yomk::url::dds::DebugGetTopicExampleDesc);
-    installFunc("/get_topic_msg", &YomkDdsDebugHandler::getTopicMsg, yomk::msgs::dds::DebugGetTopicMsgRequest::kTypeName, yomk::url::dds::DebugGetTopicMsgDesc);
-    installFunc("/start_pub", &YomkDdsDebugHandler::startPub, yomk::msgs::dds::DebugTopicPubRequest::kTypeName, yomk::url::dds::DebugStartPubDesc);
-    installFunc("/stop_pub", &YomkDdsDebugHandler::stopPub, "", yomk::url::dds::DebugStopPubDesc);
-    installFunc("/list_nodes", &YomkDdsDebugHandler::listNodes, yomk::msgs::dds::DebugListNodesRequest::kTypeName, yomk::url::dds::DebugListNodesDesc);
-    installFunc("/get_node_info", &YomkDdsDebugHandler::getNodeInfo, yomk::msgs::dds::DebugGetNodeInfoRequest::kTypeName, yomk::url::dds::DebugGetNodeInfoDesc);
-    installFunc("/delete_node", &YomkDdsDebugHandler::deleteNode, "", yomk::url::dds::DebugDeleteNodeDesc);
+    installFunc("/get_version", &YomkDdsDebugHandler::getVersion, "", yomk::url::dds::kGetVersionDesc);
+    installFunc("/create_node", &YomkDdsDebugHandler::createNode, yomk::msgs::dds::DebugCreateNodeRequest::kTypeName, yomk::url::dds::kDebugCreateNodeDesc);
+    installFunc("/print_topic", &YomkDdsDebugHandler::printTopic, yomk::msgs::dds::DebugPrintTopicRequest::kTypeName, yomk::url::dds::kDebugPrintTopicDesc);
+    installFunc("/list_topics", &YomkDdsDebugHandler::listTopics, yomk::msgs::dds::DebugListTopicsRequest::kTypeName, yomk::url::dds::kDebugListTopicsDesc);
+    installFunc("/get_topic_info", &YomkDdsDebugHandler::getTopicInfo, yomk::msgs::dds::DebugGetTopicInfoRequest::kTypeName, yomk::url::dds::kDebugGetTopicInfoDesc);
+    installFunc("/find_topics", &YomkDdsDebugHandler::findTopics, yomk::msgs::dds::DebugFindTopicsRequest::kTypeName, yomk::url::dds::kDebugFindTopicsDesc);
+    installFunc("/show_interface", &YomkDdsDebugHandler::showInterface, yomk::msgs::dds::DebugShowInterfaceRequest::kTypeName, yomk::url::dds::kDebugShowInterfaceDesc);
+    installFunc("/list_interfaces", &YomkDdsDebugHandler::listInterfaces, yomk::msgs::dds::DebugListInterfacesRequest::kTypeName, yomk::url::dds::kDebugListInterfacesDesc);
+    installFunc("/get_topic_example", &YomkDdsDebugHandler::getTopicExample, yomk::msgs::dds::DebugGetTopicExampleRequest::kTypeName, yomk::url::dds::kDebugGetTopicExampleDesc);
+    installFunc("/get_topic_msg", &YomkDdsDebugHandler::getTopicMsg, yomk::msgs::dds::DebugGetTopicMsgRequest::kTypeName, yomk::url::dds::kDebugGetTopicMsgDesc);
+    installFunc("/start_pub", &YomkDdsDebugHandler::startPub, yomk::msgs::dds::DebugTopicPubRequest::kTypeName, yomk::url::dds::kDebugStartPubDesc);
+    installFunc("/stop_pub", &YomkDdsDebugHandler::stopPub, "", yomk::url::dds::kDebugStopPubDesc);
+    installFunc("/list_nodes", &YomkDdsDebugHandler::listNodes, yomk::msgs::dds::DebugListNodesRequest::kTypeName, yomk::url::dds::kDebugListNodesDesc);
+    installFunc("/get_node_info", &YomkDdsDebugHandler::getNodeInfo, yomk::msgs::dds::DebugGetNodeInfoRequest::kTypeName, yomk::url::dds::kDebugGetNodeInfoDesc);
+    installFunc("/delete_node", &YomkDdsDebugHandler::deleteNode, "", yomk::url::dds::kDebugDeleteNodeDesc);
     return 0;
 }
 

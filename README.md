@@ -2,6 +2,10 @@
 
 基于 [YomkServer](https://github.com/Solitude-5309/YomkServer) 框架的 DDS 分布式通信扩展，集成 Fast DDS 提供分布式发布订阅能力，配套类型无关的域内调试工具与 mcap 格式 Bag 录制回放。
 
+> **适用 YomkServer ≥ 3.9.0**（verified 2026-12-02；由 `cmake/YomkServerVersionCheck.cmake` 在 configure 阶段强制：版本过低直接报错终止）。
+>
+> **前置条件**：Ubuntu 22.04、C++17 编译器、CMake ≥ 3.14、YomkServer 已安装且环境变量 `YOMK_PREFIX_PATH` 已指向安装路径（由框架 `build_ubuntu.sh` 安装时自动配置）；`sudo` 仅安装阶段需要（写 `/etc/ld.so.conf.d/yomk.conf` 与 `ldconfig`）。详见 [环境搭建与编译安装](docs/manual/setup-and-build.md)。
+
 ## 1 文档
 
 完整文档位于 [docs/](docs/README.md)（文档中心：体系说明 + 总导航），分两大册：
@@ -41,7 +45,7 @@
 
 ## 3 API 速览
 
-用户经 `yomk::dds()` 链式 API 调用三个服务域：核心通信、调试与 Bag（节点生命周期、录制、转换、元信息/重建索引与回放），全部入口定义于 `include/dds/YomkDdsAPI.h`，完整参数与约束见对应功能文档。
+用户经 `yomk::dds()` 链式 API 调用三个服务域：核心通信、调试与 Bag（节点生命周期、录制、转换、元信息/重建索引与回放），全部入口定义于 `include/dds/YomkDdsAPI.h`，完整参数与约束见对应功能文档。服务端点路由采用 snake_case 端点名（如 `/YomkDdsHandler/get_version`），为本扩展既定风格。
 
 对外头文件按标准扩展四件套组织（安装后统一 `<yomk/dds/...>` 引用）：`YomkDdsUrl.h`（`yomk::url::dds` 命名空间 URL 常量，请求链一律引用常量不裸写字面量）、`YomkDdsPayload.h`（扩展专属载荷 `yomk::payload::dds`：请求/响应结构、回调类型、QoS 描述与公共配置辅助）、`YomkDdsMsg.h`（消息包：全部 `YOMK_DEFINE_MSG_NS` 集中声明，生成 `yomk::msgs::dds::Xxx`；用户 DDS 载荷为 IDL 生成类型，独立入口 `<yomk/dds_idl/std_msgs.hpp>`）、`YomkDdsAPI.h`（链式 Api 入口，本节内容）。
 
@@ -114,6 +118,51 @@ source build_ubuntu.sh
 详见 [docs/manual/quick-start.md](docs/manual/quick-start.md)。
 
 3. **观察域内状态 / 按需进阶**：`yomkdds topic list` 查看域内主题（详见 [cli-observe-handbook](docs/manual/cli-observe-handbook.md)）；跨域互通、QoS、Loan、ROS2 互通、Bag 录制回放按 [docs/manual/README.md](docs/manual/README.md) 场景导航进入对应教程。
+
+4. **下游工程引用本扩展**（完整最小示例，复制即可编译运行；完整发布订阅教程见 [quick-start.md](docs/manual/quick-start.md)）：
+
+`CMakeLists.txt`：
+
+```cmake
+cmake_minimum_required(VERSION 3.14)
+project(my_app CXX)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+find_package(YomkServer REQUIRED)
+find_package(YomkDds REQUIRED)
+add_executable(my_app main.cpp)
+target_link_libraries(my_app PRIVATE YomkDds::YomkDds YomkServer::YomkServer)
+```
+
+`main.cpp`：
+
+```cpp
+#include <yomk/server/YomkServerApi.h>
+#include <yomk/log/YomkLoggerApi.h>
+#include <yomk/dds/YomkDdsAPI.h>
+#include <iostream>
+
+int main()
+{
+    yomk::server().init();
+    yomk::server().srv<YomkDdsHandler>().create();  // 启动 YomkDds 核心通信服务
+    auto resp = yomk::dds().version();               // 链式版本查询
+    if (resp.status == yomk::payload::ResStatus::Succeeded)
+    {
+        auto ver = yomk::msgs::unpack<yomk::msgs::String>(resp.data);
+        std::cout << "YomkDds " << (ver ? ver->d : "(unpack failed)") << std::endl;
+    }
+    yomk::dds().node("demo").create();               // 创建 DDS 节点（每节点一个独立参与者）
+    yomk::dds().node("demo").remove();               // 退出前删除节点
+    return 0;
+}
+```
+
+configure+build（include 根由导出 target 统一提供，无需额外 include 路径）：
+
+```bash
+cmake -S . -B build -DCMAKE_PREFIX_PATH="$YOMK_PREFIX_PATH" && cmake --build build -j
+```
 
 ## 5 测试
 

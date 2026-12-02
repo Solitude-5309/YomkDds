@@ -41,15 +41,15 @@ YomkDdsHandler::~YomkDdsHandler() = default;
 
 int YomkDdsHandler::init()
 {
-    installFunc("/get_version", &YomkDdsHandler::getVersion, "", yomk::url::dds::GetVersionDesc);
-    installFunc("/load_xml", &YomkDdsHandler::loadXml, yomk::msgs::dds::LoadXmlRequest::kTypeName, yomk::url::dds::LoadXmlDesc);
-    installFunc("/create_node", &YomkDdsHandler::createNode, yomk::msgs::dds::CreateNodeRequest::kTypeName, yomk::url::dds::CreateNodeDesc);
-    installFunc("/delete_node", &YomkDdsHandler::deleteNode, yomk::msgs::String::kTypeName, yomk::url::dds::DeleteNodeDesc);
-    installFunc("/register_pub_topic", &YomkDdsHandler::registerPubTopic, yomk::msgs::dds::RegisterPubTopicRequest::kTypeName, yomk::url::dds::RegisterPubTopicDesc);
-    installFunc("/register_sub_topic", &YomkDdsHandler::registerSubTopic, yomk::msgs::dds::RegisterSubTopicRequest::kTypeName, yomk::url::dds::RegisterSubTopicDesc);
-    installFunc("/publish", &YomkDdsHandler::publish, yomk::msgs::dds::PublishRequest::kTypeName, yomk::url::dds::PublishDesc);
-    installFunc("/loan", &YomkDdsHandler::loan, yomk::msgs::dds::LoanRequest::kTypeName, yomk::url::dds::LoanDesc);
-    installFunc("/discard_loan", &YomkDdsHandler::discardLoan, yomk::msgs::dds::DiscardLoanRequest::kTypeName, yomk::url::dds::DiscardLoanDesc);
+    installFunc("/get_version", &YomkDdsHandler::getVersion, "", yomk::url::dds::kGetVersionDesc);
+    installFunc("/load_xml", &YomkDdsHandler::loadXml, yomk::msgs::dds::LoadXmlRequest::kTypeName, yomk::url::dds::kLoadXmlDesc);
+    installFunc("/create_node", &YomkDdsHandler::createNode, yomk::msgs::dds::CreateNodeRequest::kTypeName, yomk::url::dds::kCreateNodeDesc);
+    installFunc("/delete_node", &YomkDdsHandler::deleteNode, yomk::msgs::String::kTypeName, yomk::url::dds::kDeleteNodeDesc);
+    installFunc("/register_pub_topic", &YomkDdsHandler::registerPubTopic, yomk::msgs::dds::RegisterPubTopicRequest::kTypeName, yomk::url::dds::kRegisterPubTopicDesc);
+    installFunc("/register_sub_topic", &YomkDdsHandler::registerSubTopic, yomk::msgs::dds::RegisterSubTopicRequest::kTypeName, yomk::url::dds::kRegisterSubTopicDesc);
+    installFunc("/publish", &YomkDdsHandler::publish, yomk::msgs::dds::PublishRequest::kTypeName, yomk::url::dds::kPublishDesc);
+    installFunc("/loan", &YomkDdsHandler::loan, yomk::msgs::dds::LoanRequest::kTypeName, yomk::url::dds::kLoanDesc);
+    installFunc("/discard_loan", &YomkDdsHandler::discardLoan, yomk::msgs::dds::DiscardLoanRequest::kTypeName, yomk::url::dds::kDiscardLoanDesc);
     return 0;
 }
 

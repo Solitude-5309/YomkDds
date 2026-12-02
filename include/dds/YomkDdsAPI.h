@@ -66,7 +66,7 @@ public:
         {
             return yomk::payload::Response(yomk::payload::ResStatus::Invalid, "YomkServer is not initialized");
         }
-        return yomk::server().url(yomk::url::dds::LoadXml)
+        return yomk::server().url(yomk::url::dds::kLoadXml)
             .msg(yomk::msgs::dds::LoadXmlRequest::shared(yomk::payload::dds::LoadXmlRequest{std::move(m_xmlPath)}))
             .request();
     }
@@ -138,7 +138,7 @@ public:
         {
             return yomk::payload::Response(yomk::payload::ResStatus::Invalid, "YomkServer is not initialized");
         }
-        return yomk::server().url(yomk::url::dds::RegisterPubTopic)
+        return yomk::server().url(yomk::url::dds::kRegisterPubTopic)
             .msg(yomk::msgs::dds::RegisterPubTopicRequest::shared(
                 yomk::payload::dds::RegisterPubTopicRequest{std::move(m_nodeName), std::move(m_topicName), m_type, std::move(m_qos)}))
             .request();
@@ -175,7 +175,7 @@ public:
         {
             return yomk::payload::Response(yomk::payload::ResStatus::Invalid, "sub_cb() callback is required");
         }
-        return yomk::server().url(yomk::url::dds::RegisterSubTopic)
+        return yomk::server().url(yomk::url::dds::kRegisterSubTopic)
             .msg(yomk::msgs::dds::RegisterSubTopicRequest::shared(
                 yomk::payload::dds::RegisterSubTopicRequest{std::move(m_nodeName), std::move(m_topicName), m_type, std::move(m_callback), std::move(m_qos)}))
             .request();
@@ -208,7 +208,7 @@ public:
         {
             return yomk::payload::Response(yomk::payload::ResStatus::Invalid, "YomkServer is not initialized");
         }
-        return yomk::server().url(yomk::url::dds::Publish)
+        return yomk::server().url(yomk::url::dds::kPublish)
             .msg(yomk::msgs::dds::PublishRequest::shared(
                 yomk::payload::dds::PublishRequest{std::move(m_nodeName), std::move(m_topicName), m_data}))
             .request();
@@ -231,7 +231,7 @@ public:
         {
             return nullptr;
         }
-        auto resp = yomk::server().url(yomk::url::dds::Loan)
+        auto resp = yomk::server().url(yomk::url::dds::kLoan)
             .msg(yomk::msgs::dds::LoanRequest::shared(
                 yomk::payload::dds::LoanRequest{std::move(m_nodeName), std::move(m_topicName)}))
             .request();
@@ -269,7 +269,7 @@ public:
         {
             return yomk::payload::Response(yomk::payload::ResStatus::Invalid, "YomkServer is not initialized");
         }
-        return yomk::server().url(yomk::url::dds::DiscardLoan)
+        return yomk::server().url(yomk::url::dds::kDiscardLoan)
             .msg(yomk::msgs::dds::DiscardLoanRequest::shared(
                 yomk::payload::dds::DiscardLoanRequest{std::move(m_nodeName), std::move(m_topicName), m_sample}))
             .request();
@@ -360,7 +360,7 @@ public:
         {
             return yomk::payload::Response(yomk::payload::ResStatus::Invalid, "YomkServer is not initialized");
         }
-        return yomk::server().url(yomk::url::dds::CreateNode)
+        return yomk::server().url(yomk::url::dds::kCreateNode)
             .msg(yomk::msgs::dds::CreateNodeRequest::shared(
                 yomk::payload::dds::CreateNodeRequest{std::move(m_nodeName), m_domainId, std::move(m_udpDiscoverServerLocator), std::move(m_tcpDiscoverServerLocator)}))
             .request();
@@ -379,7 +379,7 @@ public:
         {
             return yomk::payload::Response(yomk::payload::ResStatus::Invalid, "YomkServer is not initialized");
         }
-        return yomk::server().url(yomk::url::dds::DeleteNode)
+        return yomk::server().url(yomk::url::dds::kDeleteNode)
             .msg(yomk::msgs::String::shared(std::move(m_nodeName)))
             .request();
     }
@@ -620,7 +620,7 @@ public:
         {
             return yomk::payload::Response(yomk::payload::ResStatus::Invalid, "out_cb() callback is required");
         }
-        return yomk::server().url(yomk::url::dds::DebugPrintTopic)
+        return yomk::server().url(yomk::url::dds::kDebugPrintTopic)
             .msg(yomk::msgs::dds::DebugPrintTopicRequest::shared(
                 yomk::payload::dds::DebugPrintTopicRequest{std::move(m_topicName), std::move(m_output), std::move(m_qos)}))
             .request();
@@ -645,7 +645,7 @@ public:
         {
             return yomk::payload::Response(yomk::payload::ResStatus::Invalid, "YomkServer is not initialized");
         }
-        return yomk::server().url(yomk::url::dds::DebugGetTopicInfo)
+        return yomk::server().url(yomk::url::dds::kDebugGetTopicInfo)
             .msg(yomk::msgs::dds::DebugGetTopicInfoRequest::shared(
                 yomk::payload::dds::DebugGetTopicInfoRequest{std::move(m_topicName), m_stableRounds, m_intervalMs}))
             .request();
@@ -671,7 +671,7 @@ public:
         {
             return yomk::payload::Response(yomk::payload::ResStatus::Invalid, "YomkServer is not initialized");
         }
-        return yomk::server().url(yomk::url::dds::DebugGetTopicExample)
+        return yomk::server().url(yomk::url::dds::kDebugGetTopicExample)
             .msg(yomk::msgs::dds::DebugGetTopicExampleRequest::shared(
                 yomk::payload::dds::DebugGetTopicExampleRequest{std::move(m_topicName), m_stableRounds, m_intervalMs}))
             .request();
@@ -696,7 +696,7 @@ public:
         {
             return yomk::payload::Response(yomk::payload::ResStatus::Invalid, "YomkServer is not initialized");
         }
-        return yomk::server().url(yomk::url::dds::DebugGetTopicMsg)
+        return yomk::server().url(yomk::url::dds::kDebugGetTopicMsg)
             .msg(yomk::msgs::dds::DebugGetTopicMsgRequest::shared(
                 yomk::payload::dds::DebugGetTopicMsgRequest{std::move(m_topicName), m_stableRounds, m_intervalMs}))
             .request();
@@ -729,7 +729,7 @@ public:
         {
             return yomk::payload::Response(yomk::payload::ResStatus::Invalid, "payload(json) is required");
         }
-        return yomk::server().url(yomk::url::dds::DebugStartPub)
+        return yomk::server().url(yomk::url::dds::kDebugStartPub)
             .msg(yomk::msgs::dds::DebugTopicPubRequest::shared(
                 yomk::payload::dds::DebugTopicPubRequest{std::move(m_topicName), std::move(m_payload),
                     m_stableRounds, m_intervalMs, m_repeatMs, m_requiredSubs, m_maxTimes,
@@ -801,7 +801,7 @@ public:
         {
             return yomk::payload::Response(yomk::payload::ResStatus::Invalid, "YomkServer is not initialized");
         }
-        return yomk::server().url(yomk::url::dds::DebugFindTopics)
+        return yomk::server().url(yomk::url::dds::kDebugFindTopics)
             .msg(yomk::msgs::dds::DebugFindTopicsRequest::shared(
                 yomk::payload::dds::DebugFindTopicsRequest{std::move(m_typeName), m_stableRounds, m_intervalMs}))
             .request();
@@ -835,7 +835,7 @@ public:
         {
             return yomk::payload::Response(yomk::payload::ResStatus::Invalid, "YomkServer is not initialized");
         }
-        return yomk::server().url(yomk::url::dds::DebugShowInterface)
+        return yomk::server().url(yomk::url::dds::kDebugShowInterface)
             .msg(yomk::msgs::dds::DebugShowInterfaceRequest::shared(
                 yomk::payload::dds::DebugShowInterfaceRequest{std::move(m_typeName), m_stableRounds, m_intervalMs}))
             .request();
@@ -910,7 +910,7 @@ public:
         {
             return yomk::payload::Response(yomk::payload::ResStatus::Invalid, "YomkServer is not initialized");
         }
-        return yomk::server().url(yomk::url::dds::DebugGetNodeInfo)
+        return yomk::server().url(yomk::url::dds::kDebugGetNodeInfo)
             .msg(yomk::msgs::dds::DebugGetNodeInfoRequest::shared(
                 yomk::payload::dds::DebugGetNodeInfoRequest{std::move(m_nodeName), m_stableRounds, m_intervalMs}))
             .request();
@@ -1017,7 +1017,7 @@ public:
         {
             return yomk::payload::Response(yomk::payload::ResStatus::Invalid, "YomkServer is not initialized");
         }
-        return yomk::server().url(yomk::url::dds::DebugCreateNode)
+        return yomk::server().url(yomk::url::dds::kDebugCreateNode)
             .msg(yomk::msgs::dds::DebugCreateNodeRequest::shared(
                 yomk::payload::dds::DebugCreateNodeRequest{m_domainId, std::move(m_udpDiscoverServerLocator), std::move(m_tcpDiscoverServerLocator)}))
             .request();
@@ -1039,7 +1039,7 @@ public:
         {
             return yomk::payload::Response(yomk::payload::ResStatus::Invalid, "YomkServer is not initialized");
         }
-        return yomk::server().url(yomk::url::dds::DebugDeleteNode).msg(nullptr).request();
+        return yomk::server().url(yomk::url::dds::kDebugDeleteNode).msg(nullptr).request();
     }
     /**
      * @brief Stop a repeating publish started by publish() (request terminator)
@@ -1063,7 +1063,7 @@ public:
         {
             return yomk::payload::Response(yomk::payload::ResStatus::Invalid, "YomkServer is not initialized");
         }
-        return yomk::server().url(yomk::url::dds::DebugStopPub).msg(nullptr).request();
+        return yomk::server().url(yomk::url::dds::kDebugStopPub).msg(nullptr).request();
     }
     /**
      * @brief Switch into the topic facet with the observed topic name
@@ -1122,7 +1122,7 @@ public:
         {
             return yomk::payload::Response(yomk::payload::ResStatus::Invalid, "YomkServer is not initialized");
         }
-        return yomk::server().url(yomk::url::dds::DebugListTopics)
+        return yomk::server().url(yomk::url::dds::kDebugListTopics)
             .msg(yomk::msgs::dds::DebugListTopicsRequest::shared(
                 yomk::payload::dds::DebugListTopicsRequest{m_stableRounds, m_intervalMs}))
             .request();
@@ -1145,7 +1145,7 @@ public:
         {
             return yomk::payload::Response(yomk::payload::ResStatus::Invalid, "YomkServer is not initialized");
         }
-        return yomk::server().url(yomk::url::dds::DebugListInterfaces)
+        return yomk::server().url(yomk::url::dds::kDebugListInterfaces)
             .msg(yomk::msgs::dds::DebugListInterfacesRequest::shared(
                 yomk::payload::dds::DebugListInterfacesRequest{m_stableRounds, m_intervalMs}))
             .request();
@@ -1169,7 +1169,7 @@ public:
         {
             return yomk::payload::Response(yomk::payload::ResStatus::Invalid, "YomkServer is not initialized");
         }
-        return yomk::server().url(yomk::url::dds::DebugListNodes)
+        return yomk::server().url(yomk::url::dds::kDebugListNodes)
             .msg(yomk::msgs::dds::DebugListNodesRequest::shared(
                 yomk::payload::dds::DebugListNodesRequest{m_stableRounds, m_intervalMs}))
             .request();
@@ -1252,7 +1252,7 @@ public:
         {
             return yomk::payload::Response(yomk::payload::ResStatus::Invalid, "YomkServer is not initialized");
         }
-        return yomk::server().url(yomk::url::dds::BagGetInfo)
+        return yomk::server().url(yomk::url::dds::kBagGetInfo)
             .msg(yomk::msgs::dds::BagInfoRequest::shared(yomk::payload::dds::BagInfoRequest{std::move(m_bagDir)}))
             .request();
     }
@@ -1273,7 +1273,7 @@ public:
         {
             return yomk::payload::Response(yomk::payload::ResStatus::Invalid, "YomkServer is not initialized");
         }
-        return yomk::server().url(yomk::url::dds::BagReindex)
+        return yomk::server().url(yomk::url::dds::kBagReindex)
             .msg(yomk::msgs::dds::BagReindexRequest::shared(yomk::payload::dds::BagReindexRequest{std::move(m_bagDir)}))
             .request();
     }
@@ -1426,7 +1426,7 @@ public:
         {
             return yomk::payload::Response(yomk::payload::ResStatus::Invalid, "YomkServer is not initialized");
         }
-        return yomk::server().url(yomk::url::dds::BagPlay)
+        return yomk::server().url(yomk::url::dds::kBagPlay)
             .msg(yomk::msgs::dds::BagPlayRequest::shared(
                 yomk::payload::dds::BagPlayRequest{std::move(m_bagDir), m_playRate, std::move(m_playTopics),
                     m_playLoop, m_playOffsetSec, m_playDelaySec, m_playWaitAckedMs,
@@ -1521,7 +1521,7 @@ public:
         {
             return yomk::payload::Response(yomk::payload::ResStatus::Invalid, "YomkServer is not initialized");
         }
-        return yomk::server().url(yomk::url::dds::BagCreateNode)
+        return yomk::server().url(yomk::url::dds::kBagCreateNode)
             .msg(yomk::msgs::dds::BagCreateNodeRequest::shared(
                 yomk::payload::dds::BagCreateNodeRequest{m_domainId, std::move(m_udpDiscoverServerLocator), std::move(m_tcpDiscoverServerLocator)}))
             .request();
@@ -1543,7 +1543,7 @@ public:
         {
             return yomk::payload::Response(yomk::payload::ResStatus::Invalid, "YomkServer is not initialized");
         }
-        return yomk::server().url(yomk::url::dds::BagDeleteNode).msg(nullptr).request();
+        return yomk::server().url(yomk::url::dds::kBagDeleteNode).msg(nullptr).request();
     }
     /**
      * @brief Stop a recording session started by record() (request terminator)
@@ -1563,7 +1563,7 @@ public:
         {
             return yomk::payload::Response(yomk::payload::ResStatus::Invalid, "YomkServer is not initialized");
         }
-        return yomk::server().url(yomk::url::dds::BagStopRecord).msg(nullptr).request();
+        return yomk::server().url(yomk::url::dds::kBagStopRecord).msg(nullptr).request();
     }
     /** @brief Pause a recording session (request terminator; write path freezes per message) */
     // @zh: 暂停录制（请求终结；订阅写路径逐条冻结）
@@ -1573,7 +1573,7 @@ public:
         {
             return yomk::payload::Response(yomk::payload::ResStatus::Invalid, "YomkServer is not initialized");
         }
-        return yomk::server().url(yomk::url::dds::BagPauseRecord).msg(nullptr).request();
+        return yomk::server().url(yomk::url::dds::kBagPauseRecord).msg(nullptr).request();
     }
     /** @brief Resume a paused recording session (request terminator; the write path continues) */
     // @zh: 恢复暂停的录制（请求终结；订阅写路径继续落盘）
@@ -1583,7 +1583,7 @@ public:
         {
             return yomk::payload::Response(yomk::payload::ResStatus::Invalid, "YomkServer is not initialized");
         }
-        return yomk::server().url(yomk::url::dds::BagResumeRecord).msg(nullptr).request();
+        return yomk::server().url(yomk::url::dds::kBagResumeRecord).msg(nullptr).request();
     }
     /** @brief Stop a playing session started by play() (request terminator) */
     // @zh: 停止 play() 发起的回放（请求终结）
@@ -1593,7 +1593,7 @@ public:
         {
             return yomk::payload::Response(yomk::payload::ResStatus::Invalid, "YomkServer is not initialized");
         }
-        return yomk::server().url(yomk::url::dds::BagStopPlay).msg(nullptr).request();
+        return yomk::server().url(yomk::url::dds::kBagStopPlay).msg(nullptr).request();
     }
     /** @brief Pause a playing session (request terminator; freezes the timeline) */
     // @zh: 暂停回放（请求终结；冻结时间轴）
@@ -1603,7 +1603,7 @@ public:
         {
             return yomk::payload::Response(yomk::payload::ResStatus::Invalid, "YomkServer is not initialized");
         }
-        return yomk::server().url(yomk::url::dds::BagPausePlay).msg(nullptr).request();
+        return yomk::server().url(yomk::url::dds::kBagPausePlay).msg(nullptr).request();
     }
     /** @brief Resume a paused playing session (request terminator; re-anchors the time base) */
     // @zh: 恢复暂停的回放（请求终结；重锚时间基准）
@@ -1613,7 +1613,7 @@ public:
         {
             return yomk::payload::Response(yomk::payload::ResStatus::Invalid, "YomkServer is not initialized");
         }
-        return yomk::server().url(yomk::url::dds::BagResumePlay).msg(nullptr).request();
+        return yomk::server().url(yomk::url::dds::kBagResumePlay).msg(nullptr).request();
     }
     /**
      * @brief Set the playback rate multiplier (request terminator; takes effect on subsequent scheduling)
@@ -1628,7 +1628,7 @@ public:
         {
             return yomk::payload::Response(yomk::payload::ResStatus::Invalid, "YomkServer is not initialized");
         }
-        return yomk::server().url(yomk::url::dds::BagSetPlayRate)
+        return yomk::server().url(yomk::url::dds::kBagSetPlayRate)
             .msg(yomk::msgs::dds::BagPlayRateRequest::shared(yomk::payload::dds::BagPlayRateRequest{rate}))
             .request();
     }
@@ -1747,7 +1747,7 @@ public:
         {
             return yomk::payload::Response(yomk::payload::ResStatus::Invalid, "topics are required");
         }
-        return yomk::server().url(yomk::url::dds::BagRecord)
+        return yomk::server().url(yomk::url::dds::kBagRecord)
             .msg(yomk::msgs::dds::BagRecordRequest::shared(
                 yomk::payload::dds::BagRecordRequest{std::move(m_recordTopics), std::move(m_recordOutDir),
                     m_recordMaxSize, m_recordMaxDurationSec, m_recordCacheSize}))
@@ -1817,7 +1817,7 @@ public:
         {
             return yomk::payload::Response(yomk::payload::ResStatus::Invalid, "out_cfg(path) is required");
         }
-        return yomk::server().url(yomk::url::dds::BagConvert)
+        return yomk::server().url(yomk::url::dds::kBagConvert)
             .msg(yomk::msgs::dds::BagConvertRequest::shared(
                 yomk::payload::dds::BagConvertRequest{std::move(m_convertInBags), std::move(m_convertOutCfg)}))
             .request();
@@ -1889,7 +1889,7 @@ public:
         {
             return yomk::payload::Response(yomk::payload::ResStatus::Invalid, "YomkServer is not initialized");
         }
-        return yomk::server().url(yomk::url::dds::GetVersion).msg(nullptr).request();
+        return yomk::server().url(yomk::url::dds::kGetVersion).msg(nullptr).request();
     }
 
     /**
@@ -1926,7 +1926,7 @@ public:
         {
             return yomk::payload::Response(yomk::payload::ResStatus::Invalid, "YomkServer is not initialized");
         }
-        return yomk::server().url(yomk::url::dds::LoadXml)
+        return yomk::server().url(yomk::url::dds::kLoadXml)
             .msg(yomk::msgs::dds::LoadXmlRequest::shared(yomk::payload::dds::LoadXmlRequest{}))
             .request();
     }

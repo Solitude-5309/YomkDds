@@ -1180,22 +1180,22 @@ public:
 // yomk::dds().bag() covers the whole bag domain: the node lifecycle as
 // yomk::dds().bag()[.domain/.udp_ds/.tcp_ds()].create() / yomk::dds().bag().quit(),
 // recording as yomk::dds().bag().topics({...})[.out_dir/.max_size/.max_duration/
-// .cache()].record(), conversion as
+// .cache()].start_record(), conversion as
 // yomk::dds().bag().in_bags({...}).out_cfg(path).convert(), and the bag directory
 // facet as yomk::dds().bag().dir(bagDir) for info() / reindex() /
 // [.rate/.topics/.loop/.offset/.delay/.wait_acked/.remaps/.read_ahead/.qos_file()]
-// .play(). Every terminator returns yomk::payload::Response; record()/play() block
+// .play(). Every terminator returns yomk::payload::Response; start_record()/play() block
 // the calling thread until finished or stopped via the yomk::bag* flags, and the
-// bag node created by create() is required by record()/play().
+// bag node created by create() is required by start_record()/play().
 // Full behavior: docs/features/bag-service.md
 // @zh: Bag API（YomkDdsBagHandler 端点，已全链式化，等价 CLI：yomkdds bag）
 // @zh: yomk::dds().bag() 覆盖整个 bag 域：节点生命周期为
 // @zh: yomk::dds().bag()[.domain/.udp_ds/.tcp_ds()].create() / yomk::dds().bag().quit()，
-// @zh: 录制为 yomk::dds().bag().topics({...})[.out_dir/.max_size/.max_duration/.cache()].record()，
+// @zh: 录制为 yomk::dds().bag().topics({...})[.out_dir/.max_size/.max_duration/.cache()].start_record()，
 // @zh: 转换为 yomk::dds().bag().in_bags({...}).out_cfg(path).convert()，bag 目录分面为
 // @zh: yomk::dds().bag().dir(bagDir)，终结于 info() / reindex() /
 // @zh: [.rate/.topics/.loop/.offset/.delay/.wait_acked/.remaps/.read_ahead/.qos_file()].play()；
-// @zh: 终结均返回 yomk::payload::Response，record()/play() 阻塞至收尾或经 yomk::bag* 标志停止，
+// @zh: 终结均返回 yomk::payload::Response，start_record()/play() 阻塞至收尾或经 yomk::bag* 标志停止，
 // @zh: 且须先经 create() 建 bag 节点；详见 docs/features/bag-service.md
 
 /**
@@ -1439,13 +1439,13 @@ public:
  * @brief Bag facet: carries the optional domain()/udp_ds()/tcp_ds() creation
  *        accumulators, the topics()/out_dir()/max_size()/max_duration()/cache()
  *        record accumulators and the in_bags()/out_cfg() convert accumulators
- *        (order-free), terminated by create()/quit()/record()/convert();
+ *        (order-free), terminated by create()/quit()/start_record()/convert();
  *        dir() hands out the bag-directory sub-facet
  */
 // @zh: Bag 分面：承载可选的 domain()/udp_ds()/tcp_ds() 建点累积器，
 // @zh: topics()/out_dir()/max_size()/max_duration()/cache() 录制累积器，
 // @zh: 以及 in_bags()/out_cfg() 转换累积器（次序不限），
-// @zh: create()/quit()/record()/convert() 收束；dir() 交出 bag 目录子分面
+// @zh: create()/quit()/start_record()/convert() 收束；dir() 交出 bag 目录子分面
 class BagBuilder
 {
     uint32_t m_domainId = yomk::payload::dds::YomkDdsDefaultDomainId();                               // 缺省读 YOMKDDS_DDS_DOMAIN_ID
@@ -1546,17 +1546,17 @@ public:
         return yomk::server().url(yomk::url::dds::kBagDeleteNode).msg(nullptr).request();
     }
     /**
-     * @brief Stop a recording session started by record() (request terminator)
+     * @brief Stop a recording session started by start_record() (request terminator)
      * @return Response; always Succeeded when the server is initialized
      * @note Protocol bridge to the process-local ctrl flag: the endpoint never
-     *       takes the service mutex, so it stays callable while record() is
+     *       takes the service mutex, so it stays callable while start_record() is
      *       blocking inside its loop — the loop finalizes and the blocked
-     *       record() call returns with the per-topic stats
+     *       start_record() call returns with the per-topic stats
      */
-    // @zh: 停止 record() 发起的录制（请求终结）
+    // @zh: 停止 start_record() 发起的录制（请求终结）
     // @zh: return Response；服务已初始化时恒 Succeeded
-    // @zh: note 协议桥接到进程内控制面标志：端点不取服务互斥量，record() 阻塞期间仍可
-    // @zh: 调用——录制收尾返回，被阻塞的 record() 调用带回逐主题统计
+    // @zh: note 协议桥接到进程内控制面标志：端点不取服务互斥量，start_record() 阻塞期间仍可
+    // @zh: 调用——录制收尾返回，被阻塞的 start_record() 调用带回逐主题统计
     yomk::payload::Response stop_record()
     {
         if (!requireServer())
@@ -1650,7 +1650,7 @@ public:
         return BagDirBuilder(std::move(bagDir));
     }
     /**
-     * @brief Accumulate the topic list to record (required before record())
+     * @brief Accumulate the topic list to record (required before start_record())
      * @param[in] topics At least 1; one '*' wildcard item expands over the discovery
      *            snapshot; unmatched/wildcard-less-no-publisher items fail wholesale
      * @return Reference to self for chaining
@@ -1737,7 +1737,7 @@ public:
     // @zh: 行由调用方渲染；未初始化或未累积 topics() 返回 Invalid
     // @zh: note 阻塞调用线程至录制收尾或经 yomk::ctrl::dds::g_bagRecordStop 停止（async-signal-safe）；
     // @zh: 复用前先 yomk::ctrl::dds::bagRecordReset() 复位；须先经 create() 建 bag 节点
-    yomk::payload::Response record()
+    yomk::payload::Response start_record()
     {
         if (!requireServer())
         {
@@ -1747,9 +1747,9 @@ public:
         {
             return yomk::payload::Response(yomk::payload::ResStatus::Invalid, "topics are required");
         }
-        return yomk::server().url(yomk::url::dds::kBagRecord)
-            .msg(yomk::msgs::dds::BagRecordRequest::shared(
-                yomk::payload::dds::BagRecordRequest{std::move(m_recordTopics), std::move(m_recordOutDir),
+        return yomk::server().url(yomk::url::dds::kBagStartRecord)
+            .msg(yomk::msgs::dds::BagStartRecordRequest::shared(
+                yomk::payload::dds::BagStartRecordRequest{std::move(m_recordTopics), std::move(m_recordOutDir),
                     m_recordMaxSize, m_recordMaxDurationSec, m_recordCacheSize}))
             .request();
     }

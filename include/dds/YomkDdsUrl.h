@@ -497,7 +497,7 @@ inline constexpr std::string_view kBagDeleteNode = "/YomkDdsBagHandler/delete_no
 
 /** @brief Record topics to an mcap bag endpoint (blocking) */
 // @zh: 录制主题端点（阻塞）
-inline constexpr std::string_view kBagRecord = "/YomkDdsBagHandler/record";
+inline constexpr std::string_view kBagStartRecord = "/YomkDdsBagHandler/start_record";
 
 /** @brief Show bag metadata endpoint */
 // @zh: 查看 bag 元信息端点
@@ -576,12 +576,12 @@ data 无负载；成功 msg。
 # Notes
 失败归因：Failed=节点未建。
 )";
-inline constexpr const char* kBagRecordDesc = R"(
+inline constexpr const char* kBagStartRecordDesc = R"(
 # Overview
 录制主题至 mcap bag（长驻阻塞至 g_bagRecordStop 置位——/stop_record 或 SIGINT——触发节点层收尾返回；/pause_record 冻结订阅写路径）。
 
 # Inputs
-BagRecordRequest：topics（至少 1 个，支持 "*" 通配项）、outputDir（空=时间戳默认 bag_<...>）、maxBagSize（单文件分片字节阈值，0=不分片）、maxBagDurationSec（单文件分片秒阈值，0=不分片）、maxCacheSize（写缓存双缓冲字节，0=直写）。
+BagStartRecordRequest：topics（至少 1 个，支持 "*" 通配项）、outputDir（空=时间戳默认 bag_<...>）、maxBagSize（单文件分片字节阈值，0=不分片）、maxBagDurationSec（单文件分片秒阈值，0=不分片）、maxCacheSize（写缓存双缓冲字节，0=直写）。
 
 # Outputs
 data 负载 RecordResult 包（bag 目录+逐主题统计，通配项已展开，保持录制清单顺序）；成功 msg。
@@ -667,7 +667,7 @@ inline constexpr const char* kBagStopRecordDesc = R"(
 data 无负载；成功 msg "stop requested"。
 
 # Behavior
-无锁直置（绝不取 mtx_——/record 持锁长驻阻塞期间本端点必须可调度）；录制循环轮询到置位即收尾返回并带回逐主题统计。
+无锁直置（绝不取 mtx_——/start_record 持锁长驻阻塞期间本端点必须可调度）；录制循环轮询到置位即收尾返回并带回逐主题统计。
 
 # Notes
 幂等，重复置位无害。

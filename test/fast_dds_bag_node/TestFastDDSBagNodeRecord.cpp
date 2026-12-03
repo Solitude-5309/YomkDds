@@ -169,7 +169,7 @@ int main()
     bool ok = false;
     std::thread recThread([&]()
     {
-        ok = node.record({REC_TOPIC}, stats, &error);
+        ok = node.startRecord({REC_TOPIC}, stats, &error);
         recDone.store(true);
     });
 
@@ -303,7 +303,7 @@ int main()
     {
         std::vector<FastDDSBagNode::BagTopicStat> statsAgain;
         std::string errorAgain;
-        const bool okAgain = node.record({REC_TOPIC}, statsAgain, &errorAgain);
+        const bool okAgain = node.startRecord({REC_TOPIC}, statsAgain, &errorAgain);
         check(!okAgain, "R8 定格后再次 record → false");
         check(errorAgain.find("record already finished") != std::string::npos,
               "R8 error 含 record already finished");
@@ -352,7 +352,7 @@ int main()
         bool okPattern = false;
         std::thread recThread2([&]()
         {
-            okPattern = node2.record({"rt/bag_rec_pre_a", "rt/bag_rec_pre_*"}, statsPattern, &errorPattern);
+            okPattern = node2.startRecord({"rt/bag_rec_pre_a", "rt/bag_rec_pre_*"}, statsPattern, &errorPattern);
             recDone2.store(true);
         });
         std::this_thread::sleep_for(std::chrono::milliseconds(kPatternRecordMs));
@@ -398,7 +398,7 @@ int main()
         // 定格语义对展开录制同样成立
         std::vector<FastDDSBagNode::BagTopicStat> statsAgain2;
         std::string errorAgain2;
-        check(!node2.record({"rt/bag_rec_pre_*"}, statsAgain2, &errorAgain2),
+        check(!node2.startRecord({"rt/bag_rec_pre_*"}, statsAgain2, &errorAgain2),
               "R9 模式录制后节点定格：再次 record → false");
         check(errorAgain2.find("record already finished") != std::string::npos,
               "R9 定格 error 含 record already finished");
@@ -442,7 +442,7 @@ int main()
         bool okCustom = false;
         std::thread recThread3([&]()
         {
-            okCustom = node3.record({"rt/bag_rec_out"}, statsCustom, &errorCustom, 0, 0, "bag_custom");
+            okCustom = node3.startRecord({"rt/bag_rec_out"}, statsCustom, &errorCustom, 0, 0, "bag_custom");
             recDone3.store(true);
         });
         std::this_thread::sleep_for(std::chrono::milliseconds(kPatternRecordMs));
@@ -512,7 +512,7 @@ int main()
         bool okPaused = false;
         std::thread recThread4([&]()
         {
-            okPaused = node4.record({"rt/bag_rec_pause_a"}, statsPaused, &errorPaused);
+            okPaused = node4.startRecord({"rt/bag_rec_pause_a"}, statsPaused, &errorPaused);
             recDone4.store(true);
         });
         std::this_thread::sleep_for(std::chrono::milliseconds(kPausedRecordMs));
@@ -566,7 +566,7 @@ int main()
         bool okResume = false;
         std::thread recThread5([&]()
         {
-            okResume = node5.record({"rt/bag_rec_pause_b"}, statsResume, &errorResume);
+            okResume = node5.startRecord({"rt/bag_rec_pause_b"}, statsResume, &errorResume);
             recDone5.store(true);
         });
         // 暂停一段（校验收敛后仍有丢弃期）后置恢复标志，再录一段
@@ -640,7 +640,7 @@ int main()
         bool okSplit = false;
         std::thread recThread6([&]()
         {
-            okSplit = node6.record({REC_SPLIT_TOPIC}, statsSplit, &errorSplit, 0, 0, "", kSplitMaxBagSize);
+            okSplit = node6.startRecord({REC_SPLIT_TOPIC}, statsSplit, &errorSplit, 0, 0, "", kSplitMaxBagSize);
             recDone6.store(true);
         });
         std::this_thread::sleep_for(std::chrono::milliseconds(kSplitRecordMs));
@@ -764,7 +764,7 @@ int main()
         bool okTime = false;
         std::thread recThread7([&]()
         {
-            okTime = node7.record({REC_TIME_TOPIC}, statsTime, &errorTime, 0, 0, "", 0,
+            okTime = node7.startRecord({REC_TIME_TOPIC}, statsTime, &errorTime, 0, 0, "", 0,
                                   kTimeMaxBagDurationSec);
             recDone7.store(true);
         });
@@ -892,7 +892,7 @@ int main()
         bool okCache = false;
         std::thread recThread8([&]()
         {
-            okCache = node8.record({REC_CACHE_TOPIC_A}, statsCache, &errorCache, 0, 0, "", 0, 0,
+            okCache = node8.startRecord({REC_CACHE_TOPIC_A}, statsCache, &errorCache, 0, 0, "", 0, 0,
                                    kCacheMaxCacheSize);
             recDone8.store(true);
         });
@@ -1006,7 +1006,7 @@ int main()
         bool okCacheSplit = false;
         std::thread recThread9([&]()
         {
-            okCacheSplit = node9.record({REC_CACHE_TOPIC_B}, statsCacheSplit, &errorCacheSplit, 0, 0,
+            okCacheSplit = node9.startRecord({REC_CACHE_TOPIC_B}, statsCacheSplit, &errorCacheSplit, 0, 0,
                                         "", 0, kCacheMaxBagDurationSec, kCacheMaxCacheSize);
             recDone9.store(true);
         });
@@ -1137,7 +1137,7 @@ int main()
         bool okDrop = false;
         std::thread recThread10([&]()
         {
-            okDrop = node10.record({REC_CACHE_TOPIC_C}, statsDrop, &errorDrop, 0, 0, "", 0, 0,
+            okDrop = node10.startRecord({REC_CACHE_TOPIC_C}, statsDrop, &errorDrop, 0, 0, "", 0, 0,
                                    kCacheDropMaxCacheSize);
             recDone10.store(true);
         });
@@ -1240,7 +1240,7 @@ int main()
         bool okQos = false;
         std::thread recThread11([&]()
         {
-            okQos = node11.record({kQosTopic}, statsQos, &errorQos);
+            okQos = node11.startRecord({kQosTopic}, statsQos, &errorQos);
             recDone11.store(true);
         });
         std::this_thread::sleep_for(std::chrono::milliseconds(kRecordMs));
@@ -1358,7 +1358,7 @@ int main()
         std::atomic<bool> recDone12{false};
         std::thread recThread12([&]()
         {
-            okSetname = node12.record({kSetnameTopic}, statsSetname, &errorSetname);
+            okSetname = node12.startRecord({kSetnameTopic}, statsSetname, &errorSetname);
             recDone12.store(true);
         });
         std::this_thread::sleep_for(std::chrono::milliseconds(kRecordMs));

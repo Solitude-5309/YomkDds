@@ -879,7 +879,7 @@ bool FastDDSBagNode::onReaderDiscovered(const std::string& topicName,
     return true;
 }
 
-bool FastDDSBagNode::record(const std::vector<std::string>& topics, std::vector<BagTopicStat>& stats,
+bool FastDDSBagNode::startRecord(const std::vector<std::string>& topics, std::vector<BagTopicStat>& stats,
         std::string* error,
         uint32_t stableRounds,
         uint32_t intervalMs,

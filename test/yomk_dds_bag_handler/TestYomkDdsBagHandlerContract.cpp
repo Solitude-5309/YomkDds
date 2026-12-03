@@ -39,7 +39,7 @@
 
 #include "TestCheck.h"
 #include "TestServiceAccess.h"
-#include "YomkDdsBagHandler.h" // 服务/BagCreateNodeRequest/BagRecordRequest/String/YOMK_* 宏
+#include "YomkDdsBagHandler.h" // 服务/BagCreateNodeRequest/BagStartRecordRequest/String/YOMK_* 宏
 #include "YomkDdsMsg.h"
 
 #include <mcap/writer.hpp> // T8 造最小 mcap 分片（实现经链接库内单译元，仅声明头）
@@ -130,7 +130,7 @@ namespace
         };
 
         checkGuards("/create_node", yomk::msgs::String::shared("wrong"));
-        checkGuards("/record", yomk::msgs::String::shared("wrong"));
+        checkGuards("/start_record", yomk::msgs::String::shared("wrong"));
         checkGuards("/get_info", yomk::msgs::String::shared("wrong"));
         checkGuards("/reindex", yomk::msgs::String::shared("wrong"));
         checkGuards("/convert", yomk::msgs::String::shared("wrong"));
@@ -175,19 +175,19 @@ namespace
     void testBagRecordInputOrder(YomkDdsBagHandler *svc)
     {
         // 空清单：topics 校验先于 node_ 检查，报输入问题而非节点未建
-        auto rEmpty = testInvoke(svc, "/record", yomk::msgs::dds::BagRecordRequest::shared(BagRecordRequest{{}}));
+        auto rEmpty = testInvoke(svc, "/start_record", yomk::msgs::dds::BagStartRecordRequest::shared(BagStartRecordRequest{{}}));
         check(rEmpty.status == yomk::payload::ResStatus::Failed &&
                   rEmpty.msg.find("no topics given") != std::string::npos,
               "/bag_record 空清单+未建节点 → eNo no topics given（topics 校验先于节点检查）");
 
         // 含空名：同上，报空名而非节点未建
-        auto rBlank = testInvoke(svc, "/record", yomk::msgs::dds::BagRecordRequest::shared(BagRecordRequest{{"t_ok", ""}}));
+        auto rBlank = testInvoke(svc, "/start_record", yomk::msgs::dds::BagStartRecordRequest::shared(BagStartRecordRequest{{"t_ok", ""}}));
         check(rBlank.status == yomk::payload::ResStatus::Failed &&
                   rBlank.msg.find("empty topic name in topic list") != std::string::npos,
               "/bag_record 含空名+未建节点 → eNo empty topic name in topic list");
 
         // 合法清单 + 未建节点：node_ 空检查先于触达节点层
-        auto rValid = testInvoke(svc, "/record", yomk::msgs::dds::BagRecordRequest::shared(BagRecordRequest{{"t_no_node"}}));
+        auto rValid = testInvoke(svc, "/start_record", yomk::msgs::dds::BagStartRecordRequest::shared(BagStartRecordRequest{{"t_no_node"}}));
         check(rValid.status == yomk::payload::ResStatus::Failed &&
                   rValid.msg.find("bag node not created") != std::string::npos,
               "/bag_record 合法包+未建节点 → eNo bag node not created（node_ 检查先于触达节点层）");
@@ -415,7 +415,7 @@ int main()
     // T1：内省——15 端点齐全
     auto infos = testFuncInfos(svc);
     check(infos.size() == 15 && infos.count("/get_version") && infos.count("/create_node") &&
-              infos.count("/record") && infos.count("/delete_node") &&
+              infos.count("/start_record") && infos.count("/delete_node") &&
               infos.count("/get_info") && infos.count("/reindex") &&
               infos.count("/convert") && infos.count("/play") &&
               infos.count("/stop_record") && infos.count("/pause_record") &&

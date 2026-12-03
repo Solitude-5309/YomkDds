@@ -28,7 +28,7 @@ public:
 private:
     yomk::payload::Response getVersion(YomkConstMsgPtr pkg);
     yomk::payload::Response createNode(YomkConstMsgPtr pkg);
-    yomk::payload::Response record(YomkConstMsgPtr pkg);
+    yomk::payload::Response startRecord(YomkConstMsgPtr pkg);
     yomk::payload::Response deleteNode(YomkConstMsgPtr pkg);
     yomk::payload::Response getInfo(YomkConstMsgPtr pkg);
     yomk::payload::Response reindex(YomkConstMsgPtr pkg);

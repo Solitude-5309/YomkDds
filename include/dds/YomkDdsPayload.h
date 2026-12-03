@@ -804,9 +804,9 @@ struct BagCreateNodeRequest
     std::string tcpDiscoverServerLocator = YomkDdsDefaultTcpDiscoverServers();  // TCP channel
 };
 
-/** @brief record request (blocking until recording finishes) */
-// @zh: record 请求负载（阻塞至录制收尾）
-struct BagRecordRequest
+/** @brief start_record request (blocking until recording finishes) */
+// @zh: start_record 请求负载（阻塞至录制收尾）
+struct BagStartRecordRequest
 {
     std::vector<std::string> topics;  // at least 1; wildcard "*" item supported
     std::string outputDir;            // empty = timestamped default bag_<...>

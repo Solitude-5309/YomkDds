@@ -83,7 +83,7 @@ int main()
         FastDDSBagNode node;
         std::vector<FastDDSBagNode::BagTopicStat> stats;
         std::string error;
-        const bool ok = node.record({"rt/bag_val_any"}, stats, &error);
+        const bool ok = node.startRecord({"rt/bag_val_any"}, stats, &error);
         check(!ok, "V1 未入域 record → false");
         check(error.find("bag node not created") != std::string::npos,
               "V1 error 含 bag node not created");
@@ -100,18 +100,18 @@ int main()
     {
         std::vector<FastDDSBagNode::BagTopicStat> stats;
         std::string error;
-        check(!node.record({}, stats, &error), "V3 空清单 → false");
+        check(!node.startRecord({}, stats, &error), "V3 空清单 → false");
         check(error.find("no topics given") != std::string::npos, "V3 空清单 → no topics given");
 
-        check(!node.record({"t_ok", ""}, stats, &error), "V3 含空名 → false");
+        check(!node.startRecord({"t_ok", ""}, stats, &error), "V3 含空名 → false");
         check(error.find("empty topic name in topic list") != std::string::npos,
               "V3 含空名 → empty topic name in topic list");
 
-        check(!node.record({"t_dup", "t_dup"}, stats, &error), "V3 重复主题 → false");
+        check(!node.startRecord({"t_dup", "t_dup"}, stats, &error), "V3 重复主题 → false");
         check(error.find("duplicate topic [t_dup] in topic list") != std::string::npos,
               "V3 重复主题 → duplicate topic [t_dup] in topic list");
 
-        check(!node.record({"a*b*c"}, stats, &error), "V3 多通配（≥2 个 '*'）→ false");
+        check(!node.startRecord({"a*b*c"}, stats, &error), "V3 多通配（≥2 个 '*'）→ false");
         check(error.find("仅支持单个通配") != std::string::npos,
               "V3 多通配 → 仅支持单个通配");
 
@@ -120,7 +120,7 @@ int main()
         std::error_code mkEc;
         std::filesystem::create_directory("taken_dir", mkEc);
         check(!mkEc, "V3 前置：taken_dir 创建成功");
-        check(!node.record({"rt/bag_val_noend"}, stats, &error, 0, 0, "taken_dir"),
+        check(!node.startRecord({"rt/bag_val_noend"}, stats, &error, 0, 0, "taken_dir"),
               "V3 outputDir 已存在 → false");
         check(error.find("bag directory [taken_dir] already exists") != std::string::npos,
               "V3 outputDir 已存在 → already exists 文案");
@@ -130,10 +130,10 @@ int main()
         std::filesystem::remove("taken_dir", mkEc);
 
         // -b 分片上限过小：fail-fast 于发现校验前（纯输入错误，不等待不落盘；下限 1024）
-        check(!node.record({"rt/bag_val_small"}, stats, &error, 0, 0, "", kTooSmallSplit) &&
+        check(!node.startRecord({"rt/bag_val_small"}, stats, &error, 0, 0, "", kTooSmallSplit) &&
                   error.find("too small") != std::string::npos,
               "V3 maxBagSize=999 → false + too small 文案");
-        check(!node.record({"rt/bag_val_small"}, stats, &error, 0, 0, "", kBoundarySplit) &&
+        check(!node.startRecord({"rt/bag_val_small"}, stats, &error, 0, 0, "", kBoundarySplit) &&
                   error.find("minimum split file size is 1024") != std::string::npos,
               "V3 maxBagSize=1023 边界 → false + 下限 1024 文案");
     }
@@ -142,7 +142,7 @@ int main()
     {
         std::vector<FastDDSBagNode::BagTopicStat> stats;
         std::string error;
-        const bool ok = node.record({"rt/bag_val_miss"}, stats, &error);
+        const bool ok = node.startRecord({"rt/bag_val_miss"}, stats, &error);
         check(!ok, "V4 无端点主题 record → false");
         check(error.find("主题 [rt/bag_val_miss] 既无发布者也无订阅者") != std::string::npos,
               "V4 error 含「主题 [...] 既无发布者也无订阅者」逐主题文本");
@@ -176,7 +176,7 @@ int main()
         // 混合清单整体报错：miss 无端点即整体拒绝（error 只列 miss，hit 不因有端点而通过）
         std::vector<FastDDSBagNode::BagTopicStat> stats;
         std::string error;
-        const bool ok = node.record({"rt/bag_val_hit", "rt/bag_val_miss2"}, stats, &error);
+        const bool ok = node.startRecord({"rt/bag_val_hit", "rt/bag_val_miss2"}, stats, &error);
         check(!ok, "V5 混合清单 → false（一个无端点即整体报错）");
         check(error.find("rt/bag_val_miss2") != std::string::npos,
               "V5 error 含 miss 主题（rt/bag_val_miss2）");
@@ -187,7 +187,7 @@ int main()
 
         // 失败后节点未定格可重试：同节点再次 record 仍能走到校验（非 record already finished）
         std::string error2;
-        const bool ok2 = node.record({"rt/bag_val_miss3"}, stats, &error2);
+        const bool ok2 = node.startRecord({"rt/bag_val_miss3"}, stats, &error2);
         check(!ok2, "V5 失败后重试仍走校验 → false");
         check(error2.find("record already finished") == std::string::npos,
               "V5 校验失败不定格（重试报错非 record already finished）");
@@ -195,7 +195,7 @@ int main()
 
         // 精确命中 + 模式空命中 → 整体报错：error 含模式空命中文案、不误报有端点的 hit
         std::string error3;
-        const bool ok3 = node.record({"rt/bag_val_hit", "rt/bag_val_nope_*"}, stats, &error3);
+        const bool ok3 = node.startRecord({"rt/bag_val_hit", "rt/bag_val_nope_*"}, stats, &error3);
         check(!ok3, "V5 精确命中 + 模式空命中 → false（整体报错）");
         check(error3.find("模式 [rt/bag_val_nope_*] 未匹配到任何主题") != std::string::npos,
               "V5 error 含「模式 [...] 未匹配到任何主题」逐项文本");

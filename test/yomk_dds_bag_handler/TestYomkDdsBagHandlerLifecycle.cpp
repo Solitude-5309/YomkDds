@@ -30,7 +30,7 @@
 
 #include "TestCheck.h"
 #include "TestServiceAccess.h"
-#include "YomkDdsBagHandler.h" // 服务/BagCreateNodeRequest/BagRecordRequest/BagReindexRequest/yomk::ctrl::dds::g_bagRecordStop
+#include "YomkDdsBagHandler.h" // 服务/BagCreateNodeRequest/BagStartRecordRequest/BagReindexRequest/yomk::ctrl::dds::g_bagRecordStop
 #include "YomkDdsMsg.h"
 
 #include <yomk/dds_idl/std_msgsPubSubTypes.hpp> // MStringPubSubType（完整录制用例的远端发布端）
@@ -105,13 +105,13 @@ int main()
           "重复创建 → eNo bag node already exists, delete it first");
 
     // record 空清单：服务层锁外校验先于节点触达
-    auto rEmpty = testInvoke(svc, "/record", yomk::msgs::dds::BagRecordRequest::shared(BagRecordRequest{{}}));
+    auto rEmpty = testInvoke(svc, "/start_record", yomk::msgs::dds::BagStartRecordRequest::shared(BagStartRecordRequest{{}}));
     check(rEmpty.status == yomk::payload::ResStatus::Failed &&
               rEmpty.msg.find("no topics given") != std::string::npos,
           "record 空清单 → eNo no topics given");
 
     // ---- record 无端点主题：校验失败 eNo，msg 含主题名（默认收敛窗 ~3s，不落盘） ----
-    auto miss = testInvoke(svc, "/record", yomk::msgs::dds::BagRecordRequest::shared(BagRecordRequest{{"rt/bag_svc_miss"}}));
+    auto miss = testInvoke(svc, "/start_record", yomk::msgs::dds::BagStartRecordRequest::shared(BagStartRecordRequest{{"rt/bag_svc_miss"}}));
     check(miss.status == yomk::payload::ResStatus::Failed, "record 无端点主题 → eNo");
     check(miss.msg.find("主题 [rt/bag_svc_miss] 既无发布者也无订阅者") != std::string::npos,
           "record 无端点主题 msg 含逐主题报错文本");
@@ -155,7 +155,7 @@ int main()
     });
 
     // 主线程长驻阻塞：校验通过 → 透传订阅 → 录制 → 收尾 → eOk 回执
-    auto rec = testInvoke(svc, "/record", yomk::msgs::dds::BagRecordRequest::shared(BagRecordRequest{{REC_TOPIC}}));
+    auto rec = testInvoke(svc, "/start_record", yomk::msgs::dds::BagStartRecordRequest::shared(BagStartRecordRequest{{REC_TOPIC}}));
     stopThread.join();
     pubStop.store(true);
     pubThread.join();
@@ -174,7 +174,7 @@ int main()
     }
 
     // ---- 定格语义：成功录制后重复 record 拒绝 ----
-    auto again = testInvoke(svc, "/record", yomk::msgs::dds::BagRecordRequest::shared(BagRecordRequest{{REC_TOPIC}}));
+    auto again = testInvoke(svc, "/start_record", yomk::msgs::dds::BagStartRecordRequest::shared(BagStartRecordRequest{{REC_TOPIC}}));
     check(again.status == yomk::payload::ResStatus::Failed &&
               again.msg.find("record already finished") != std::string::npos,
           "定格式拒绝：成功录制后重复 record → eNo record already finished");
@@ -185,7 +185,7 @@ int main()
     check(dupDel.status == yomk::payload::ResStatus::Failed &&
               dupDel.msg.find("bag node not created") != std::string::npos,
           "重复删除 → eNo bag node not created");
-    auto delRec = testInvoke(svc, "/record", yomk::msgs::dds::BagRecordRequest::shared(BagRecordRequest{{REC_TOPIC}}));
+    auto delRec = testInvoke(svc, "/start_record", yomk::msgs::dds::BagStartRecordRequest::shared(BagStartRecordRequest{{REC_TOPIC}}));
     check(delRec.status == yomk::payload::ResStatus::Failed &&
               delRec.msg.find("bag node not created") != std::string::npos,
           "删除后 record → eNo bag node not created");
@@ -309,11 +309,11 @@ int main()
     // 暂停/继续经控制面标志状态断言迁移（暂停冻结写路径的深层行为由节点层
     // TestFastDDSBagNodeRecord 以真实流量覆盖，此处验证协议桥到状态机的完整链路）
 
-    // a) record 四件套：/record → /pause_record（进入暂停态）→ /resume_record（恢复）→ /stop_record
+    // a) start_record 四件套：/start_record → /pause_record（进入暂停态）→ /resume_record（恢复）→ /stop_record
     std::atomic<int> recEpStatus{-1};
     std::thread recEpThread([&]()
     {
-        auto r = testInvoke(svc, "/record", yomk::msgs::dds::BagRecordRequest::shared(BagRecordRequest{{REC_TOPIC}}));
+        auto r = testInvoke(svc, "/start_record", yomk::msgs::dds::BagStartRecordRequest::shared(BagStartRecordRequest{{REC_TOPIC}}));
         recEpStatus.store(static_cast<int>(r.status));
     });
     std::this_thread::sleep_for(std::chrono::milliseconds(4000));  // 覆盖启动校验收敛窗，确保已进入录制循环

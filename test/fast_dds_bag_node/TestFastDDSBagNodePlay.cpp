@@ -996,7 +996,7 @@ int main()
           "P8.4 精确项不在 bag 清单 → false + not found in bag");
     check(p84Stats.empty(), "P8.4 stats 清空（失败即未播放）");
 
-    // P8.5 模式项未命中与双 '*'：对齐 convert/record 惯例文案
+    // P8.5 模式项未命中与双 '*'：对齐 convert/start_record 惯例文案
     std::vector<FastDDSBagNode::BagTopicStat> p85Stats;
     std::string p85Error;
     check(!node.play(kP8Bag, p85Stats, &p85Error, 1.0, {"/rt/nope*"}) &&

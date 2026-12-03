@@ -1,8 +1,8 @@
 # =============================================================================
 # YomkDdsBagHandler：bag 服务两层测试
 # 契约测试（DDS-free，白盒 invoke 验证 6 端点输入校验/错误码）+
-# 生命周期测试（真实 DDS：create → record → Ctrl+C 模拟停止 → delete 全链 + 单节点
-# 重复创建拒绝 + 录制定格后重复 record 拒绝）。
+# 生命周期测试（真实 DDS：create → start_record → Ctrl+C 模拟停止 → delete 全链 + 单节点
+# 重复创建拒绝 + 录制定格后重复 start_record 拒绝）。
 # =============================================================================
 add_executable(TestYomkDdsBagHandlerContract TestYomkDdsBagHandlerContract.cpp)
 target_link_libraries(TestYomkDdsBagHandlerContract PRIVATE yomkdds_under_test)

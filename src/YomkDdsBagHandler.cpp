@@ -1,4 +1,4 @@
-// /record、/play 长驻阻塞期间持锁——锁保护 node_ 生命周期不被并发 deleteNode 破坏
+// /start_record、/play 长驻阻塞期间持锁——锁保护 node_ 生命周期不被并发 deleteNode 破坏
 // （同 YomkDdsDebugHandler 持锁收敛约定）；停止经 yomk::ctrl::dds::g_bagRecordStop / yomk::ctrl::dds::g_bagPlayStop 由
 // SIGINT 处理函数异步置位，不依赖本服务其他端点。
 #include "YomkDdsBagHandler.h"
@@ -28,7 +28,7 @@ int YomkDdsBagHandler::init()
 {
     installFunc("/get_version", &YomkDdsBagHandler::getVersion, "", yomk::url::dds::kGetVersionDesc);
     installFunc("/create_node", &YomkDdsBagHandler::createNode, yomk::msgs::dds::BagCreateNodeRequest::kTypeName, yomk::url::dds::kBagCreateNodeDesc);
-    installFunc("/record", &YomkDdsBagHandler::record, yomk::msgs::dds::BagRecordRequest::kTypeName, yomk::url::dds::kBagRecordDesc);
+    installFunc("/start_record", &YomkDdsBagHandler::startRecord, yomk::msgs::dds::BagStartRecordRequest::kTypeName, yomk::url::dds::kBagStartRecordDesc);
     installFunc("/get_info", &YomkDdsBagHandler::getInfo, yomk::msgs::dds::BagInfoRequest::kTypeName, yomk::url::dds::kBagGetInfoDesc);
     installFunc("/reindex", &YomkDdsBagHandler::reindex, yomk::msgs::dds::BagReindexRequest::kTypeName, yomk::url::dds::kBagReindexDesc);
     installFunc("/convert", &YomkDdsBagHandler::convert, yomk::msgs::dds::BagConvertRequest::kTypeName, yomk::url::dds::kBagConvertDesc);
@@ -98,31 +98,31 @@ yomk::payload::Response YomkDdsBagHandler::createNode(YomkConstMsgPtr pkg)
     return yomk::payload::Response(yomk::payload::ResStatus::Succeeded, "ok");
 }
 
-yomk::payload::Response YomkDdsBagHandler::record(YomkConstMsgPtr pkg)
+yomk::payload::Response YomkDdsBagHandler::startRecord(YomkConstMsgPtr pkg)
 {
-        if (!pkg || pkg->typeName() != yomk::msgs::dds::BagRecordRequest::kTypeName)
+        if (!pkg || pkg->typeName() != yomk::msgs::dds::BagStartRecordRequest::kTypeName)
     {
         return yomk::payload::Response(
-            yomk::payload::ResStatus::Failed, " pkg is null or pkg is not BagRecordRequest. ");
+            yomk::payload::ResStatus::Failed, " pkg is null or pkg is not BagStartRecordRequest. ");
     }
-    auto p = std::dynamic_pointer_cast<const yomk::msgs::dds::BagRecordRequest>(pkg);
+    auto p = std::dynamic_pointer_cast<const yomk::msgs::dds::BagStartRecordRequest>(pkg);
     if (!p)
     {
         return yomk::payload::Response(
-            yomk::payload::ResStatus::Failed, " pkg[BagRecordRequest] is dynamic_pointer_cast failed. ");
+            yomk::payload::ResStatus::Failed, " pkg[BagStartRecordRequest] is dynamic_pointer_cast failed. ");
     };
 
     // 纯输入校验锁外前置：不触 DDS，未建节点时也可先报出明确的输入问题
     if (p->msg.topics.empty())
     {
-        yomk::log().tag("YomkDdsBagHandler::record").error("no topics given");
+        yomk::log().tag("YomkDdsBagHandler::startRecord").error("no topics given");
         return yomk::payload::Response(yomk::payload::ResStatus::Failed, "no topics given");
     }
     for (const auto& topic : p->msg.topics)
     {
         if (topic.empty())
         {
-            yomk::log().tag("YomkDdsBagHandler::record").error("empty topic name in topic list");
+            yomk::log().tag("YomkDdsBagHandler::startRecord").error("empty topic name in topic list");
             return yomk::payload::Response(yomk::payload::ResStatus::Failed, "empty topic name in topic list");
         }
     }
@@ -130,7 +130,7 @@ yomk::payload::Response YomkDdsBagHandler::record(YomkConstMsgPtr pkg)
     std::lock_guard<std::mutex> lock(mtx_);
     if (node_ == nullptr)
     {
-        yomk::log().tag("YomkDdsBagHandler::record").error("bag node not created");
+        yomk::log().tag("YomkDdsBagHandler::startRecord").error("bag node not created");
         return yomk::payload::Response(yomk::payload::ResStatus::Failed, "bag node not created");
     }
 
@@ -142,14 +142,14 @@ yomk::payload::Response YomkDdsBagHandler::record(YomkConstMsgPtr pkg)
     // 启动校验失败（无端点主题）原因由节点层逐主题列于 msg
     std::string error;
     std::vector<FastDDSBagNode::BagTopicStat> stats;
-    if (!node_->record(p->msg.topics, stats, &error, 0, 0, p->msg.outputDir, p->msg.maxBagSize,
+    if (!node_->startRecord(p->msg.topics, stats, &error, 0, 0, p->msg.outputDir, p->msg.maxBagSize,
                        p->msg.maxBagDurationSec, p->msg.maxCacheSize))
     {
         if (error.empty())
         {
             error = "bag record failed";  // 兜底，避免空 msg
         }
-        yomk::log().tag("YomkDdsBagHandler::record").error("record failed: ", error);
+        yomk::log().tag("YomkDdsBagHandler::startRecord").error("start_record failed: ", error);
         return yomk::payload::Response(yomk::payload::ResStatus::Failed, error);
     }
 
@@ -406,7 +406,7 @@ yomk::payload::Response YomkDdsBagHandler::deleteNode(YomkConstMsgPtr pkg)
 
 yomk::payload::Response YomkDdsBagHandler::stopRecord(YomkConstMsgPtr pkg)
 {
-    // 控制桥：无锁直置控制面标志，绝不取 mtx_——/record 持锁长驻阻塞期间本端点必须可调度
+    // 控制桥：无锁直置控制面标志，绝不取 mtx_——/start_record 持锁长驻阻塞期间本端点必须可调度
     // （取锁即与运行中的录制互锁死）；录制循环轮询到置位即收尾返回并带回逐主题统计
     (void)pkg;
     yomk::ctrl::dds::g_bagRecordStop.stop();

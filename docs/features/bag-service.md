@@ -12,12 +12,12 @@ Bag 服务把 DDS 域内流量录制为标准 mcap 格式 bag（类型无关，�
 |---|---|---|---|
 | 创建 bag 节点 | 链式 `yomk::dds().bag()[.domain(domainId)][.udp_ds/.tcp_ds(locator)].create()` | —（CLI 内部自动建删） | — |
 | 删除 bag 节点 | 链式 `yomk::dds().bag().quit()` | —（CLI 内部自动建删） | — |
-| 录制主题列表为 mcap bag | 链式 `yomk::dds().bag().topics({...})[.out_dir(dir)][.max_size(bytes)][.max_duration(sec)][.cache(bytes)].record()`（返回结构化 `RecordResult`） | `bag record` | **须**（库侧先 `yomk::dds().bag()...create()`） |
+| 录制主题列表为 mcap bag | 链式 `yomk::dds().bag().topics({...})[.out_dir(dir)][.max_size(bytes)][.max_duration(sec)][.cache(bytes)].start_record()`（返回结构化 `RecordResult`） | `bag record` | **须**（库侧先 `yomk::dds().bag()...create()`） |
 | 查看 bag 元信息 | 链式 `yomk::dds().bag().dir(bagDir).info()`（返回结构化 `BagInfo`） | `bag info` | 不须（纯文件读，无须 create_node） |
 | 重建 bag 元信息 | 链式 `yomk::dds().bag().dir(bagDir).reindex()` | `bag reindex` | 不须（纯文件操作，无须 create_node） |
 | 转换 bag（过滤/裁剪/归并） | 链式 `yomk::dds().bag().in_bags({...}).out_cfg(path).convert()`（返回结构化 `ConvertResult`） | `bag convert` | 不须（纯文件操作，无须 create_node） |
 | 回放 bag | 链式 `yomk::dds().bag().dir(bagDir)[.rate(r)][.topics({...})][.loop()][.offset(sec)][.delay(sec)][.wait_acked(ms)][.remaps({...})][.read_ahead(n)][.qos_file(path)].play()`（返回结构化 `PlayResult`） | `bag play` | **须**（库侧先 `yomk::dds().bag()...create()`）；CLI 自动创建并在退出前删除 bag 节点 |
-| 运行中控制（停止/暂停/调速） | 链式 `yomk::dds().bag().stop_record()/pause_record()/resume_record()/stop_play()/pause_play()/resume_play()/set_play_rate(r)`（端点 `/stop_record` `/pause_record` `/resume_record` `/stop_play` `/pause_play` `/resume_play` `/set_play_rate`） | `bag record`/`bag play` 运行期 Ctrl+C 与键盘交互 | —（控制桥：无锁置位 `yomk::ctrl::dds` 控制面标志，`/record`、`/play` 持锁长驻阻塞期间仍可调用；远端前端/另一进程经客户端链路同样可用） |
+| 运行中控制（停止/暂停/调速） | 链式 `yomk::dds().bag().stop_record()/pause_record()/resume_record()/stop_play()/pause_play()/resume_play()/set_play_rate(r)`（端点 `/stop_record` `/pause_record` `/resume_record` `/stop_play` `/pause_play` `/resume_play` `/set_play_rate`） | `bag record`/`bag play` 运行期 Ctrl+C 与键盘交互 | —（控制桥：无锁置位 `yomk::ctrl::dds` 控制面标志，`/start_record`、`/play` 持锁长驻阻塞期间仍可调用；远端前端/另一进程经客户端链路同样可用） |
 
 > 核心通信套件除链式 `loan()`（返回值即借出样本指针，判空即失败判定）外，其余链式终结均返回 `yomk::payload::Response`，调用后须判 `status == yomk::payload::ResStatus::Succeeded`；失败时可读 `msg` 获取错误信息。
 
@@ -31,9 +31,9 @@ Bag 服务把 DDS 域内流量录制为标准 mcap 格式 bag（类型无关，�
 - 三个累积器均可选、次序不限：未累积项回退类内缺省初始化器（domainId 读 `YOMKDDS_DDS_DOMAIN_ID`，两 locator 按 5.7 开关门控读 `YOMKDDS_UDP/TCP_DISCOVER_SERVERS`，语义同 `yomk::dds().node(...)` 缺省项）；全缺省形态即 `yomk::dds().bag().create()`；
 - domainId 合法范围 [0,232]，仅同域端点可被发现与录制；`udp_ds()/tcp_ds()` 为 UDP/TCP 发现服务器直配聚合串，语义同 `yomk::dds().node(...)` 的 udp_ds()/tcp_ds() 直配（CLIENT 协议强制，非法串创建失败回显），详见 [discovery-server.md](./discovery-server.md)。
 
-### 录制（`yomk::dds().bag()...record()` / `bag record`）
+### 录制（`yomk::dds().bag()...start_record()` / `bag record`）
 
-`yomk::dds().bag().topics({...})[.out_dir(dir)][.max_size(bytes)][.max_duration(sec)][.cache(bytes)].record()`（端点 `/YomkDdsBagHandler/record`）**长驻阻塞至 Ctrl+C**（SIGINT 经 `yomk::ctrl::dds::g_bagRecordStop` 无锁置位，或经 `/stop_record` 端点协议级置位——远端 UI 停止链路）收尾返回。`topics()` 必填（缺失时终结直接返回 `topics are required`），其余四个累积器可选、次序不限；`out_dir()` 空 = 缺省时间戳目录名，`max_size()`/`max_duration()` 为单分片阈值（两条件同用时先到先分），`cache()` 为写缓存双缓冲字节数。CLI 形态：
+`yomk::dds().bag().topics({...})[.out_dir(dir)][.max_size(bytes)][.max_duration(sec)][.cache(bytes)].start_record()`（端点 `/YomkDdsBagHandler/start_record`）**长驻阻塞至 Ctrl+C**（SIGINT 经 `yomk::ctrl::dds::g_bagRecordStop` 无锁置位，或经 `/stop_record` 端点协议级置位——远端 UI 停止链路）收尾返回。`topics()` 必填（缺失时终结直接返回 `topics are required`），其余四个累积器可选、次序不限；`out_dir()` 空 = 缺省时间戳目录名，`max_size()`/`max_duration()` 为单分片阈值（两条件同用时先到先分），`cache()` 为写缓存双缓冲字节数。CLI 形态：
 
 ```bash
 yomkdds bag record hello_world           # 录制单主题（默认域 0）
@@ -81,7 +81,7 @@ int main()
 
     // 3. 长驻阻塞：启动校验、订阅与录制、收尾落盘都在服务端完成，返回即录制结束
     std::vector<std::string> topics{"hello_world", "hello_*"};
-    resp = yomk::dds().bag().topics(topics).out_dir("my_bag").record();  // out_dir 空串=缺省时间戳目录名
+    resp = yomk::dds().bag().topics(topics).out_dir("my_bag").start_record();  // out_dir 空串=缺省时间戳目录名
     // max_size(bytes) / max_duration(sec) 单分片阈值（0=不分片，同用时先到先分），
     // cache(bytes) 写缓存双缓冲字节数（0=每条直写，>0 回调拷贝入队独立线程写盘，缓存满丢新并计数）
     if (resp.status != yomk::payload::ResStatus::Succeeded)
@@ -164,7 +164,7 @@ yomkdds bag play bag_in --qos-profile-overrides-path qos.json   # 按主题覆�
 
 | 参数 | 约束 |
 |---|---|
-| `topics({...})` | 必填，主题清单（`std::vector<std::string>`）；清单项支持通配模式（见下表）；模式项启动校验时按发现缓存展开为实际主题集合（去重升序、与精确项合并）；未累积即 `record()` 返回 `topics are required` |
+| `topics({...})` | 必填，主题清单（`std::vector<std::string>`）；清单项支持通配模式（见下表）；模式项启动校验时按发现缓存展开为实际主题集合（去重升序、与精确项合并）；未累积即 `start_record()` 返回 `topics are required` |
 | `out_dir(dir)` | bag 目录名/路径（相对/绝对均可，父目录自动多级创建，已存在报错；空串=缺省当前路径下 `bag_<YYYY-MM-DD_HH-MM-SS_mmm>`） |
 | `max_size(bytes)` | 单分片最大字节数（>0 写满滚动 `bag_N.mcap` 分片，下限 1024 字节过小报错；0=不分片；受存储层 chunk 缓冲影响，实际分片粒度不小于 chunk 落盘边界——默认 786432 字节） |
 | `max_duration(sec)` | 单分片最大时长秒（0=不分片，无下限校验，与 max_size 同用先到先分；暂停期不计入分片时长） |

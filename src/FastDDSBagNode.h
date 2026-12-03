@@ -108,9 +108,9 @@ public:
     // 双缓冲（缓存满丢弃新消息并按主题计数，收尾统一告警）。reader QoS 跟随远端 writer
     // offered；每主题一个 mcap Channel（schema_id=0，metadata 落 type+qos）。
     // yomk::ctrl::dds::g_bagRecordPaused 置位期间照常 take 但丢弃（不计入时间统计）。
-    // 成功返回 true 且节点定格（再次 record 报错须重建）；失败返回 false 并经 error 出参
+    // 成功返回 true 且节点定格（再次 startRecord 报错须重建）；失败返回 false 并经 error 出参
     // 回填原因，未定格可修正输入后重试。
-    bool record(const std::vector<std::string>& topics, std::vector<BagTopicStat>& stats,
+    bool startRecord(const std::vector<std::string>& topics, std::vector<BagTopicStat>& stats,
             std::string* error = nullptr,
             uint32_t stableRounds = kDefaultStableRounds,
             uint32_t intervalMs = kDefaultIntervalMs,

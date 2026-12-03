@@ -18,7 +18,7 @@
 using namespace yomk;
 
 // 单进程完整流程示例：同一节点内注册发布与订阅主题，发布 5 条 MString 并在订阅回调中接收打印，最后销毁节点。
-// 覆盖 create_node / register_pub_topic / register_sub_topic / publish / delete_node 全流程。
+// 覆盖 create_node / create_pub_topic / register_sub_topic / publish / delete_node 全流程。
 int main(int argc, char* argv[])
 {
     yomk::server().init();
@@ -50,7 +50,7 @@ int main(int argc, char* argv[])
     }
 
     // 2. 注册发布主题（type 所有权移交 FastDDSNode）
-    yomk::log().tag("ExampleYomkDdsTopic").info("=== YomkDdsHandler::registerPubTopic ===");
+    yomk::log().tag("ExampleYomkDdsTopic").info("=== YomkDdsHandler::createPubTopic ===");
     resp = yomk::dds().node("node0").topic("dds_demo_topic").type(new yomk::dds_idl::std_msgs::MStringPubSubType()).create_pub();
     if (resp.status != yomk::payload::ResStatus::Succeeded)
     {

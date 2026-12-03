@@ -337,7 +337,7 @@ eprosima::fastdds::dds::Topic* FastDDSNode::getOrCreateTopic(const std::string& 
 }
 
 // type 所有权无条件接管（失败路径亦 delete）；writer 创建失败回滚本次新建的主题。
-bool FastDDSNode::registerPubTopic(const std::string& topicName, void* type, const DDSQosProfile& qos)
+bool FastDDSNode::createPubTopic(const std::string& topicName, void* type, const DDSQosProfile& qos)
 {
     std::lock_guard<std::mutex> lock(mtx_);
     if (participant_ == nullptr || publisher_ == nullptr || type == nullptr || pubTopics_.count(topicName) > 0)

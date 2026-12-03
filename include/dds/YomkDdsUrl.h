@@ -37,7 +37,7 @@ inline constexpr std::string_view kDeleteNode = "/YomkDdsHandler/delete_node";
 
 /** @brief Register a publisher topic endpoint */
 // @zh: 注册发布主题端点
-inline constexpr std::string_view kRegisterPubTopic = "/YomkDdsHandler/register_pub_topic";
+inline constexpr std::string_view kCreatePubTopic = "/YomkDdsHandler/create_pub_topic";
 
 /** @brief Register a subscriber topic endpoint */
 // @zh: 注册订阅主题端点
@@ -120,12 +120,12 @@ data 无负载；成功 msg。
 # Notes
 失败归因：Failed=节点不存在。
 )";
-inline constexpr const char* kRegisterPubTopicDesc = R"(
+inline constexpr const char* kCreatePubTopicDesc = R"(
 # Overview
 在节点注册发布主题。
 
 # Inputs
-RegisterPubTopicRequest：nodeName、topicName、type（TopicDataType* 实例，caller new）、qos（全哨兵默认保持 Fast DDS 基座）。
+CreatePubTopicRequest：nodeName、topicName、type（TopicDataType* 实例，caller new）、qos（全哨兵默认保持 Fast DDS 基座）。
 
 # Outputs
 data 无负载；成功 msg。

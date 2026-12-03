@@ -29,7 +29,7 @@
 
 #include "TestCheck.h"
 #include "TestServiceAccess.h"
-// 引服务头：LoanRequest/DiscardLoanRequest/LoanSample/RegisterPubTopicRequest/RegisterSubTopicRequest/Publish + String + YOMK_* 宏
+// 引服务头：LoanRequest/DiscardLoanRequest/LoanSample/CreatePubTopicRequest/RegisterSubTopicRequest/Publish + String + YOMK_* 宏
 #include "YomkDdsHandler.h"
 #include "YomkDdsMsg.h"
 
@@ -61,10 +61,10 @@ namespace
         check(testInvoke(svc, "/create_node", mkNode(TEST_DOMAIN, "loan_node")).status == yomk::payload::ResStatus::Succeeded,
               "创建 loan_node(domain 200) → eOk");
 
-        check(testInvoke(svc, "/register_pub_topic",
-                          yomk::msgs::dds::RegisterPubTopicRequest::shared(RegisterPubTopicRequest{"loan_node", "loan_plain", new yomk::dds_idl::std_msgs::MInt32PubSubType()}))
+        check(testInvoke(svc, "/create_pub_topic",
+                          yomk::msgs::dds::CreatePubTopicRequest::shared(CreatePubTopicRequest{"loan_node", "loan_plain", new yomk::dds_idl::std_msgs::MInt32PubSubType()}))
                       .status == yomk::payload::ResStatus::Succeeded,
-              "register_pub_topic loan_plain(MInt32,plain) → eOk");
+              "create_pub_topic loan_plain(MInt32,plain) → eOk");
 
         // plain 类型借出：eOk + 解包 LoanSample 取 sample（writer 池指针，中间件所有权）
         auto r = testInvoke(svc, "/loan", yomk::msgs::dds::LoanRequest::shared(LoanRequest{"loan_node", "loan_plain"}));
@@ -81,10 +81,10 @@ namespace
         }
 
         // 非 plain 类型借出：loan_sample RETCODE_ILLEGAL_OPERATION → sample 保持 null → 服务层 eNo
-        check(testInvoke(svc, "/register_pub_topic",
-                          yomk::msgs::dds::RegisterPubTopicRequest::shared(RegisterPubTopicRequest{"loan_node", "loan_nonplain", new yomk::dds_idl::std_msgs::MStringPubSubType()}))
+        check(testInvoke(svc, "/create_pub_topic",
+                          yomk::msgs::dds::CreatePubTopicRequest::shared(CreatePubTopicRequest{"loan_node", "loan_nonplain", new yomk::dds_idl::std_msgs::MStringPubSubType()}))
                       .status == yomk::payload::ResStatus::Succeeded,
-              "register_pub_topic loan_nonplain(MString,非plain) → eOk");
+              "create_pub_topic loan_nonplain(MString,非plain) → eOk");
         check(testInvoke(svc, "/loan", yomk::msgs::dds::LoanRequest::shared(LoanRequest{"loan_node", "loan_nonplain"}))
                       .status == yomk::payload::ResStatus::Failed,
               "loan 非 plain MString → eNo（loan_sample 不支持，回退普通发布）");
@@ -98,10 +98,10 @@ namespace
     {
         check(testInvoke(svc, "/create_node", mkNode(TEST_DOMAIN, "e2e_loan_node")).status == yomk::payload::ResStatus::Succeeded,
               "创建 e2e_loan_node → eOk");
-        check(testInvoke(svc, "/register_pub_topic",
-                          yomk::msgs::dds::RegisterPubTopicRequest::shared(RegisterPubTopicRequest{"e2e_loan_node", "loan_e2e", new yomk::dds_idl::std_msgs::MInt32PubSubType()}))
+        check(testInvoke(svc, "/create_pub_topic",
+                          yomk::msgs::dds::CreatePubTopicRequest::shared(CreatePubTopicRequest{"e2e_loan_node", "loan_e2e", new yomk::dds_idl::std_msgs::MInt32PubSubType()}))
                       .status == yomk::payload::ResStatus::Succeeded,
-              "register_pub_topic loan_e2e(MInt32) → eOk");
+              "create_pub_topic loan_e2e(MInt32) → eOk");
 
         std::atomic<int> received{0};
         std::mutex mtx;
@@ -169,10 +169,10 @@ namespace
                       .status == yomk::payload::ResStatus::Failed,
               "loan 未注册主题 → eNo（pubTopics_.find 失败）");
 
-        check(testInvoke(svc, "/register_pub_topic",
-                          yomk::msgs::dds::RegisterPubTopicRequest::shared(RegisterPubTopicRequest{"lg_node", "lg_topic", new yomk::dds_idl::std_msgs::MInt32PubSubType()}))
+        check(testInvoke(svc, "/create_pub_topic",
+                          yomk::msgs::dds::CreatePubTopicRequest::shared(CreatePubTopicRequest{"lg_node", "lg_topic", new yomk::dds_idl::std_msgs::MInt32PubSubType()}))
                       .status == yomk::payload::ResStatus::Succeeded,
-              "register_pub_topic lg_topic(MInt32) → eOk");
+              "create_pub_topic lg_topic(MInt32) → eOk");
 
         check(testInvoke(svc, "/discard_loan", yomk::msgs::dds::DiscardLoanRequest::shared(DiscardLoanRequest{"lg_node", "lg_topic", nullptr}))
                       .status == yomk::payload::ResStatus::Failed,

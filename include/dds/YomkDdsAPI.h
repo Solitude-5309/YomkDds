@@ -138,9 +138,9 @@ public:
         {
             return yomk::payload::Response(yomk::payload::ResStatus::Invalid, "YomkServer is not initialized");
         }
-        return yomk::server().url(yomk::url::dds::kRegisterPubTopic)
-            .msg(yomk::msgs::dds::RegisterPubTopicRequest::shared(
-                yomk::payload::dds::RegisterPubTopicRequest{std::move(m_nodeName), std::move(m_topicName), m_type, std::move(m_qos)}))
+        return yomk::server().url(yomk::url::dds::kCreatePubTopic)
+            .msg(yomk::msgs::dds::CreatePubTopicRequest::shared(
+                yomk::payload::dds::CreatePubTopicRequest{std::move(m_nodeName), std::move(m_topicName), m_type, std::move(m_qos)}))
             .request();
     }
     /**

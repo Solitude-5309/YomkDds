@@ -566,7 +566,7 @@ namespace
             check(nodeB.registerSubTopic("ds_conn_topic", new yomk::dds_idl::std_msgs::MStringPubSubType(),
                       [&recvCount](const void *) { recvCount.fetch_add(1, std::memory_order_relaxed); }),
                   "Part F: B 登记 ds_conn_topic 订阅（收到即计数）");
-            check(nodeA.registerPubTopic("ds_conn_topic", new yomk::dds_idl::std_msgs::MStringPubSubType()),
+            check(nodeA.createPubTopic("ds_conn_topic", new yomk::dds_idl::std_msgs::MStringPubSubType()),
                   "Part F: A 登记 ds_conn_topic 发布");
 
             // 发布线程持续发（200ms 周期，覆盖 server 发现收敛窗）
@@ -669,8 +669,8 @@ namespace
                               [&recvCount](const void *) { recvCount.fetch_add(1, std::memory_order_relaxed); }}))
                       .status == yomk::payload::ResStatus::Succeeded,
                   "Part G: env_sub_node 登记 env_conn_topic 订阅（收到即计数）");
-            check(testInvoke(svc, "/register_pub_topic",
-                      yomk::msgs::dds::RegisterPubTopicRequest::shared(RegisterPubTopicRequest{"env_pub_node", "env_conn_topic", new yomk::dds_idl::std_msgs::MStringPubSubType()}))
+            check(testInvoke(svc, "/create_pub_topic",
+                      yomk::msgs::dds::CreatePubTopicRequest::shared(CreatePubTopicRequest{"env_pub_node", "env_conn_topic", new yomk::dds_idl::std_msgs::MStringPubSubType()}))
                       .status == yomk::payload::ResStatus::Succeeded,
                   "Part G: env_pub_node 登记 env_conn_topic 发布");
 

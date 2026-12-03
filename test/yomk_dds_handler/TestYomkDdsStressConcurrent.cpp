@@ -41,7 +41,7 @@
 
 #include "TestCheck.h"
 #include "TestServiceAccess.h"
-// 引服务头：YomkDdsHandler + Node/RegisterPubTopicRequest/RegisterSubTopicRequest/Publish/Loan/
+// 引服务头：YomkDdsHandler + Node/CreatePubTopicRequest/RegisterSubTopicRequest/Publish/Loan/
 // LoanSample/String + YOMK_* 宏
 #include "YomkDdsHandler.h"
 #include "YomkDdsMsg.h"
@@ -183,8 +183,8 @@ namespace
         int regOk = 0;
         for (int i = 0; i < NTOPICS; ++i)
         {
-            if (testInvoke(svc, "/register_pub_topic",
-                            yomk::msgs::dds::RegisterPubTopicRequest::shared(RegisterPubTopicRequest{node, "c1_topic_" + std::to_string(i), new yomk::dds_idl::std_msgs::MInt32PubSubType()}))
+            if (testInvoke(svc, "/create_pub_topic",
+                            yomk::msgs::dds::CreatePubTopicRequest::shared(CreatePubTopicRequest{node, "c1_topic_" + std::to_string(i), new yomk::dds_idl::std_msgs::MInt32PubSubType()}))
                     .status == yomk::payload::ResStatus::Succeeded)
             {
                 ++regOk;
@@ -293,8 +293,8 @@ namespace
                 {
                     createOk.fetch_add(1, std::memory_order_relaxed);
                 }
-                if (testInvoke(svc, "/register_pub_topic",
-                                yomk::msgs::dds::RegisterPubTopicRequest::shared(RegisterPubTopicRequest{name, "c2_topic", new yomk::dds_idl::std_msgs::MInt32PubSubType()}))
+                if (testInvoke(svc, "/create_pub_topic",
+                                yomk::msgs::dds::CreatePubTopicRequest::shared(CreatePubTopicRequest{name, "c2_topic", new yomk::dds_idl::std_msgs::MInt32PubSubType()}))
                         .status == yomk::payload::ResStatus::Succeeded)
                 {
                     regPubOk.fetch_add(1, std::memory_order_relaxed);
@@ -399,10 +399,10 @@ namespace
         const std::string topic = "c3_topic";
         check(testInvoke(svc, "/create_node", mkNode(TEST_DOMAIN, node)).status == yomk::payload::ResStatus::Succeeded,
               "C3 创建 c3_node → eOk");
-        check(testInvoke(svc, "/register_pub_topic",
-                          yomk::msgs::dds::RegisterPubTopicRequest::shared(RegisterPubTopicRequest{node, topic, new yomk::dds_idl::std_msgs::MInt32PubSubType()}))
+        check(testInvoke(svc, "/create_pub_topic",
+                          yomk::msgs::dds::CreatePubTopicRequest::shared(CreatePubTopicRequest{node, topic, new yomk::dds_idl::std_msgs::MInt32PubSubType()}))
                       .status == yomk::payload::ResStatus::Succeeded,
-              "C3 register_pub_topic c3_topic(MInt32) → eOk");
+              "C3 create_pub_topic c3_topic(MInt32) → eOk");
 
         const int P = NTHREADS;
         const long perThread = STRESS_ITERS / P; // 每发布线程样本数；编码 tid*1000000+seq（seq<perThread<=1e6）

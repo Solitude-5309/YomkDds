@@ -58,7 +58,7 @@ public:
     bool registerSubTopic(const std::string& topicName, void* type, DataCallback callback,
         const DDSQosProfile& qos = DDSQosProfile{});
     // 接管 type 所有权；qos 同 registerSubTopic。
-    bool registerPubTopic(const std::string& topicName, void* type,
+    bool createPubTopic(const std::string& topicName, void* type,
         const DDSQosProfile& qos = DDSQosProfile{});
     // data 仅借用，write 内部完成序列化/拷贝。
     bool publish(const std::string& topicName, const void* data);

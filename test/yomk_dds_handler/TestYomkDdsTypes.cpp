@@ -7,7 +7,7 @@
  *       系统验证多类型边界 payload 经 publish 端到端的透传健壮性与数据完整回环：
  * 覆盖：
  *   Part A  主题/类型分支深化：
- *     A1  registerPubTopic 侧类型冲突（sub 先占用 topic(MInt32)，pub 后注册不同类型(MString)）
+ *     A1  createPubTopic 侧类型冲突（sub 先占用 topic(MInt32)，pub 后注册不同类型(MString)）
  *         → getOrCreateTopic 类型名不符返回 nullptr（L215）→ eNo（对称补齐 MC3 T9 仅测的 sub 侧冲突 L256）；
  *     A2  getOrCreateTopic 复用成功分支从 pub 侧进入（sub 先建 MInt32_1，pub 后复用同类型 MInt32_2）
  *         → 复用返回 topic（L183）+ 第二次 register_type 重复 PRECONDITION_NOT_MET → eOk，端到端连通；
@@ -32,7 +32,7 @@
 
 #include "TestCheck.h"
 #include "TestServiceAccess.h"
-#include "YomkDdsHandler.h" // 服务 + RegisterPubTopicRequest/RegisterSubTopicRequest/Publish + String + YOMK_* 宏
+#include "YomkDdsHandler.h" // 服务 + CreatePubTopicRequest/RegisterSubTopicRequest/Publish + String + YOMK_* 宏
 #include "YomkDdsMsg.h"
 
 // 引消息类型：yomk::dds_idl::std_msgs::MFloat32/MFloat64/MInt64/MBool/MString/MByteArray 数据类
@@ -77,8 +77,8 @@ namespace
                           yomk::msgs::dds::RegisterSubTopicRequest::shared(RegisterSubTopicRequest{"ta_node", "shared_t", new yomk::dds_idl::std_msgs::MInt32PubSubType(), nullptr}))
                       .status == yomk::payload::ResStatus::Succeeded,
               "A1 sub 先占用 shared_t(MInt32) → eOk（topics_[shared_t] 绑定 MInt32）");
-        check(testInvoke(svc, "/register_pub_topic",
-                          yomk::msgs::dds::RegisterPubTopicRequest::shared(RegisterPubTopicRequest{"ta_node", "shared_t", new yomk::dds_idl::std_msgs::MStringPubSubType()}))
+        check(testInvoke(svc, "/create_pub_topic",
+                          yomk::msgs::dds::CreatePubTopicRequest::shared(CreatePubTopicRequest{"ta_node", "shared_t", new yomk::dds_idl::std_msgs::MStringPubSubType()}))
                       .status == yomk::payload::ResStatus::Failed,
               "A1 pub 侧类型冲突 → eNo（getOrCreateTopic MInt32≠MString 返回 nullptr，L215；MString 孤儿类型由 participant 清理不泄漏）");
         check(testInvoke(svc, "/delete_node", yomk::msgs::String::shared("ta_node")).status == yomk::payload::ResStatus::Succeeded,
@@ -101,8 +101,8 @@ namespace
                           yomk::msgs::dds::RegisterSubTopicRequest::shared(RegisterSubTopicRequest{"tb_node", "reuse_t", new yomk::dds_idl::std_msgs::MInt32PubSubType(), cb}))
                       .status == yomk::payload::ResStatus::Succeeded,
               "A2 sub 先建 reuse_t(MInt32_1) → eOk");
-        check(testInvoke(svc, "/register_pub_topic",
-                          yomk::msgs::dds::RegisterPubTopicRequest::shared(RegisterPubTopicRequest{"tb_node", "reuse_t", new yomk::dds_idl::std_msgs::MInt32PubSubType()}))
+        check(testInvoke(svc, "/create_pub_topic",
+                          yomk::msgs::dds::CreatePubTopicRequest::shared(CreatePubTopicRequest{"tb_node", "reuse_t", new yomk::dds_idl::std_msgs::MInt32PubSubType()}))
                       .status == yomk::payload::ResStatus::Succeeded,
               "A2 pub 侧复用同类型 → eOk（getOrCreateTopic 复用 L183 + register_type PRECONDITION_NOT_MET，MInt32_2 由 pubTopics_ 持有不泄漏）");
 
@@ -162,8 +162,8 @@ namespace
 
         void registerPubSub(YomkDdsHandler *svc) override
         {
-            check(testInvoke(svc, "/register_pub_topic",
-                              yomk::msgs::dds::RegisterPubTopicRequest::shared(RegisterPubTopicRequest{node, topic, new PubSubT()}))
+            check(testInvoke(svc, "/create_pub_topic",
+                              yomk::msgs::dds::CreatePubTopicRequest::shared(CreatePubTopicRequest{node, topic, new PubSubT()}))
                           .status == yomk::payload::ResStatus::Succeeded,
                   label + " register_pub → eOk");
             auto cb = [this](const void *d)

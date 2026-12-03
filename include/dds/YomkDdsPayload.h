@@ -298,13 +298,13 @@ struct LoadCfgRequest
 };
 
 /**
- * @brief register_pub_topic request
+ * @brief create_pub_topic request
  * @warning Ownership of type (TopicDataType*) is transferred to the service;
  *          the caller must not hold or free it afterwards regardless of result
  */
-// @zh: register_pub_topic 请求负载
+// @zh: create_pub_topic 请求负载
 // @zh: warning type（TopicDataType*）所有权移交服务端，无论成败调用后 caller 不再持有/释放
-struct RegisterPubTopicRequest
+struct CreatePubTopicRequest
 {
     std::string nodeName;
     std::string topicName;
@@ -317,7 +317,7 @@ struct RegisterPubTopicRequest
  * @warning Same type ownership transfer as Topic
  */
 // @zh: register_sub_topic 请求负载
-// @zh: warning type 所有权语义同 RegisterPubTopicRequest
+// @zh: warning type 所有权语义同 CreatePubTopicRequest
 struct RegisterSubTopicRequest
 {
     std::string nodeName;

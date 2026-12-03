@@ -5,7 +5,7 @@
  * 范围：机制层取证（主计划 qos-alias-interop 闭环 6：participant 类型表 set_name 跟随新名
  *       vs TypeObjectRegistry tid 恒定）的运行期实测。三段：
  *   S1 对称改名正验证：pub/sub 两端 MStringPubSubType 均先 set_name("std_msgs::msg::dds_::String_")
- *      再经 /register_pub_topic//register_sub_topic 注册，端到端收流 ≥1 条（改名即通）；debug
+ *      再经 /create_pub_topic//register_sub_topic 注册，端到端收流 ≥1 条（改名即通）；debug
  *      节点 topicInfo 读回 Type == 新名（新名随发现数据传播的读回实证）。
  *   S2 不对称改名矩阵（实测固化）：pub 端 set_name 新名、sub 端保持原名 yomk::dds_idl::std_msgs::MString，
  *      同主题对跑 → 收流 >0——两端 Fast DDS 3.x 均携带 TypeInformation，EDP 按 tid/TypeObject
@@ -26,7 +26,7 @@
 #include "TestCheck.h"
 #include "TestServiceAccess.h"
 #include "FastDDSDebugNode.h"   // debug 节点直测（topicInfo 类型名读回）
-#include "YomkDdsHandler.h"     // 服务 + RegisterPubTopicRequest/RegisterSubTopicRequest/Publish + String + YOMK_* 宏
+#include "YomkDdsHandler.h"     // 服务 + CreatePubTopicRequest/RegisterSubTopicRequest/Publish + String + YOMK_* 宏
 #include "YomkDdsMsg.h"
 
 #include <yomk/dds_idl/std_msgs.hpp>            // yomk::dds_idl::std_msgs::MString 数据类
@@ -62,11 +62,11 @@ namespace
         return yomk::msgs::dds::CreateNodeRequest::shared(CreateNodeRequest{nodeName, domainId});
     }
 
-    // 构造 /register_pub_topic 请求包（type 所有权移交服务端）
+    // 构造 /create_pub_topic 请求包（type 所有权移交服务端）
     YomkConstMsgPtr mkPub(const std::string &nodeName, const std::string &topicName,
                      yomk::dds_idl::std_msgs::MStringPubSubType *type)
     {
-        return yomk::msgs::dds::RegisterPubTopicRequest::shared(RegisterPubTopicRequest{nodeName, topicName, type});
+        return yomk::msgs::dds::CreatePubTopicRequest::shared(CreatePubTopicRequest{nodeName, topicName, type});
     }
 
     // 构造 /register_sub_topic 请求包
@@ -208,9 +208,9 @@ namespace
         // pub 端：类型对象 new 后、移交前 set_name（宏实参位内联 new 无法先改名）
         auto *pubType = new yomk::dds_idl::std_msgs::MStringPubSubType();
         pubType->set_name(kRosTypeName);
-        check(testInvoke(svc, "/register_pub_topic", mkPub("setname_pub", SN_TOPIC, pubType))
+        check(testInvoke(svc, "/create_pub_topic", mkPub("setname_pub", SN_TOPIC, pubType))
                       .status == yomk::payload::ResStatus::Succeeded,
-              "S1 pub 端 set_name(新名) + register_pub_topic → eOk");
+              "S1 pub 端 set_name(新名) + create_pub_topic → eOk");
 
         std::atomic<int> received{0};
         std::string lastRecv;
@@ -280,9 +280,9 @@ namespace
 
         auto *pubType = new yomk::dds_idl::std_msgs::MStringPubSubType();
         pubType->set_name(kRosTypeName); // 仅 pub 端改名
-        check(testInvoke(svc, "/register_pub_topic", mkPub("mismatch_pub", SN_TOPIC_MISMATCH, pubType))
+        check(testInvoke(svc, "/create_pub_topic", mkPub("mismatch_pub", SN_TOPIC_MISMATCH, pubType))
                       .status == yomk::payload::ResStatus::Succeeded,
-              "S2 pub 端 set_name(新名) + register_pub_topic → eOk");
+              "S2 pub 端 set_name(新名) + create_pub_topic → eOk");
 
         std::atomic<int> received{0};
         std::string lastRecv;
@@ -355,7 +355,7 @@ namespace
 
         auto *pubType = new yomk::dds_idl::std_msgs::MStringPubSubType();
         pubType->set_name(kRosTypeName);
-        check(testInvoke(svc, "/register_pub_topic", mkPub("probe_pub", "/chatter_probe", pubType))
+        check(testInvoke(svc, "/create_pub_topic", mkPub("probe_pub", "/chatter_probe", pubType))
                       .status == yomk::payload::ResStatus::Succeeded,
               "S3 probe pub 注册 → eOk");
 

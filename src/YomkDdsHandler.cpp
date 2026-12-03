@@ -1,5 +1,5 @@
 // 内存所有权协议（贯穿全部 handler，无法从签名推导）：
-//   type（RegisterPubTopicRequest/RegisterSubTopicRequest.type）caller new、服务端全路径接管，无论成败均由本服务 delete；
+//   type（CreatePubTopicRequest/RegisterSubTopicRequest.type）caller new、服务端全路径接管，无论成败均由本服务 delete；
 //   data（PublishRequest.data）借用（非所有权），publish 同步写入后归 caller 管理；
 //   sample（DiscardLoanRequest.sample/LoanSample.sample）从 writer 池借出，经 write（发布）或 discard（归还）交回中间件。
 #include "YomkDdsHandler.h"
@@ -45,7 +45,7 @@ int YomkDdsHandler::init()
     installFunc("/load_cfg", &YomkDdsHandler::loadCfg, yomk::msgs::dds::LoadCfgRequest::kTypeName, yomk::url::dds::kLoadCfgDesc);
     installFunc("/create_node", &YomkDdsHandler::createNode, yomk::msgs::dds::CreateNodeRequest::kTypeName, yomk::url::dds::kCreateNodeDesc);
     installFunc("/delete_node", &YomkDdsHandler::deleteNode, yomk::msgs::String::kTypeName, yomk::url::dds::kDeleteNodeDesc);
-    installFunc("/register_pub_topic", &YomkDdsHandler::registerPubTopic, yomk::msgs::dds::RegisterPubTopicRequest::kTypeName, yomk::url::dds::kRegisterPubTopicDesc);
+    installFunc("/create_pub_topic", &YomkDdsHandler::createPubTopic, yomk::msgs::dds::CreatePubTopicRequest::kTypeName, yomk::url::dds::kCreatePubTopicDesc);
     installFunc("/register_sub_topic", &YomkDdsHandler::registerSubTopic, yomk::msgs::dds::RegisterSubTopicRequest::kTypeName, yomk::url::dds::kRegisterSubTopicDesc);
     installFunc("/publish", &YomkDdsHandler::publish, yomk::msgs::dds::PublishRequest::kTypeName, yomk::url::dds::kPublishDesc);
     installFunc("/loan", &YomkDdsHandler::loan, yomk::msgs::dds::LoanRequest::kTypeName, yomk::url::dds::kLoanDesc);
@@ -191,34 +191,34 @@ yomk::payload::Response YomkDdsHandler::deleteNode(YomkConstMsgPtr pkg)
     return yomk::payload::Response(yomk::payload::ResStatus::Succeeded, "ok");
 }
 
-yomk::payload::Response YomkDdsHandler::registerPubTopic(YomkConstMsgPtr pkg)
+yomk::payload::Response YomkDdsHandler::createPubTopic(YomkConstMsgPtr pkg)
 {
-        if (!pkg || pkg->typeName() != yomk::msgs::dds::RegisterPubTopicRequest::kTypeName)
+        if (!pkg || pkg->typeName() != yomk::msgs::dds::CreatePubTopicRequest::kTypeName)
     {
         return yomk::payload::Response(
-            yomk::payload::ResStatus::Failed, " pkg is null or pkg is not RegisterPubTopicRequest. ");
+            yomk::payload::ResStatus::Failed, " pkg is null or pkg is not CreatePubTopicRequest. ");
     }
-    auto p = std::dynamic_pointer_cast<const yomk::msgs::dds::RegisterPubTopicRequest>(pkg);
+    auto p = std::dynamic_pointer_cast<const yomk::msgs::dds::CreatePubTopicRequest>(pkg);
     if (!p)
     {
         return yomk::payload::Response(
-            yomk::payload::ResStatus::Failed, " pkg[RegisterPubTopicRequest] is dynamic_pointer_cast failed. ");
+            yomk::payload::ResStatus::Failed, " pkg[CreatePubTopicRequest] is dynamic_pointer_cast failed. ");
     };
 
     std::lock_guard<std::mutex> lock(mtx_);
     auto it = nodes_.find(p->msg.nodeName);
     if (it == nodes_.end())
     {
-        yomk::log().tag("YomkDdsHandler::registerPubTopic").error("node [", p->msg.nodeName, "] not exists");
+        yomk::log().tag("YomkDdsHandler::createPubTopic").error("node [", p->msg.nodeName, "] not exists");
         // type 所有权无条件接管：未委托到节点层，须在此释放避免泄漏
         delete static_cast<eprosima::fastdds::dds::TopicDataType*>(p->msg.type);
         return yomk::payload::Response(yomk::payload::ResStatus::Failed, "node [" + p->msg.nodeName + "] not exists");
     }
-    if (!it->second->registerPubTopic(p->msg.topicName, p->msg.type, p->msg.qos))
+    if (!it->second->createPubTopic(p->msg.topicName, p->msg.type, p->msg.qos))
     {
-        yomk::log().tag("YomkDdsHandler::registerPubTopic").error("registerPubTopic [", p->msg.topicName, "] failed on node [", p->msg.nodeName, "]");
+        yomk::log().tag("YomkDdsHandler::createPubTopic").error("createPubTopic [", p->msg.topicName, "] failed on node [", p->msg.nodeName, "]");
         return yomk::payload::Response(
-            yomk::payload::ResStatus::Failed, "registerPubTopic [" + p->msg.topicName + "] failed on node [" + p->msg.nodeName + "]");
+            yomk::payload::ResStatus::Failed, "createPubTopic [" + p->msg.topicName + "] failed on node [" + p->msg.nodeName + "]");
     }
     return yomk::payload::Response(yomk::payload::ResStatus::Succeeded, "ok");
 }

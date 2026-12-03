@@ -32,7 +32,7 @@ private:
     yomk::payload::Response loadCfg(YomkConstMsgPtr pkg);
     yomk::payload::Response createNode(YomkConstMsgPtr pkg);
     yomk::payload::Response deleteNode(YomkConstMsgPtr pkg);
-    yomk::payload::Response registerPubTopic(YomkConstMsgPtr pkg);
+    yomk::payload::Response createPubTopic(YomkConstMsgPtr pkg);
     yomk::payload::Response registerSubTopic(YomkConstMsgPtr pkg);
     yomk::payload::Response publish(YomkConstMsgPtr pkg);
     yomk::payload::Response loan(YomkConstMsgPtr pkg);

@@ -10,9 +10,9 @@
  * 覆盖：
  *   Part A 并发 invoke 锁正确性（确定性"唯一赢家"断言，不依赖投递时序故不抖动）：
  *     A1 N=8 线程 × R=20 轮并发 create_node 同名 → 每轮恰 1 eOk（service mtx_ 序列化 find-then-insert）；
- *     A2 单节点上 M=8 线程 × R=20 轮并发 register_pub_topic 同 topic 名 → 每轮恰 1 eOk（node mtx_ +
+ *     A2 单节点上 M=8 线程 × R=20 轮并发 create_pub_topic 同 topic 名 → 每轮恰 1 eOk（node mtx_ +
  *        dup 守卫 count()>0）；asan 交叉验证 MC3 泄漏修复在并发下仍成立（每轮 M-1 个 loser 的 caller-new
- *        type 由 registerPubTopic 首守卫在锁内 delete，20 轮共 140 个 loser type 零泄漏）；
+ *        type 由 createPubTopic 首守卫在锁内 delete，20 轮共 140 个 loser type 零泄漏）；
  *     A3 T=8 线程 × K=200 轮混合并发（唯一 topic 注册 / publish / loan / discard_loan / version）→
  *        各操作计数全部 eOk、终态一致（验证 node mtx_ 序列化写；version 只读端点无锁与写并发安全）。
  *   Part B 并发发布+订阅端到端（通用 take() reader 路径 + 回调契约并发下）：P=4 发布线程各发 K=250 条
@@ -41,7 +41,7 @@
 
 #include "TestCheck.h"
 #include "TestServiceAccess.h"
-// 引服务头：YomkDdsHandler + Node/RegisterPubTopicRequest/RegisterSubTopicRequest/Publish/Loan/
+// 引服务头：YomkDdsHandler + Node/CreatePubTopicRequest/RegisterSubTopicRequest/Publish/Loan/
 // LoanSample/String + YOMK_* 宏
 #include "YomkDdsHandler.h"
 #include "YomkDdsMsg.h"
@@ -112,7 +112,7 @@ namespace
         check(delOk == R, "A1 每轮竞胜节点均可删除 → 20/20 eOk（终态一致，无重复插入残留）");
     }
 
-    // ---- Part A2：并发 register_pub_topic 同名 → 每轮唯一赢家（node mtx_ + dup 守卫 count()>0）----
+    // ---- Part A2：并发 create_pub_topic 同名 → 每轮唯一赢家（node mtx_ + dup 守卫 count()>0）----
     void partA2_concurrentRegister(YomkDdsHandler *svc)
     {
         check(testInvoke(svc, "/create_node", mkNode(TEST_DOMAIN, "a2_node")).status == yomk::payload::ResStatus::Succeeded,
@@ -132,9 +132,9 @@ namespace
                 ths.emplace_back([&, topic]
                                  {
                     while (!go.load(std::memory_order_acquire)) { std::this_thread::yield(); }
-                    // 每线程 new 一个 type；loser 的 type 由 registerPubTopic 首守卫在锁内 delete（P1 契约）
-                    if (testInvoke(svc, "/register_pub_topic",
-                            yomk::msgs::dds::RegisterPubTopicRequest::shared(RegisterPubTopicRequest{"a2_node", topic, new yomk::dds_idl::std_msgs::MInt32PubSubType()}))
+                    // 每线程 new 一个 type；loser 的 type 由 createPubTopic 首守卫在锁内 delete（P1 契约）
+                    if (testInvoke(svc, "/create_pub_topic",
+                            yomk::msgs::dds::CreatePubTopicRequest::shared(CreatePubTopicRequest{"a2_node", topic, new yomk::dds_idl::std_msgs::MInt32PubSubType()}))
                             .status == yomk::payload::ResStatus::Succeeded)
                     {
                         okCount.fetch_add(1);
@@ -151,7 +151,7 @@ namespace
             }
         }
         check(oneWinnerRounds == R,
-              "A2 并发 register_pub_topic 同名：20 轮每轮恰 1 eOk、7 eNo（node mtx_ + dup 守卫 count()>0）");
+              "A2 并发 create_pub_topic 同名：20 轮每轮恰 1 eOk、7 eNo（node mtx_ + dup 守卫 count()>0）");
         check(testInvoke(svc, "/delete_node", yomk::msgs::String::shared("a2_node")).status == yomk::payload::ResStatus::Succeeded,
               "A2 删除 a2_node → eOk（清理 20 个竞胜 topic 的 writer；asan 验证 140 个 loser type 零泄漏）");
     }
@@ -174,8 +174,8 @@ namespace
                 const std::string topic = "a3_pub_" + std::to_string(t); // 每线程唯一主题
                 while (!go.load(std::memory_order_acquire)) { std::this_thread::yield(); }
                 // 并发注册各自唯一主题（node mtx_ 序列化 pubTopics_/topics_ map 插入与 register_type）
-                if (testInvoke(svc, "/register_pub_topic",
-                        yomk::msgs::dds::RegisterPubTopicRequest::shared(RegisterPubTopicRequest{"a3_node", topic, new yomk::dds_idl::std_msgs::MInt32PubSubType()}))
+                if (testInvoke(svc, "/create_pub_topic",
+                        yomk::msgs::dds::CreatePubTopicRequest::shared(CreatePubTopicRequest{"a3_node", topic, new yomk::dds_idl::std_msgs::MInt32PubSubType()}))
                         .status == yomk::payload::ResStatus::Succeeded)
                 {
                     regOk.fetch_add(1);
@@ -230,10 +230,10 @@ namespace
     {
         check(testInvoke(svc, "/create_node", mkNode(TEST_DOMAIN, "b_node")).status == yomk::payload::ResStatus::Succeeded,
               "B 创建 b_node → eOk");
-        check(testInvoke(svc, "/register_pub_topic",
-                          yomk::msgs::dds::RegisterPubTopicRequest::shared(RegisterPubTopicRequest{"b_node", "b_topic", new yomk::dds_idl::std_msgs::MInt32PubSubType()}))
+        check(testInvoke(svc, "/create_pub_topic",
+                          yomk::msgs::dds::CreatePubTopicRequest::shared(CreatePubTopicRequest{"b_node", "b_topic", new yomk::dds_idl::std_msgs::MInt32PubSubType()}))
                       .status == yomk::payload::ResStatus::Succeeded,
-              "B register_pub_topic b_topic(MInt32) → eOk");
+              "B create_pub_topic b_topic(MInt32) → eOk");
 
         std::mutex mtx;           // 测试自有 mutex：隔离 tsan 对被测源码的判定
         std::vector<int32_t> got; // 收集所有收到值，供事后解码校验
@@ -337,8 +337,8 @@ namespace
             {
                 ++regSubOk;
             }
-            if (testInvoke(svc, "/register_pub_topic",
-                            yomk::msgs::dds::RegisterPubTopicRequest::shared(RegisterPubTopicRequest{"c_node", "c_topic", new yomk::dds_idl::std_msgs::MInt32PubSubType()}))
+            if (testInvoke(svc, "/create_pub_topic",
+                            yomk::msgs::dds::CreatePubTopicRequest::shared(CreatePubTopicRequest{"c_node", "c_topic", new yomk::dds_idl::std_msgs::MInt32PubSubType()}))
                     .status == yomk::payload::ResStatus::Succeeded)
             {
                 ++regPubOk;

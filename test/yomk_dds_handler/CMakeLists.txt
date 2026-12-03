@@ -44,7 +44,7 @@ set_tests_properties(TestYomkDdsHandlerLifecycle PROPERTIES
 
 # =============================================================================
 # MC3：主题注册 + 端到端发布订阅（真实 DDS + std_msgs 真实类型指针）
-# 首次功能触达 registerPubTopic/registerSubTopic/getOrCreateTopic/publish/on_data_available
+# 首次功能触达 createPubTopic/registerSubTopic/getOrCreateTopic/publish/on_data_available
 # 与 F1 SubResGuard 所在的 registerSubTopic happy-path；首次引入 std_msgs 依赖。
 # =============================================================================
 add_executable(TestYomkDdsTopic TestYomkDdsTopic.cpp)
@@ -83,7 +83,7 @@ set_tests_properties(TestYomkDdsLoan PROPERTIES
 
 # =============================================================================
 # MC5：主题/类型分支深化 + 多类型边界 payload 端到端
-# 补齐 registerPubTopic 侧类型冲突(FastDDSNode.cpp L215)、getOrCreateTopic 复用从 pub 侧
+# 补齐 createPubTopic 侧类型冲突(FastDDSNode.cpp L215)、getOrCreateTopic 复用从 pub 侧
 # 进入(L183)，并系统验证 6 类型(MFloat32/64/MInt64/MBool/MString/MByteArray)边界特殊值
 # (NaN/±Inf/整数极值/空超长串/空大 sequence)经 publish 端到端的透传健壮性与数据完整回环。
 # =============================================================================

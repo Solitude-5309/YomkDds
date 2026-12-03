@@ -411,8 +411,8 @@ int main()
         FastDDSNode pub;
         check(pub.setDomainId(TEST_DOMAIN, "test-pub"),
               "发布端 setDomainId(200, \"test-pub\") → true（test 前缀命名）");
-        check(pub.registerPubTopic(TEST_TOPIC, new yomk::dds_idl::std_msgs::MStringPubSubType()),
-              "发布端 registerPubTopic(t_debug, MString) → true");
+        check(pub.createPubTopic(TEST_TOPIC, new yomk::dds_idl::std_msgs::MStringPubSubType()),
+              "发布端 createPubTopic(t_debug, MString) → true");
 
         // 被测端：sink 注入（须在 subscribeTopic 之前调用，建订阅时按值捕获）
         FastDDSDebugNode dbg;
@@ -705,14 +705,14 @@ int main()
         FastDDSNode peer;
         check(peer.setDomainId(TEST_DOMAIN, NODEINFO_PEER_NAME),
               "命名 peer setDomainId(200, test-nodeinfo-peer) → true（test 前缀命名）");
-        check(peer.registerPubTopic(NODEINFO_PUB_TOPIC, new yomk::dds_idl::std_msgs::MStringPubSubType()),
-              "命名 peer registerPubTopic(t_nodeinfo_pub, MString) → true");
+        check(peer.createPubTopic(NODEINFO_PUB_TOPIC, new yomk::dds_idl::std_msgs::MStringPubSubType()),
+              "命名 peer createPubTopic(t_nodeinfo_pub, MString) → true");
         check(peer.registerSubTopic(NODEINFO_SUB_TOPIC, new yomk::dds_idl::std_msgs::MStringPubSubType(),
                   [](const void *) {}),
               "命名 peer registerSubTopic(t_nodeinfo_sub, MString) → true（空回调，本用例无流量）");
-        check(peer.registerPubTopic(NODEINFO_NESTED_TOPIC,
+        check(peer.createPubTopic(NODEINFO_NESTED_TOPIC,
                   new yomk::dds_idl::std_msgs::MUCharMultiArrayPubSubType()),
-              "命名 peer registerPubTopic(t_nodeinfo_nested, MUCharMultiArray) → true（嵌套依赖用例）");
+              "命名 peer createPubTopic(t_nodeinfo_nested, MUCharMultiArray) → true（嵌套依赖用例）");
         // 匿名 peer（显式 qos.name("")）带一个发布端点：验证其他参与者的端点不串入命名 peer 清单
         dds::DomainParticipantQos anonQos = dds::PARTICIPANT_QOS_DEFAULT;
         anonQos.name(std::string());
@@ -1695,8 +1695,8 @@ int main()
             FastDDSNode peer;
             check(peer.setDomainId(TEST_DOMAIN),
                   "topicPub QoS 用例发布端 peer setDomainId → true（制造发现数据）");
-            check(peer.registerPubTopic(BE_TOPIC, new yomk::dds_idl::std_msgs::MStringPubSubType()),
-                  "topicPub QoS 用例发布端 registerPubTopic（默认底座）→ true");
+            check(peer.createPubTopic(BE_TOPIC, new yomk::dds_idl::std_msgs::MStringPubSubType()),
+                  "topicPub QoS 用例发布端 createPubTopic（默认底座）→ true");
             std::this_thread::sleep_for(std::chrono::milliseconds(300));
             FastDDSDebugNode dbg;
             check(dbg.setDomainId(TEST_DOMAIN), "topicPub QoS 用例被测端 setDomainId → true");
@@ -1755,8 +1755,8 @@ int main()
             DDSQosProfile peerBeVo;  // 显式 BE+VOL：与被测 writer 的 RELIABLE+TRANSIENT_LOCAL 双差异
             peerBeVo.reliability = DDSReliability::BEST_EFFORT;
             peerBeVo.durability = DDSDurability::VOLATILE;
-            check(peer.registerPubTopic(DEF_TOPIC, new yomk::dds_idl::std_msgs::MStringPubSubType(), peerBeVo),
-                  "无参 topicPub 用例发布端 registerPubTopic 显式 BEST_EFFORT+VOLATILE → true");
+            check(peer.createPubTopic(DEF_TOPIC, new yomk::dds_idl::std_msgs::MStringPubSubType(), peerBeVo),
+                  "无参 topicPub 用例发布端 createPubTopic 显式 BEST_EFFORT+VOLATILE → true");
             std::this_thread::sleep_for(std::chrono::milliseconds(300));
             FastDDSDebugNode dbg;
             check(dbg.setDomainId(TEST_DOMAIN), "topicPub 无参 QoS 用例被测端 setDomainId → true");
@@ -1793,8 +1793,8 @@ int main()
             FastDDSNode peer;
             check(peer.setDomainId(TEST_DOMAIN, "test-qos-pub"),
                   "reader QoS 用例发布端 setDomainId → true");
-            check(peer.registerPubTopic(SUB_TOPIC, new yomk::dds_idl::std_msgs::MStringPubSubType()),
-                  "reader QoS 用例发布端 registerPubTopic（默认底座 RELIABLE offered）→ true");
+            check(peer.createPubTopic(SUB_TOPIC, new yomk::dds_idl::std_msgs::MStringPubSubType()),
+                  "reader QoS 用例发布端 createPubTopic（默认底座 RELIABLE offered）→ true");
 
             FastDDSDebugNode dbg;
             check(dbg.setDomainId(TEST_DOMAIN), "reader QoS 用例被测端 setDomainId → true");
@@ -1857,8 +1857,8 @@ int main()
                   "反证用例发布端 setDomainId → true");
             DDSQosProfile beOffered;
             beOffered.reliability = DDSReliability::BEST_EFFORT;
-            check(peer.registerPubTopic(MS_TOPIC, new yomk::dds_idl::std_msgs::MStringPubSubType(), beOffered),
-                  "反证用例发布端 registerPubTopic 显式 BEST_EFFORT offered → true");
+            check(peer.createPubTopic(MS_TOPIC, new yomk::dds_idl::std_msgs::MStringPubSubType(), beOffered),
+                  "反证用例发布端 createPubTopic 显式 BEST_EFFORT offered → true");
 
             FastDDSDebugNode dbg;
             check(dbg.setDomainId(TEST_DOMAIN), "反证用例被测端 setDomainId → true");
@@ -1907,8 +1907,8 @@ int main()
               "set_name 用例发布端 setDomainId → true");
         auto *pubType = new yomk::dds_idl::std_msgs::MStringPubSubType();
         pubType->set_name(kRosTypeName);
-        check(peer.registerPubTopic(SN_TOPIC, pubType),
-              "set_name 用例发布端 registerPubTopic(新名类型) → true（新名随发现传播）");
+        check(peer.createPubTopic(SN_TOPIC, pubType),
+              "set_name 用例发布端 createPubTopic(新名类型) → true（新名随发现传播）");
     
         // 2. debug 节点 listTopics 收敛 → 该主题类型名为新名（发现缓存按新名匹配）
         FastDDSDebugNode dbg;

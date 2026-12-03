@@ -3,11 +3,11 @@
  * @brief MC3：主题注册 + 端到端发布订阅（真实 DDS + std_msgs 真实类型指针）
  *
  * 范围：MC0-MC2 覆盖服务层契约（DDS-free）与节点生命周期，但主题注册与收发链路完全未测。
- *       本用例经 testInvoke(svc, ) 白盒验证 registerPubTopic/registerSubTopic/getOrCreateTopic/
+ *       本用例经 testInvoke(svc, ) 白盒验证 createPubTopic/registerSubTopic/getOrCreateTopic/
  *       publish/on_data_available 的真实 DDS 行为，并首次功能触达 F1（SubResGuard）所在的
  *       registerSubTopic happy-path。测试树自此首次引入 std_msgs 真实类型依赖。
  * 覆盖：
- *   T8  register_pub_topic / register_sub_topic 注册成功；
+ *   T8  create_pub_topic / register_sub_topic 注册成功；
  *   T9  getOrCreateTopic 类型名不符（t_mm 已注册 MString，再用 MInt32 订阅）→ 返回 nullptr → eNo；
  *   T10 register 守卫：重复注册同名 pub 主题（pubTopics_.count>0）、type==nullptr；
  *   T11 publish → on_data_available → callback 本地回环（同 participant 内 pub+sub 同主题）；
@@ -26,7 +26,7 @@
 
 #include "TestCheck.h"
 #include "TestServiceAccess.h"
-// 引服务头：YomkDdsHandler + DDSQosProfile + RegisterPubTopicRequest/RegisterSubTopicRequest/Publish +
+// 引服务头：YomkDdsHandler + DDSQosProfile + CreatePubTopicRequest/RegisterSubTopicRequest/Publish +
 // String + YOMK_* 宏
 #include "YomkDdsHandler.h"
 #include "YomkDdsMsg.h"
@@ -61,25 +61,25 @@ namespace
         check(testInvoke(svc, "/create_node", mkNode(TEST_DOMAIN, "topic_node")).status == yomk::payload::ResStatus::Succeeded,
               "创建 topic_node(domain 200) → eOk");
 
-        check(testInvoke(svc, "/register_pub_topic",
-                          yomk::msgs::dds::RegisterPubTopicRequest::shared(RegisterPubTopicRequest{"topic_node", "t_str", new yomk::dds_idl::std_msgs::MStringPubSubType()}))
+        check(testInvoke(svc, "/create_pub_topic",
+                          yomk::msgs::dds::CreatePubTopicRequest::shared(CreatePubTopicRequest{"topic_node", "t_str", new yomk::dds_idl::std_msgs::MStringPubSubType()}))
                       .status == yomk::payload::ResStatus::Succeeded,
-              "T8 register_pub_topic t_str(MString) → eOk");
+              "T8 create_pub_topic t_str(MString) → eOk");
 
-        check(testInvoke(svc, "/register_pub_topic",
-                          yomk::msgs::dds::RegisterPubTopicRequest::shared(RegisterPubTopicRequest{"topic_node", "t_str", new yomk::dds_idl::std_msgs::MStringPubSubType()}))
+        check(testInvoke(svc, "/create_pub_topic",
+                          yomk::msgs::dds::CreatePubTopicRequest::shared(CreatePubTopicRequest{"topic_node", "t_str", new yomk::dds_idl::std_msgs::MStringPubSubType()}))
                       .status == yomk::payload::ResStatus::Failed,
-              "T10 重复 register_pub_topic t_str → eNo（pubTopics_.count>0 守卫）");
+              "T10 重复 create_pub_topic t_str → eNo（pubTopics_.count>0 守卫）");
 
-        check(testInvoke(svc, "/register_pub_topic",
-                          yomk::msgs::dds::RegisterPubTopicRequest::shared(RegisterPubTopicRequest{"topic_node", "t_null", nullptr}))
+        check(testInvoke(svc, "/create_pub_topic",
+                          yomk::msgs::dds::CreatePubTopicRequest::shared(CreatePubTopicRequest{"topic_node", "t_null", nullptr}))
                       .status == yomk::payload::ResStatus::Failed,
-              "T10 register_pub_topic type=nullptr → eNo（type==null 守卫）");
+              "T10 create_pub_topic type=nullptr → eNo（type==null 守卫）");
 
-        check(testInvoke(svc, "/register_pub_topic",
-                          yomk::msgs::dds::RegisterPubTopicRequest::shared(RegisterPubTopicRequest{"topic_node", "t_mm", new yomk::dds_idl::std_msgs::MStringPubSubType()}))
+        check(testInvoke(svc, "/create_pub_topic",
+                          yomk::msgs::dds::CreatePubTopicRequest::shared(CreatePubTopicRequest{"topic_node", "t_mm", new yomk::dds_idl::std_msgs::MStringPubSubType()}))
                       .status == yomk::payload::ResStatus::Succeeded,
-              "register_pub_topic t_mm(MString) → eOk");
+              "create_pub_topic t_mm(MString) → eOk");
 
         check(testInvoke(svc, "/register_sub_topic",
                           yomk::msgs::dds::RegisterSubTopicRequest::shared(RegisterSubTopicRequest{"topic_node", "t_mm", new yomk::dds_idl::std_msgs::MInt32PubSubType(), nullptr}))
@@ -103,10 +103,10 @@ namespace
         check(testInvoke(svc, "/create_node", mkNode(TEST_DOMAIN, "e2e_node")).status == yomk::payload::ResStatus::Succeeded,
               "创建 e2e_node → eOk");
 
-        check(testInvoke(svc, "/register_pub_topic",
-                          yomk::msgs::dds::RegisterPubTopicRequest::shared(RegisterPubTopicRequest{"e2e_node", "e2e_topic", new yomk::dds_idl::std_msgs::MStringPubSubType()}))
+        check(testInvoke(svc, "/create_pub_topic",
+                          yomk::msgs::dds::CreatePubTopicRequest::shared(CreatePubTopicRequest{"e2e_node", "e2e_topic", new yomk::dds_idl::std_msgs::MStringPubSubType()}))
                       .status == yomk::payload::ResStatus::Succeeded,
-              "register_pub_topic e2e_topic(MString) → eOk");
+              "create_pub_topic e2e_topic(MString) → eOk");
 
         std::atomic<int> received{0};
         std::mutex mtx;
@@ -171,10 +171,10 @@ namespace
                       .status == yomk::payload::ResStatus::Failed,
               "publish 未注册主题 → eNo（pubTopics_.find 失败）");
 
-        check(testInvoke(svc, "/register_pub_topic",
-                          yomk::msgs::dds::RegisterPubTopicRequest::shared(RegisterPubTopicRequest{"pg_node", "p_topic", new yomk::dds_idl::std_msgs::MStringPubSubType()}))
+        check(testInvoke(svc, "/create_pub_topic",
+                          yomk::msgs::dds::CreatePubTopicRequest::shared(CreatePubTopicRequest{"pg_node", "p_topic", new yomk::dds_idl::std_msgs::MStringPubSubType()}))
                       .status == yomk::payload::ResStatus::Succeeded,
-              "register_pub_topic p_topic → eOk");
+              "create_pub_topic p_topic → eOk");
 
         check(testInvoke(svc, "/publish", yomk::msgs::dds::PublishRequest::shared(PublishRequest{"pg_node", "p_topic", nullptr}))
                       .status == yomk::payload::ResStatus::Failed,
@@ -191,10 +191,10 @@ namespace
     void testTypeOwnershipOnFailure(YomkDdsHandler *svc)
     {
         // 服务层：节点不存在（未委托到 FastDDSNode，type 须由服务层释放）
-        check(testInvoke(svc, "/register_pub_topic",
-                          yomk::msgs::dds::RegisterPubTopicRequest::shared(RegisterPubTopicRequest{"no_such_node", "t", new yomk::dds_idl::std_msgs::MStringPubSubType()}))
+        check(testInvoke(svc, "/create_pub_topic",
+                          yomk::msgs::dds::CreatePubTopicRequest::shared(CreatePubTopicRequest{"no_such_node", "t", new yomk::dds_idl::std_msgs::MStringPubSubType()}))
                       .status == yomk::payload::ResStatus::Failed,
-              "P1 register_pub_topic 节点不存在 → eNo（type 由服务层释放，不泄漏）");
+              "P1 create_pub_topic 节点不存在 → eNo（type 由服务层释放，不泄漏）");
         check(testInvoke(svc, "/register_sub_topic",
                           yomk::msgs::dds::RegisterSubTopicRequest::shared(RegisterSubTopicRequest{"no_such_node", "t", new yomk::dds_idl::std_msgs::MStringPubSubType(), nullptr}))
                       .status == yomk::payload::ResStatus::Failed,
@@ -223,10 +223,10 @@ namespace
     {
         check(testInvoke(svc, "/create_node", mkNode(TEST_DOMAIN, "ecb_node")).status == yomk::payload::ResStatus::Succeeded,
               "创建 ecb_node → eOk");
-        check(testInvoke(svc, "/register_pub_topic",
-                          yomk::msgs::dds::RegisterPubTopicRequest::shared(RegisterPubTopicRequest{"ecb_node", "ecb_topic", new yomk::dds_idl::std_msgs::MInt32PubSubType()}))
+        check(testInvoke(svc, "/create_pub_topic",
+                          yomk::msgs::dds::CreatePubTopicRequest::shared(CreatePubTopicRequest{"ecb_node", "ecb_topic", new yomk::dds_idl::std_msgs::MInt32PubSubType()}))
                       .status == yomk::payload::ResStatus::Succeeded,
-              "register_pub_topic ecb_topic(MInt32) → eOk");
+              "create_pub_topic ecb_topic(MInt32) → eOk");
         // 空回调订阅：callback=nullptr，注册应成功（SubListener 持有空 std::function，收数据时防御性跳过）
         check(testInvoke(svc, "/register_sub_topic",
                           yomk::msgs::dds::RegisterSubTopicRequest::shared(RegisterSubTopicRequest{"ecb_node", "ecb_topic", new yomk::dds_idl::std_msgs::MInt32PubSubType(), nullptr}))
@@ -273,10 +273,10 @@ namespace
         // B1：ros2 底座组合收发（invoke+四参/五参聚合尾参，与宏展开等价同链路）
         check(testInvoke(svc, "/create_node", mkNode(TEST_DOMAIN, "qos1_node")).status == yomk::payload::ResStatus::Succeeded,
               "QoS 创建 qos1_node → eOk");
-        check(testInvoke(svc, "/register_pub_topic",
-                          yomk::msgs::dds::RegisterPubTopicRequest::shared(RegisterPubTopicRequest{"qos1_node", "q1_topic", new yomk::dds_idl::std_msgs::MStringPubSubType(), DDSQosProfile::ros2DefaultPublisher()}))
+        check(testInvoke(svc, "/create_pub_topic",
+                          yomk::msgs::dds::CreatePubTopicRequest::shared(CreatePubTopicRequest{"qos1_node", "q1_topic", new yomk::dds_idl::std_msgs::MStringPubSubType(), DDSQosProfile::ros2DefaultPublisher()}))
                       .status == yomk::payload::ResStatus::Succeeded,
-              "QoS-B1 register_pub_topic 尾参 ros2DefaultPublisher → eOk（四参聚合尾参落位）");
+              "QoS-B1 create_pub_topic 尾参 ros2DefaultPublisher → eOk（四参聚合尾参落位）");
         std::atomic<int> recv1{0};
         auto cb1 = [&recv1](const void *)
         {
@@ -312,10 +312,10 @@ namespace
         DDSQosProfile be;
         be.reliability = DDSReliability::BEST_EFFORT;
         be.durability = DDSDurability::VOLATILE; // writer 底座 TRANSIENT_LOCAL，显式 VOLATILE 供 B4 直证
-        check(testInvoke(svc, "/register_pub_topic",
-                          yomk::msgs::dds::RegisterPubTopicRequest::shared(RegisterPubTopicRequest{"qos2_node", "t_be", new yomk::dds_idl::std_msgs::MStringPubSubType(), be}))
+        check(testInvoke(svc, "/create_pub_topic",
+                          yomk::msgs::dds::CreatePubTopicRequest::shared(CreatePubTopicRequest{"qos2_node", "t_be", new yomk::dds_idl::std_msgs::MStringPubSubType(), be}))
                       .status == yomk::payload::ResStatus::Succeeded,
-              "QoS-B2 register_pub_topic t_be 显式 BEST_EFFORT+VOLATILE → eOk");
+              "QoS-B2 create_pub_topic t_be 显式 BEST_EFFORT+VOLATILE → eOk");
         DDSQosProfile rel;
         rel.reliability = DDSReliability::RELIABLE;
         std::atomic<int> recv2{0};

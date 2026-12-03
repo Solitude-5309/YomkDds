@@ -44,7 +44,7 @@
 
 #include "TestCheck.h"
 #include "TestServiceAccess.h"
-// 引服务头：YomkDdsHandler + Node/RegisterPubTopicRequest/RegisterSubTopicRequest/Publish/Loan/
+// 引服务头：YomkDdsHandler + Node/CreatePubTopicRequest/RegisterSubTopicRequest/Publish/Loan/
 // LoanSample/String + YOMK_* 宏
 #include "YomkDdsHandler.h"
 #include "YomkDdsMsg.h"
@@ -205,8 +205,8 @@ namespace
             {
                 ++createOk;
             }
-            if (testInvoke(svc, "/register_pub_topic",
-                            yomk::msgs::dds::RegisterPubTopicRequest::shared(RegisterPubTopicRequest{name, "s1_topic", new yomk::dds_idl::std_msgs::MInt32PubSubType()}))
+            if (testInvoke(svc, "/create_pub_topic",
+                            yomk::msgs::dds::CreatePubTopicRequest::shared(CreatePubTopicRequest{name, "s1_topic", new yomk::dds_idl::std_msgs::MInt32PubSubType()}))
                     .status == yomk::payload::ResStatus::Succeeded)
             {
                 ++regPubOk;
@@ -292,10 +292,10 @@ namespace
         const std::string topic = "s2_topic";
         check(testInvoke(svc, "/create_node", mkNode(TEST_DOMAIN, node)).status == yomk::payload::ResStatus::Succeeded,
               "S2 创建持久 s2_node → eOk");
-        check(testInvoke(svc, "/register_pub_topic",
-                          yomk::msgs::dds::RegisterPubTopicRequest::shared(RegisterPubTopicRequest{node, topic, new yomk::dds_idl::std_msgs::MInt32PubSubType()}))
+        check(testInvoke(svc, "/create_pub_topic",
+                          yomk::msgs::dds::CreatePubTopicRequest::shared(CreatePubTopicRequest{node, topic, new yomk::dds_idl::std_msgs::MInt32PubSubType()}))
                       .status == yomk::payload::ResStatus::Succeeded,
-              "S2 register_pub_topic s2_topic(MInt32,writer-only) → eOk");
+              "S2 create_pub_topic s2_topic(MInt32,writer-only) → eOk");
 
         const long N = STRESS_ITERS;
         const long W = (N >= 10) ? N / 10 : 1; // 窗口大小：warmup/early/late 各 W，bulk=N-3W
@@ -424,8 +424,8 @@ namespace
         for (int i = 0; i < K; ++i)
         {
             const std::string t = "s3_topic_" + std::to_string(i);
-            if (testInvoke(svc, "/register_pub_topic",
-                            yomk::msgs::dds::RegisterPubTopicRequest::shared(RegisterPubTopicRequest{node, t, new yomk::dds_idl::std_msgs::MInt32PubSubType()}))
+            if (testInvoke(svc, "/create_pub_topic",
+                            yomk::msgs::dds::CreatePubTopicRequest::shared(CreatePubTopicRequest{node, t, new yomk::dds_idl::std_msgs::MInt32PubSubType()}))
                     .status == yomk::payload::ResStatus::Succeeded)
             {
                 ++regPubOk;

@@ -235,7 +235,7 @@ namespace
                             ++pubOk;
                         }
                     }
-                    else if (testInvoke(svc, "/discard_loan", yomk::msgs::dds::DiscardLoanRequest::shared(DiscardLoanRequest{name, "s1_topic", s}))
+                    else if (testInvoke(svc, "/return_loan", yomk::msgs::dds::ReturnLoanRequest::shared(ReturnLoanRequest{name, "s1_topic", s}))
                                  .status == yomk::payload::ResStatus::Succeeded)
                     {
                         ++discOk;
@@ -321,7 +321,7 @@ namespace
                         ++pubOk;
                     }
                 }
-                else if (testInvoke(svc, "/discard_loan", yomk::msgs::dds::DiscardLoanRequest::shared(DiscardLoanRequest{node, topic, s}))
+                else if (testInvoke(svc, "/return_loan", yomk::msgs::dds::ReturnLoanRequest::shared(ReturnLoanRequest{node, topic, s}))
                              .status == yomk::payload::ResStatus::Succeeded)
                 {
                     ++discOk;

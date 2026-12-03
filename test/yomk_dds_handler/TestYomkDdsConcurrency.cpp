@@ -13,7 +13,7 @@
  *     A2 单节点上 M=8 线程 × R=20 轮并发 create_pub_topic 同 topic 名 → 每轮恰 1 eOk（node mtx_ +
  *        dup 守卫 count()>0）；asan 交叉验证 MC3 泄漏修复在并发下仍成立（每轮 M-1 个 loser 的 caller-new
  *        type 由 createPubTopic 首守卫在锁内 delete，20 轮共 140 个 loser type 零泄漏）；
- *     A3 T=8 线程 × K=200 轮混合并发（唯一 topic 注册 / publish / loan / discard_loan / version）→
+ *     A3 T=8 线程 × K=200 轮混合并发（唯一 topic 注册 / publish / loan / return_loan / version）→
  *        各操作计数全部 eOk、终态一致（验证 node mtx_ 序列化写；version 只读端点无锁与写并发安全）。
  *   Part B 并发发布+订阅端到端（通用 take() reader 路径 + 回调契约并发下）：P=4 发布线程各发 K=250 条
  *     MInt32（值编码 tid*1000+seq，全局唯一）→ 同一 writer 并发 write 经 node mtx_ 序列化；reader 单
@@ -198,7 +198,7 @@ namespace
                     {
                         loanOk.fetch_add(1);
                         static_cast<yomk::dds_idl::std_msgs::MInt32 *>(s)->data(v);
-                        if (testInvoke(svc, "/discard_loan", yomk::msgs::dds::DiscardLoanRequest::shared(DiscardLoanRequest{"a3_node", topic, s}))
+                        if (testInvoke(svc, "/return_loan", yomk::msgs::dds::ReturnLoanRequest::shared(ReturnLoanRequest{"a3_node", topic, s}))
                                 .status == yomk::payload::ResStatus::Succeeded)
                         {
                             discOk.fetch_add(1);
@@ -219,7 +219,7 @@ namespace
         check(regOk.load() == T, "A3 并发注册 8 个唯一 pub 主题全部 eOk（node mtx_ 序列化 map 插入）");
         check(pubOk.load() == T * K, "A3 并发 publish 8*200=1600 全部 eOk（同一 node mtx_ 序列化 write）");
         check(loanOk.load() == T * K, "A3 并发 loan 1600 全部 eOk（plain MInt32 池借出，8 线程并发不耗尽）");
-        check(discOk.load() == T * K, "A3 并发 discard_loan 1600 全部 eOk（归还池样本，无残留借出）");
+        check(discOk.load() == T * K, "A3 并发 return_loan 1600 全部 eOk（归还池样本，无残留借出）");
         check(verOk.load() == T * K, "A3 并发 version 1600 全部 eOk（只读无锁端点与写并发安全）");
         check(testInvoke(svc, "/delete_node", yomk::msgs::String::shared("a3_node")).status == yomk::payload::ResStatus::Succeeded,
               "A3 删除 a3_node → eOk（终态一致）");

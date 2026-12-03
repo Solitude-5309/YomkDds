@@ -53,7 +53,7 @@ inline constexpr std::string_view kLoan = "/YomkDdsHandler/loan";
 
 /** @brief Discard an un-published loaned buffer endpoint */
 // @zh: 归还未发布的借出缓冲端点
-inline constexpr std::string_view kDiscardLoan = "/YomkDdsHandler/discard_loan";
+inline constexpr std::string_view kReturnLoan = "/YomkDdsHandler/return_loan";
 
 // 语义描述常量：五章节 R"(...)" 块，与上方 URL 常量按序一一对应（installFunc 第四参引用；格式惯例见 skills/yomkserver-modular/reference.md「installFunc / weakFunc」）
 inline constexpr const char* kGetVersionDesc = R"(
@@ -176,7 +176,7 @@ inline constexpr const char* kLoanDesc = R"(
 LoanRequest：nodeName、topicName。
 
 # Outputs
-data 负载 LoanSample 包（sample 从池借出，caller 经 /publish 发布或 /discard_loan 归还交回中间件）；失败 msg。
+data 负载 LoanSample 包（sample 从池借出，caller 经 /publish 发布或 /return_loan 归还交回中间件）；失败 msg。
 
 # Behavior
 同步借出；借出样本在发布/归还前归 caller 填值。
@@ -184,12 +184,12 @@ data 负载 LoanSample 包（sample 从池借出，caller 经 /publish 发布或
 # Notes
 链式 API 侧 loan() 以返回指针判空作失败判定。失败归因：Failed=节点不存在/借出失败。
 )";
-inline constexpr const char* kDiscardLoanDesc = R"(
+inline constexpr const char* kReturnLoanDesc = R"(
 # Overview
 归还未发布的借出缓冲（sample 交回中间件 writer 池）。
 
 # Inputs
-DiscardLoanRequest：nodeName、topicName、sample（/loan 借出的样本指针）。
+ReturnLoanRequest：nodeName、topicName、sample（/loan 借出的样本指针）。
 
 # Outputs
 data 无负载；成功 msg。

@@ -65,7 +65,7 @@ public:
     // 仅 plain 类型支持；借出指针经 write/discard 后失效。
     bool loan(const std::string& topicName, void*& sample);
     // loan 后未 publish 须调用，否则样本池泄漏。
-    bool discardLoan(const std::string& topicName, void* sample);
+    bool returnLoan(const std::string& topicName, void* sample);
 
 private:
     eprosima::fastdds::dds::Topic* getOrCreateTopic(const std::string& topicName, const std::string& typeName);

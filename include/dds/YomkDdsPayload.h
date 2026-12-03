@@ -352,12 +352,12 @@ struct LoanRequest
 };
 
 /**
- * @brief discard_loan request
+ * @brief return_loan request
  * @note sample carries the loaned pointer to return to the writer pool
  */
-// @zh: discard_loan 请求负载
+// @zh: return_loan 请求负载
 // @zh: note sample 携带待归还的借出指针
-struct DiscardLoanRequest
+struct ReturnLoanRequest
 {
     std::string nodeName;
     std::string topicName;

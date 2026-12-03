@@ -69,7 +69,7 @@ namespace
         checkGuards("/create_sub_topic", yomk::msgs::String::shared("wrong"));
         checkGuards("/publish", yomk::msgs::String::shared("wrong"));
         checkGuards("/loan", yomk::msgs::String::shared("wrong"));
-        checkGuards("/discard_loan", yomk::msgs::String::shared("wrong"));
+        checkGuards("/return_loan", yomk::msgs::String::shared("wrong"));
     }
 
     // T3：6 个查节点端点的"节点不存在"早退（合法包 + 不存在 nodeName → eNo，不触达 DDS）
@@ -89,7 +89,7 @@ namespace
         checkNodeGone("/create_sub_topic", yomk::msgs::dds::CreateSubTopicRequest::shared(CreateSubTopicRequest{ghost, "t", nullptr, nullptr}));
         checkNodeGone("/publish", yomk::msgs::dds::PublishRequest::shared(PublishRequest{ghost, "t", nullptr}));
         checkNodeGone("/loan", yomk::msgs::dds::LoanRequest::shared(LoanRequest{ghost, "t"}));
-        checkNodeGone("/discard_loan", yomk::msgs::dds::DiscardLoanRequest::shared(DiscardLoanRequest{ghost, "t", nullptr}));
+        checkNodeGone("/return_loan", yomk::msgs::dds::ReturnLoanRequest::shared(ReturnLoanRequest{ghost, "t", nullptr}));
     }
 } // namespace
 
@@ -103,7 +103,7 @@ int main()
 
     // 内省：9 个 dds 端点均已注册（闭环 4 增 /load_cfg）
     auto infos = testFuncInfos(svc);
-    check(infos.size() == 9 && infos.count("/get_version") && infos.count("/load_cfg") && infos.count("/create_node") && infos.count("/delete_node") && infos.count("/create_pub_topic") && infos.count("/create_sub_topic") && infos.count("/publish") && infos.count("/loan") && infos.count("/discard_loan"),
+    check(infos.size() == 9 && infos.count("/get_version") && infos.count("/load_cfg") && infos.count("/create_node") && infos.count("/delete_node") && infos.count("/create_pub_topic") && infos.count("/create_sub_topic") && infos.count("/publish") && infos.count("/loan") && infos.count("/return_loan"),
           "funcInfos 内省 9 端点齐全");
 
     testVersion(svc);

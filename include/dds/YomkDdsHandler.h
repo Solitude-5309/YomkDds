@@ -36,7 +36,7 @@ private:
     yomk::payload::Response createSubTopic(YomkConstMsgPtr pkg);
     yomk::payload::Response publish(YomkConstMsgPtr pkg);
     yomk::payload::Response loan(YomkConstMsgPtr pkg);
-    yomk::payload::Response discardLoan(YomkConstMsgPtr pkg);
+    yomk::payload::Response returnLoan(YomkConstMsgPtr pkg);
 
 private:
     std::map<std::string, std::unique_ptr<FastDDSNode>> nodes_;

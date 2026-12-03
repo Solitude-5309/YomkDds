@@ -1,7 +1,7 @@
 // 内存所有权协议（贯穿全部 handler，无法从签名推导）：
 //   type（CreatePubTopicRequest/CreateSubTopicRequest.type）caller new、服务端全路径接管，无论成败均由本服务 delete；
 //   data（PublishRequest.data）借用（非所有权），publish 同步写入后归 caller 管理；
-//   sample（DiscardLoanRequest.sample/LoanSample.sample）从 writer 池借出，经 write（发布）或 discard（归还）交回中间件。
+//   sample（ReturnLoanRequest.sample/LoanSample.sample）从 writer 池借出，经 write（发布）或 discard（归还）交回中间件。
 #include "YomkDdsHandler.h"
 #include "YomkDdsMsg.h"
 #include "YomkDdsUrl.h"  // installFunc 第四参语义描述常量（yomk::url::dds::*Desc）
@@ -26,7 +26,7 @@ struct LoanGuard
     {
         if (node != nullptr && sample != nullptr && topicName != nullptr)
         {
-            node->discardLoan(*topicName, sample);
+            node->returnLoan(*topicName, sample);
         }
     }
 };
@@ -49,7 +49,7 @@ int YomkDdsHandler::init()
     installFunc("/create_sub_topic", &YomkDdsHandler::createSubTopic, yomk::msgs::dds::CreateSubTopicRequest::kTypeName, yomk::url::dds::kCreateSubTopicDesc);
     installFunc("/publish", &YomkDdsHandler::publish, yomk::msgs::dds::PublishRequest::kTypeName, yomk::url::dds::kPublishDesc);
     installFunc("/loan", &YomkDdsHandler::loan, yomk::msgs::dds::LoanRequest::kTypeName, yomk::url::dds::kLoanDesc);
-    installFunc("/discard_loan", &YomkDdsHandler::discardLoan, yomk::msgs::dds::DiscardLoanRequest::kTypeName, yomk::url::dds::kDiscardLoanDesc);
+    installFunc("/return_loan", &YomkDdsHandler::returnLoan, yomk::msgs::dds::ReturnLoanRequest::kTypeName, yomk::url::dds::kReturnLoanDesc);
     return 0;
 }
 
@@ -320,32 +320,32 @@ yomk::payload::Response YomkDdsHandler::loan(YomkConstMsgPtr pkg)
     return resp;
 }
 
-yomk::payload::Response YomkDdsHandler::discardLoan(YomkConstMsgPtr pkg)
+yomk::payload::Response YomkDdsHandler::returnLoan(YomkConstMsgPtr pkg)
 {
-        if (!pkg || pkg->typeName() != yomk::msgs::dds::DiscardLoanRequest::kTypeName)
+        if (!pkg || pkg->typeName() != yomk::msgs::dds::ReturnLoanRequest::kTypeName)
     {
         return yomk::payload::Response(
-            yomk::payload::ResStatus::Failed, " pkg is null or pkg is not DiscardLoanRequest. ");
+            yomk::payload::ResStatus::Failed, " pkg is null or pkg is not ReturnLoanRequest. ");
     }
-    auto p = std::dynamic_pointer_cast<const yomk::msgs::dds::DiscardLoanRequest>(pkg);
+    auto p = std::dynamic_pointer_cast<const yomk::msgs::dds::ReturnLoanRequest>(pkg);
     if (!p)
     {
         return yomk::payload::Response(
-            yomk::payload::ResStatus::Failed, " pkg[DiscardLoanRequest] is dynamic_pointer_cast failed. ");
+            yomk::payload::ResStatus::Failed, " pkg[ReturnLoanRequest] is dynamic_pointer_cast failed. ");
     };
 
     std::lock_guard<std::mutex> lock(mtx_);
     auto it = nodes_.find(p->msg.nodeName);
     if (it == nodes_.end())
     {
-        yomk::log().tag("YomkDdsHandler::discardLoan").error("node [", p->msg.nodeName, "] not exists");
+        yomk::log().tag("YomkDdsHandler::returnLoan").error("node [", p->msg.nodeName, "] not exists");
         return yomk::payload::Response(yomk::payload::ResStatus::Failed, "node [" + p->msg.nodeName + "] not exists");
     }
-    if (!it->second->discardLoan(p->msg.topicName, p->msg.sample))
+    if (!it->second->returnLoan(p->msg.topicName, p->msg.sample))
     {
-        yomk::log().tag("YomkDdsHandler::discardLoan").error("discardLoan [", p->msg.topicName, "] failed on node [", p->msg.nodeName, "]");
+        yomk::log().tag("YomkDdsHandler::returnLoan").error("returnLoan [", p->msg.topicName, "] failed on node [", p->msg.nodeName, "]");
         return yomk::payload::Response(
-            yomk::payload::ResStatus::Failed, "discardLoan [" + p->msg.topicName + "] failed on node [" + p->msg.nodeName + "]");
+            yomk::payload::ResStatus::Failed, "returnLoan [" + p->msg.topicName + "] failed on node [" + p->msg.nodeName + "]");
     }
     return yomk::payload::Response(yomk::payload::ResStatus::Succeeded, "ok");
 }

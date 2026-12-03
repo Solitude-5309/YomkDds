@@ -3,20 +3,20 @@
  * @brief MC4：loan 借出/归还（plain 类型免序列化路径）
  *
  * 范围：MC0-MC3 覆盖服务契约、节点生命周期、主题注册与普通发布订阅，但 loan 免序列化路径
- *       完全未测。本用例经 testInvoke(svc, ) 白盒验证 FastDDSNode::loan/discardLoan 与
- *       YomkDdsHandler::loan/discardLoan 的真实行为：plain(MInt32) 借出成功、非 plain(MString)
- *       回退、loan→池内填值→publish 免序列化端到端、discard_loan 归还、loan/discard 守卫。
+ *       完全未测。本用例经 testInvoke(svc, ) 白盒验证 FastDDSNode::loan/returnLoan 与
+ *       YomkDdsHandler::loan/returnLoan 的真实行为：plain(MInt32) 借出成功、非 plain(MString)
+ *       回退、loan→池内填值→publish 免序列化端到端、return_loan 归还、loan/discard 守卫。
  * 覆盖：
- *   Part A  loan 类型差异：plain MInt32 → eOk + sample 非空；池内填值后 discard_loan 归还 → eOk；
+ *   Part A  loan 类型差异：plain MInt32 → eOk + sample 非空；池内填值后 return_loan 归还 → eOk；
  *           非 plain MString → eNo（loan_sample RETCODE_ILLEGAL_OPERATION，回退普通发布）；
  *   Part B  loan 端到端：MInt32 loan→池内填值→publish（免序列化）→ sub callback 收到 (0,5]；
- *   Part C  loan/discard 守卫：loan 未注册主题 → eNo；discard_loan sample==null → eNo；
- *           discard_loan 未注册主题 → eNo（pubTopics_.find 失败短路，不触达 writer）。
+ *   Part C  loan/discard 守卫：loan 未注册主题 → eNo；return_loan sample==null → eNo；
+ *           return_loan 未注册主题 → eNo（pubTopics_.find 失败短路，不触达 writer）。
  *
  * 关键研究结论：
  *   - is_plain 实证：MInt32PubSubType → true（loan_sample RETCODE_OK）；MStringPubSubType → false
  *     （loan_sample RETCODE_ILLEGAL_OPERATION，sample 保持 null → 服务层 eNo）。
- *   - loan 所有权 = writer 内部池借出，中间件始终拥有：write 后自动收回，未发布须 discard_loan 归还，
+ *   - loan 所有权 = writer 内部池借出，中间件始终拥有：write 后自动收回，未发布须 return_loan 归还，
  *     writer 销毁（~FastDDSNode→delete_datawriter）时池释放。sample 从不是 caller new，服务层/节点层
  *     都不 delete 它——与 MC3 register_*_topic 的 caller-new type（所有权转移）语义完全不同，
  *     故 MC4 无 caller-owned 裸指针泄漏路径，asan 预期零未抑制泄漏。
@@ -29,7 +29,7 @@
 
 #include "TestCheck.h"
 #include "TestServiceAccess.h"
-// 引服务头：LoanRequest/DiscardLoanRequest/LoanSample/CreatePubTopicRequest/CreateSubTopicRequest/Publish + String + YOMK_* 宏
+// 引服务头：LoanRequest/ReturnLoanRequest/LoanSample/CreatePubTopicRequest/CreateSubTopicRequest/Publish + String + YOMK_* 宏
 #include "YomkDdsHandler.h"
 #include "YomkDdsMsg.h"
 
@@ -75,9 +75,9 @@ namespace
         if (s != nullptr)
         {
             static_cast<yomk::dds_idl::std_msgs::MInt32 *>(s)->data(42); // 池内直接填值（免序列化）
-            check(testInvoke(svc, "/discard_loan", yomk::msgs::dds::DiscardLoanRequest::shared(DiscardLoanRequest{"loan_node", "loan_plain", s}))
+            check(testInvoke(svc, "/return_loan", yomk::msgs::dds::ReturnLoanRequest::shared(ReturnLoanRequest{"loan_node", "loan_plain", s}))
                           .status == yomk::payload::ResStatus::Succeeded,
-                  "discard_loan 归还未发布样本 → eOk");
+                  "return_loan 归还未发布样本 → eOk");
         }
 
         // 非 plain 类型借出：loan_sample RETCODE_ILLEGAL_OPERATION → sample 保持 null → 服务层 eNo
@@ -174,16 +174,16 @@ namespace
                       .status == yomk::payload::ResStatus::Succeeded,
               "create_pub_topic lg_topic(MInt32) → eOk");
 
-        check(testInvoke(svc, "/discard_loan", yomk::msgs::dds::DiscardLoanRequest::shared(DiscardLoanRequest{"lg_node", "lg_topic", nullptr}))
+        check(testInvoke(svc, "/return_loan", yomk::msgs::dds::ReturnLoanRequest::shared(ReturnLoanRequest{"lg_node", "lg_topic", nullptr}))
                       .status == yomk::payload::ResStatus::Failed,
-              "discard_loan sample=nullptr → eNo（FastDDSNode::discardLoan 守卫）");
+              "return_loan sample=nullptr → eNo（FastDDSNode::returnLoan 守卫）");
 
-        // 未注册主题：FastDDSNode::discardLoan 在 pubTopics_.find 失败处短路返回，绝不解引用 sample，
+        // 未注册主题：FastDDSNode::returnLoan 在 pubTopics_.find 失败处短路返回，绝不解引用 sample，
         // 故传任意非空指针安全（即便触达 writer，discard_loan 对非法指针返回 BAD_PARAMETER 亦不崩溃）
         int dummy = 0;
-        check(testInvoke(svc, "/discard_loan", yomk::msgs::dds::DiscardLoanRequest::shared(DiscardLoanRequest{"lg_node", "no_topic", static_cast<void *>(&dummy)}))
+        check(testInvoke(svc, "/return_loan", yomk::msgs::dds::ReturnLoanRequest::shared(ReturnLoanRequest{"lg_node", "no_topic", static_cast<void *>(&dummy)}))
                       .status == yomk::payload::ResStatus::Failed,
-              "discard_loan 未注册主题 → eNo（pubTopics_.find 失败短路，不触达 writer）");
+              "return_loan 未注册主题 → eNo（pubTopics_.find 失败短路，不触达 writer）");
 
         check(testInvoke(svc, "/delete_node", yomk::msgs::String::shared("lg_node")).status == yomk::payload::ResStatus::Succeeded,
               "删除 lg_node → eOk");

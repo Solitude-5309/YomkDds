@@ -269,9 +269,9 @@ public:
         {
             return yomk::payload::Response(yomk::payload::ResStatus::Invalid, "YomkServer is not initialized");
         }
-        return yomk::server().url(yomk::url::dds::kDiscardLoan)
-            .msg(yomk::msgs::dds::DiscardLoanRequest::shared(
-                yomk::payload::dds::DiscardLoanRequest{std::move(m_nodeName), std::move(m_topicName), m_sample}))
+        return yomk::server().url(yomk::url::dds::kReturnLoan)
+            .msg(yomk::msgs::dds::ReturnLoanRequest::shared(
+                yomk::payload::dds::ReturnLoanRequest{std::move(m_nodeName), std::move(m_topicName), m_sample}))
             .request();
     }
 };

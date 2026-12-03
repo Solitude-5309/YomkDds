@@ -487,7 +487,7 @@ bool FastDDSNode::loan(const std::string& topicName, void*& sample)
     return it->second.writer->loan_sample(sample) == RETCODE_OK;
 }
 
-bool FastDDSNode::discardLoan(const std::string& topicName, void* sample)
+bool FastDDSNode::returnLoan(const std::string& topicName, void* sample)
 {
     std::lock_guard<std::mutex> lock(mtx_);
     auto it = pubTopics_.find(topicName);

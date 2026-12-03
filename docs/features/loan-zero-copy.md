@@ -11,7 +11,7 @@
 | 能力 | 链式 API | URL 端点 | 说明 |
 |---|---|---|---|
 | 借出发送缓冲 | `yomk::dds().node(nodeName).topic(topicName).loan()` | `/YomkDdsHandler/loan` | 返回值即 `LoanSample{sample}` 池内样本指针，失败为 nullptr（判空即失败判定）；仅 plain 类型支持 |
-| 归还未发布的借出缓冲 | `yomk::dds().node(nodeName).topic(topicName).sample(sample).return_loan()` | `/YomkDdsHandler/discard_loan` | 归还未发布样本避免池泄漏；sample 须为 loan() 借出的指针 |
+| 归还未发布的借出缓冲 | `yomk::dds().node(nodeName).topic(topicName).sample(sample).return_loan()` | `/YomkDdsHandler/return_loan` | 归还未发布样本避免池泄漏；sample 须为 loan() 借出的指针 |
 | 订阅端零拷贝接收 | —（自动，无需调用） | — | `FastDDSNode` 内部自动使用 reader loan 接收，回调接口与指针语义不变 |
 
 返回值约定同核心通信：链式终结均返回 `yomk::payload::Response`，调用后须判 `status == yomk::payload::ResStatus::Succeeded`；链式 `loan()` 除外——返回值即借出样本指针，判空即失败判定。

@@ -1184,9 +1184,9 @@ public:
 // yomk::dds().bag().in_bags({...}).out_cfg(path).convert(), and the bag directory
 // facet as yomk::dds().bag().dir(bagDir) for info() / reindex() /
 // [.rate/.topics/.loop/.offset/.delay/.wait_acked/.remaps/.read_ahead/.qos_file()]
-// .play(). Every terminator returns yomk::payload::Response; start_record()/play() block
+// .start_play(). Every terminator returns yomk::payload::Response; start_record()/start_play() block
 // the calling thread until finished or stopped via the yomk::bag* flags, and the
-// bag node created by create() is required by start_record()/play().
+// bag node created by create() is required by start_record()/start_play().
 // Full behavior: docs/features/bag-service.md
 // @zh: Bag API（YomkDdsBagHandler 端点，已全链式化，等价 CLI：yomkdds bag）
 // @zh: yomk::dds().bag() 覆盖整个 bag 域：节点生命周期为
@@ -1194,8 +1194,8 @@ public:
 // @zh: 录制为 yomk::dds().bag().topics({...})[.out_dir/.max_size/.max_duration/.cache()].start_record()，
 // @zh: 转换为 yomk::dds().bag().in_bags({...}).out_cfg(path).convert()，bag 目录分面为
 // @zh: yomk::dds().bag().dir(bagDir)，终结于 info() / reindex() /
-// @zh: [.rate/.topics/.loop/.offset/.delay/.wait_acked/.remaps/.read_ahead/.qos_file()].play()；
-// @zh: 终结均返回 yomk::payload::Response，start_record()/play() 阻塞至收尾或经 yomk::bag* 标志停止，
+// @zh: [.rate/.topics/.loop/.offset/.delay/.wait_acked/.remaps/.read_ahead/.qos_file()].start_play()；
+// @zh: 终结均返回 yomk::payload::Response，start_record()/start_play() 阻塞至收尾或经 yomk::bag* 标志停止，
 // @zh: 且须先经 create() 建 bag 节点；详见 docs/features/bag-service.md
 
 /**
@@ -1203,14 +1203,14 @@ public:
  *        terminated by info()/reindex(); reopening it for playback accumulates the
  *        optional rate()/topics()/loop()/offset()/delay()/wait_acked()/remaps()/
  *        read_ahead()/qos_file() playback parameters (order-free) and terminates
- *        with the blocking play()
- * @note info()/reindex() are pure file operations needing no bag node; play()
+ *        with the blocking start_play()
+ * @note info()/reindex() are pure file operations needing no bag node; start_play()
  *       requires the bag node created by create()
  */
 // @zh: Bag 目录分面：承载 bag().dir() 起始的 bag 目录，info()/reindex() 终结；
 // @zh: 回放则在同一分面累积可选的 rate()/topics()/loop()/offset()/delay()/wait_acked()/
-// @zh: remaps()/read_ahead()/qos_file() 参数（次序不限），play() 阻塞终结
-// @zh: note info()/reindex() 为纯文件操作不经 bag 节点；play() 须先经 create() 建 bag 节点
+// @zh: remaps()/read_ahead()/qos_file() 参数（次序不限），start_play() 阻塞终结
+// @zh: note info()/reindex() 为纯文件操作不经 bag 节点；start_play() 须先经 create() 建 bag 节点
 class BagDirBuilder
 {
     std::string m_bagDir;
@@ -1420,15 +1420,15 @@ public:
     // @zh: note 阻塞调用线程至全部播毕或经 yomk::ctrl::dds::g_bagPlayStop 停止（async-signal-safe）；
     // @zh: 运行时经 yomk::ctrl::dds::g_bagPlayPaused/Resume/SetRate 控制，复用前先 yomk::ctrl::dds::bagPlayReset()；
     // @zh: 须先经 create() 建 bag 节点；旧格式 bag（type 空串）拒播
-    yomk::payload::Response play()
+    yomk::payload::Response start_play()
     {
         if (!requireServer())
         {
             return yomk::payload::Response(yomk::payload::ResStatus::Invalid, "YomkServer is not initialized");
         }
-        return yomk::server().url(yomk::url::dds::kBagPlay)
-            .msg(yomk::msgs::dds::BagPlayRequest::shared(
-                yomk::payload::dds::BagPlayRequest{std::move(m_bagDir), m_playRate, std::move(m_playTopics),
+        return yomk::server().url(yomk::url::dds::kBagStartPlay)
+            .msg(yomk::msgs::dds::BagStartPlayRequest::shared(
+                yomk::payload::dds::BagStartPlayRequest{std::move(m_bagDir), m_playRate, std::move(m_playTopics),
                     m_playLoop, m_playOffsetSec, m_playDelaySec, m_playWaitAckedMs,
                     std::move(m_playRemaps), m_playReadAhead, std::move(m_playQosFile)}))
             .request();
@@ -1585,8 +1585,8 @@ public:
         }
         return yomk::server().url(yomk::url::dds::kBagResumeRecord).msg(nullptr).request();
     }
-    /** @brief Stop a playing session started by play() (request terminator) */
-    // @zh: 停止 play() 发起的回放（请求终结）
+    /** @brief Stop a playing session started by start_play() (request terminator) */
+    // @zh: 停止 start_play() 发起的回放（请求终结）
     yomk::payload::Response stop_play()
     {
         if (!requireServer())
@@ -1637,14 +1637,14 @@ public:
      * @param[in] bagDir Bag directory to read/replay; must contain a readable
      *            metadata.json for info()/reindex(); empty is rejected by the node
      * @return Sub-facet carrying the directory, terminated by info()/reindex(),
-     *         or reopened with the playback accumulators and terminated by play()
+     *         or reopened with the playback accumulators and terminated by start_play()
      * @note info()/reindex() are pure file operations on that directory needing no bag
-     *       node; play() requires the bag node
+     *       node; start_play() requires the bag node
      */
-    // @zh: 以既有 bag 目录切入 bag 目录子分面（info/reindex/play 共用）
+    // @zh: 以既有 bag 目录切入 bag 目录子分面（info/reindex/start_play 共用）
     // @zh: bagDir 待读取/回放的 bag 目录；info()/reindex() 须有可读 metadata.json，空串由节点层拒绝
-    // @zh: return 承载该目录的子分面，info()/reindex() 终结；或累积回放参数后由 play() 终结
-    // @zh: note info()/reindex() 为纯文件操作不经 bag 节点；play() 须先建 bag 节点
+    // @zh: return 承载该目录的子分面，info()/reindex() 终结；或累积回放参数后由 start_play() 终结
+    // @zh: note info()/reindex() 为纯文件操作不经 bag 节点；start_play() 须先建 bag 节点
     BagDirBuilder dir(std::string bagDir)
     {
         return BagDirBuilder(std::move(bagDir));

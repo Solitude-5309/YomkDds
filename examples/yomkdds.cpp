@@ -883,7 +883,7 @@ static std::string formatRate(double rate)
 // 长驻阻塞至全部消息播毕或 SIGINT 停止；playbackRate 回放速率倍率（>0，对齐 ros2 --rate：
 // 倍率缩放消息间调度间隔，<=0 由主解析层报错退出）；topics 只回放清单内主题（空=全部，
 // 对齐 ros2 --topics 缺省语义；精确项须在 bag 清单否则报错，通配项经服务端按 bag 清单
-// 展开，语义同 yomk::dds().bag().dir(bagDir)…play() 注释）；startPaused 暂停态启动（对齐 ros2
+// 展开，语义同 yomk::dds().bag().dir(bagDir)…start_play() 注释）；startPaused 暂停态启动（对齐 ros2
 // --start-paused 与 record 同名选项：读线程照常预读、播放挂起零发出，SPACE 开始）；
 // loop 循环回放（对齐 ros2 -l/--loop "starts back at the beginning on reaching the end
 // and plays indefinitely"：到尾即回开头无限播放，回显附 ", looping" 后缀，收尾统计为
@@ -1094,7 +1094,7 @@ static int runBagPlay(uint32_t domainId, const std::string &bagDir, double playb
     {
         play.loop();
     }
-    resp = play.play();
+    resp = play.start_play();
     if (resp.status != yomk::payload::ResStatus::Succeeded)
     {
         yomk::log().tag("yomkdds").error("bag play failed: ", resp.msg);

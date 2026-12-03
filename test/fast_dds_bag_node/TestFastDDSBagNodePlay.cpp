@@ -471,7 +471,7 @@ namespace
                             loop, startOffsetSec, delaySec, waitAckedMs, topicRemaps,
                             readAheadQueueSize, qosOverridesPath]()
         {
-            ok = node.play(bagDir, stats, &error, playbackRate, topics, loop, startOffsetSec,
+            ok = node.startPlay(bagDir, stats, &error, playbackRate, topics, loop, startOffsetSec,
                            delaySec, waitAckedMs, topicRemaps, readAheadQueueSize,
                            qosOverridesPath);
             done.store(true);
@@ -570,7 +570,7 @@ int main()
     std::string error;
 
     // P5.1 目录不存在
-    check(!node.play(kP5Missing, stats, &error) &&
+    check(!node.startPlay(kP5Missing, stats, &error) &&
               error.find("bag path [" + kP5Missing + "] does not exist") != std::string::npos,
           "P5.1 目录不存在 → false + 路径错误文本");
     // P5.2 路径是文件（非目录）
@@ -578,12 +578,12 @@ int main()
         std::ofstream touchFile(kP5IsFile);
         touchFile << "x";
     }
-    check(!node.play(kP5IsFile, stats, &error) &&
+    check(!node.startPlay(kP5IsFile, stats, &error) &&
               error.find("must specify a bag directory") != std::string::npos,
           "P5.2 路径是文件 → false + 目录类型错误文本");
     // P5.3 缺 metadata.json（空目录）
     check(fs::create_directory(kP5NoMeta, ec), "P5.3 前置：空目录创建成功");
-    check(!node.play(kP5NoMeta, stats, &error) &&
+    check(!node.startPlay(kP5NoMeta, stats, &error) &&
               error.find("could not find metadata.json in bag directory") != std::string::npos,
           "P5.3 缺 metadata.json → false + 元信息缺失错误文本");
     // P5.4 metadata 非 JSON
@@ -592,7 +592,7 @@ int main()
         std::ofstream out(kP5BadJson + "/metadata.json");
         out << "{ not json";
     }
-    check(!node.play(kP5BadJson, stats, &error) &&
+    check(!node.startPlay(kP5BadJson, stats, &error) &&
               error.find("parse metadata.json failed") != std::string::npos,
           "P5.4 metadata 非 JSON → false + 解析失败错误文本");
     // P5.5 topics 空清单
@@ -603,7 +603,7 @@ int main()
         std::ofstream out(kP5NoTopics + "/metadata.json");
         out << info.dump(4) << "\n";
     }
-    check(!node.play(kP5NoTopics, stats, &error) &&
+    check(!node.startPlay(kP5NoTopics, stats, &error) &&
               error.find("no topics found in metadata.json") != std::string::npos,
           "P5.5 topics 空清单 → false + 空清单错误文本");
     // P5.6 有元信息无分片（metadata 完整但目录无 bag_*.mcap）
@@ -622,7 +622,7 @@ int main()
         std::ofstream out(kP5NoShard + "/metadata.json");
         out << info.dump(4) << "\n";
     }
-    check(!node.play(kP5NoShard, stats, &error) &&
+    check(!node.startPlay(kP5NoShard, stats, &error) &&
               error.find("no bag files found for playing") != std::string::npos,
           "P5.6 有元信息无分片 → false + 无分片错误文本");
     // P5.7 qos 非法枚举名（reliability 段合法、durability 段拼写错误——注意 TRANSIENT/
@@ -630,21 +630,21 @@ int main()
     check(makeBag(kP5BadEnum,
               {{"/rt/x", "yomk::dds_idl::std_msgs::MString", "RELIABLE,TRANSIENT_LOCALL", 2}}, 1000000000ULL),
           "P5.7 前置：非法枚举名 bag 构造成功");
-    check(!node.play(kP5BadEnum, stats, &error) &&
+    check(!node.startPlay(kP5BadEnum, stats, &error) &&
               error.find("invalid qos string [RELIABLE,TRANSIENT_LOCALL]") != std::string::npos,
           "P5.7 qos 非法枚举名 → false + invalid qos string（含原串）");
     // P5.8 qos 多逗号（三段串整体拒绝）
     check(makeBag(kP5MultiComma,
               {{"/rt/x", "yomk::dds_idl::std_msgs::MString", "RELIABLE,TRANSIENT_LOCAL,X", 2}}, 1000000000ULL),
           "P5.8 前置：多逗号 qos bag 构造成功");
-    check(!node.play(kP5MultiComma, stats, &error) &&
+    check(!node.startPlay(kP5MultiComma, stats, &error) &&
               error.find("invalid qos string") != std::string::npos,
           "P5.8 qos 多逗号 → false + invalid qos string");
 
     // ---- P2：旧格式 bag 拒播（type 空串，有意偏离参考实现告警跳过的既有裁定） ----
     check(makeBag(kP5Legacy, {{"/rt/x", "", "", 2}}, 1000000000ULL),
           "P2 前置：旧格式 bag（type 空串）构造成功");
-    check(!node.play(kP5Legacy, stats, &error) &&
+    check(!node.startPlay(kP5Legacy, stats, &error) &&
               error.find("has no type info (legacy bag), cannot replay") != std::string::npos,
           "P2 旧格式 bag → false + 拒播错误文本（error 命中 type）");
 
@@ -900,11 +900,11 @@ int main()
     std::vector<FastDDSBagNode::BagTopicStat> p75Stats;
     std::string p75Error;
     p75Stats.emplace_back();  // 预置残留：验证失败路径 stats 清空契约（失败=未播放）
-    check(!node.play(kP7Bag, p75Stats, &p75Error, 0.0) &&
+    check(!node.startPlay(kP7Bag, p75Stats, &p75Error, 0.0) &&
               p75Error.find("invalid playback rate") != std::string::npos,
           "P7.5 rate=0 启动 → false + invalid playback rate");
     check(p75Stats.empty(), "P7.5 rate=0 stats 清空（失败即未播放）");
-    check(!node.play(kP7Bag, p75Stats, &p75Error, -1.0) &&
+    check(!node.startPlay(kP7Bag, p75Stats, &p75Error, -1.0) &&
               p75Error.find("invalid playback rate") != std::string::npos,
           "P7.5 rate=-1 启动 → false + invalid playback rate");
     check(p75Stats.empty(), "P7.5 rate=-1 stats 清空");
@@ -991,7 +991,7 @@ int main()
     std::vector<FastDDSBagNode::BagTopicStat> p84Stats;
     std::string p84Error;
     p84Stats.emplace_back();  // 预置残留：验证失败路径 stats 清空契约
-    check(!node.play(kP8Bag, p84Stats, &p84Error, 1.0, {"/rt/nope"}) &&
+    check(!node.startPlay(kP8Bag, p84Stats, &p84Error, 1.0, {"/rt/nope"}) &&
               p84Error.find("not found in bag") != std::string::npos,
           "P8.4 精确项不在 bag 清单 → false + not found in bag");
     check(p84Stats.empty(), "P8.4 stats 清空（失败即未播放）");
@@ -999,10 +999,10 @@ int main()
     // P8.5 模式项未命中与双 '*'：对齐 convert/start_record 惯例文案
     std::vector<FastDDSBagNode::BagTopicStat> p85Stats;
     std::string p85Error;
-    check(!node.play(kP8Bag, p85Stats, &p85Error, 1.0, {"/rt/nope*"}) &&
+    check(!node.startPlay(kP8Bag, p85Stats, &p85Error, 1.0, {"/rt/nope*"}) &&
               p85Error.find("matched no bag topic") != std::string::npos,
           "P8.5 通配未命中 → false + matched no bag topic");
-    check(!node.play(kP8Bag, p85Stats, &p85Error, 1.0, {"a*b*c"}) &&
+    check(!node.startPlay(kP8Bag, p85Stats, &p85Error, 1.0, {"a*b*c"}) &&
               p85Error.find("'*' 出现多次") != std::string::npos,
           "P8.5 双 '*' → false + 出现多次（record 惯例）");
 
@@ -1062,7 +1062,7 @@ int main()
           "P9.2 p8a 全程零收（被过滤 + 暂停态双条件）");
 
     // ---- P10：-l/--loop 循环回放（库层形态，对齐 ros2 语义：到尾回开头无限播放） ----
-    // P10.1 循环两轮不倾泻：后台 play(loop=true) → 2.5s 窗（第一轮 span 1950ms 完 +
+    // P10.1 循环两轮不倾泻：后台 startPlay(loop=true) → 2.5s 窗（第一轮 span 1950ms 完 +
     // 第二轮 ~550ms）→ yomk::ctrl::dds::g_bagPlayStop → 收数 [21,35]：下界 20+1 钉住轮边界重锚后第二轮
     // 首条立即播出，上界 20+15 钉住第二轮按录制时间轴节拍推进（回卷后不重锚的倾泻
     // 形态会把第二轮 20 条瞬间全发，2.5s 内收满 40 越上界）；总耗时 ≥1900ms 钉住
@@ -1116,7 +1116,7 @@ int main()
               p102Stats[0].count >= 21,
           "P10.2 stats 仅 p8a 行且 ≥21");
 
-    // P10.3 loop 与暂停态启动叠加：预置 yomk::ctrl::dds::g_bagPlayPaused → play(loop=true) → 700ms 暂停窗
+    // P10.3 loop 与暂停态启动叠加：预置 yomk::ctrl::dds::g_bagPlayPaused → startPlay(loop=true) → 700ms 暂停窗
     // 零增量（P9 语义 loop 下保持）→ resume → 2.4s（第一轮剩余 ~1250ms + 调度开销余量
     // ——P9.1 实测开销可达数百 ms，窗口过短第二轮首条来不及播出 → 第二轮 ~800ms 节拍
     // 推进）→ stop → 收数 [21,35]（下界 20+1 钉跨暂停两轮起步，上界防倾泻同 P10.1 口径）
@@ -1234,7 +1234,7 @@ int main()
     std::vector<FastDDSBagNode::BagTopicStat> p114Stats;
     std::string p114Error;
     p114Stats.emplace_back();  // 预置残留：验证失败路径 stats 清空契约（失败=未播放）
-    check(!node.play(kP11Bag, p114Stats, &p114Error, 1.0, {}, false, -0.5) &&
+    check(!node.startPlay(kP11Bag, p114Stats, &p114Error, 1.0, {}, false, -0.5) &&
               p114Error.find("invalid start offset") != std::string::npos,
           "P11.4 offset=-0.5 启动 → false + invalid start offset");
     check(p114Stats.empty(), "P11.4 stats 清空（失败即未播放）");
@@ -1304,7 +1304,7 @@ int main()
     std::vector<FastDDSBagNode::BagTopicStat> p123Stats;
     std::string p123Error;
     p123Stats.emplace_back();  // 预置残留：验证失败路径 stats 清空契约（失败=未播放）
-    check(!node.play(kP8Bag, p123Stats, &p123Error, 1.0, {}, false, 0.0, -0.5) &&
+    check(!node.startPlay(kP8Bag, p123Stats, &p123Error, 1.0, {}, false, 0.0, -0.5) &&
               p123Error.find("invalid delay") != std::string::npos,
           "P12.3 delay=-0.5 启动 → false + invalid delay");
     check(p123Stats.empty(), "P12.3 stats 清空（失败即未播放）");
@@ -1475,12 +1475,12 @@ int main()
     std::vector<FastDDSBagNode::BagTopicStat> p144Stats;
     std::string p144Error;
     p144Stats.emplace_back();  // 预置残留：验证失败路径 stats 清空契约
-    check(!node.play(kP8Bag, p144Stats, &p144Error, 1.0, {}, false, 0.0, 0.0, -1,
+    check(!node.startPlay(kP8Bag, p144Stats, &p144Error, 1.0, {}, false, 0.0, 0.0, -1,
               {"/rt/p8a:/rt/bad"}) &&
               p144Error.find("invalid remap rule") != std::string::npos &&
               p144Stats.empty(),
           "P14.4 缺 ':=' 格式非法 → false + invalid remap rule + stats 清空");
-    check(!node.play(kP8Bag, p144Stats, &p144Error, 1.0, {}, false, 0.0, 0.0, -1,
+    check(!node.startPlay(kP8Bag, p144Stats, &p144Error, 1.0, {}, false, 0.0, 0.0, -1,
               {"/rt/a:=/rt/b", "/rt/a:=/rt/c"}) &&
               p144Error.find("duplicate remap rule") != std::string::npos,
           "P14.4 重复 old 规则 → false + duplicate remap rule");
@@ -1555,7 +1555,7 @@ int main()
     std::vector<FastDDSBagNode::BagTopicStat> p153Stats;
     std::string p153Error;
     p153Stats.emplace_back();  // 预置残留：验证失败路径 stats 清空契约（失败=未播放）
-    check(!node.play(kP8Bag, p153Stats, &p153Error, 1.0, {}, false, 0.0, 0.0, -1, {}, 0) &&
+    check(!node.startPlay(kP8Bag, p153Stats, &p153Error, 1.0, {}, false, 0.0, 0.0, -1, {}, 0) &&
               p153Error.find("invalid read-ahead queue size") != std::string::npos,
           "P15.3 queue=0 启动 → false + invalid read-ahead queue size");
     check(p153Stats.empty(), "P15.3 stats 清空（失败即未播放）");
@@ -1634,7 +1634,7 @@ int main()
         std::ofstream out(qosBadEnum);
         out << R"({"/rt/p8a": {"reliability": "RELIABL"}})";
         out.close();
-        check(!node.play(kP8Bag, p163Stats, &p163Error, 1.0, {}, false, 0.0, 0.0, -1,
+        check(!node.startPlay(kP8Bag, p163Stats, &p163Error, 1.0, {}, false, 0.0, 0.0, -1,
                   {}, 1000, qosBadEnum) &&
                   p163Error.find("topic [/rt/p8a] invalid qos string [RELIABL]") !=
                       std::string::npos &&
@@ -1644,7 +1644,7 @@ int main()
     }
     {
         const std::string qosMissing = "play_p16_missing.json";
-        check(!node.play(kP8Bag, p163Stats, &p163Error, 1.0, {}, false, 0.0, 0.0, -1,
+        check(!node.startPlay(kP8Bag, p163Stats, &p163Error, 1.0, {}, false, 0.0, 0.0, -1,
                   {}, 1000, qosMissing) &&
                   p163Error.find(
                       "open qos overrides file [play_p16_missing.json] failed") !=
@@ -1656,7 +1656,7 @@ int main()
         std::ofstream out(qosBadJson);
         out << "{not valid json";
         out.close();
-        check(!node.play(kP8Bag, p163Stats, &p163Error, 1.0, {}, false, 0.0, 0.0, -1,
+        check(!node.startPlay(kP8Bag, p163Stats, &p163Error, 1.0, {}, false, 0.0, 0.0, -1,
                   {}, 1000, qosBadJson) &&
                   p163Error.find(
                       "parse qos overrides file [play_p16_badjson.json] failed:") !=

@@ -130,7 +130,7 @@ int main()
 {
     namespace dds = eprosima::fastdds::dds;  // main 作用域别名：直连 FastDDS API 搭建远端发布端
 
-    // R1：复位残留停止标志（对齐服务层 bagRecord 前置复位的直测等价动作）
+    // R1：复位残留停止标志（对齐服务层 startRecord 前置复位的直测等价动作）
     yomk::ctrl::dds::bagRecordReset();
 
     FastDDSBagNode node;

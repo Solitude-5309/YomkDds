@@ -248,13 +248,13 @@ int main()
     check(std::filesystem::exists(playBagDir + "/metadata.json", ec), "L3 前置：metadata.json 落盘");
 
     // a) 负载往返保真：路径不存在 → eNo 且错误文本回显 bagDir（解包字段无损证明）
-    auto playMiss = testInvoke(svc, "/play", yomk::msgs::dds::BagPlayRequest::shared(BagPlayRequest{"play_svc_l3_miss"}));
+    auto playMiss = testInvoke(svc, "/start_play", yomk::msgs::dds::BagStartPlayRequest::shared(BagStartPlayRequest{"play_svc_l3_miss"}));
     check(playMiss.status == yomk::payload::ResStatus::Failed &&
               playMiss.msg.find("bag path [play_svc_l3_miss] does not exist") != std::string::npos,
           "/bag_play 负载往返：错误文本回显 bagDir（解包字段保真）");
 
     // b) 真实回放：eOk + PlayResult 结构化回执（bagDir + 逐主题统计，行文本归调用方）
-    auto playOk = testInvoke(svc, "/play", yomk::msgs::dds::BagPlayRequest::shared(BagPlayRequest{playBagDir}));
+    auto playOk = testInvoke(svc, "/start_play", yomk::msgs::dds::BagStartPlayRequest::shared(BagStartPlayRequest{playBagDir}));
     check(playOk.status == yomk::payload::ResStatus::Succeeded, "/bag_play 真实 bag 回放 → eOk");
     auto played = yomk::msgs::unpack<yomk::msgs::dds::PlayResult>(playOk.data);
     check(static_cast<bool>(played), "play 回执可解包为 PlayResult（非 StringArray）");
@@ -272,13 +272,13 @@ int main()
         }
     }
 
-    // b) play 四件套：/play(loop) → /pause_play（冻结时间轴）→ /resume_play（重锚时间基准）→ /stop_play
+    // b) start_play 四件套：/start_play(loop) → /pause_play（冻结时间轴）→ /resume_play（重锚时间基准）→ /stop_play
     {
         std::atomic<int> playEpStatus{-1};
         std::thread playEpThread([&]()
         {
-            auto r = testInvoke(svc, "/play", yomk::msgs::dds::BagPlayRequest::shared(
-                BagPlayRequest{playBagDir, 1.0, {}, true}));
+            auto r = testInvoke(svc, "/start_play", yomk::msgs::dds::BagStartPlayRequest::shared(
+                BagStartPlayRequest{playBagDir, 1.0, {}, true}));
             playEpStatus.store(static_cast<int>(r.status));
         });
         std::this_thread::sleep_for(std::chrono::milliseconds(500));  // 预扫 + 进入回放循环
@@ -303,8 +303,8 @@ int main()
     }
     std::filesystem::remove_all(playBagDir, ec);  // 回放输入用例收尾自清理
 
-    // ---- 闭环：record/play 的 UI 控制四件套端到端——开始/暂停/继续/停止。
-    // record/play 持锁长驻阻塞期间，控制端点无锁置位 ctrl 标志必须可并发调度：
+    // ---- 闭环：start_record/start_play 的 UI 控制四件套端到端——开始/暂停/继续/停止。
+    // start_record/start_play 持锁长驻阻塞期间，控制端点无锁置位 ctrl 标志必须可并发调度：
     // 阻塞 invoke 收尾返回并带回结构化统计（对齐 /stop_pub 闭环模式）。
     // 暂停/继续经控制面标志状态断言迁移（暂停冻结写路径的深层行为由节点层
     // TestFastDDSBagNodeRecord 以真实流量覆盖，此处验证协议桥到状态机的完整链路）

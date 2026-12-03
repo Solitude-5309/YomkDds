@@ -1,4 +1,4 @@
-// /start_record、/play 长驻阻塞期间持锁——锁保护 node_ 生命周期不被并发 deleteNode 破坏
+// /start_record、/start_play 长驻阻塞期间持锁——锁保护 node_ 生命周期不被并发 deleteNode 破坏
 // （同 YomkDdsDebugHandler 持锁收敛约定）；停止经 yomk::ctrl::dds::g_bagRecordStop / yomk::ctrl::dds::g_bagPlayStop 由
 // SIGINT 处理函数异步置位，不依赖本服务其他端点。
 #include "YomkDdsBagHandler.h"
@@ -32,7 +32,7 @@ int YomkDdsBagHandler::init()
     installFunc("/get_info", &YomkDdsBagHandler::getInfo, yomk::msgs::dds::BagInfoRequest::kTypeName, yomk::url::dds::kBagGetInfoDesc);
     installFunc("/reindex", &YomkDdsBagHandler::reindex, yomk::msgs::dds::BagReindexRequest::kTypeName, yomk::url::dds::kBagReindexDesc);
     installFunc("/convert", &YomkDdsBagHandler::convert, yomk::msgs::dds::BagConvertRequest::kTypeName, yomk::url::dds::kBagConvertDesc);
-    installFunc("/play", &YomkDdsBagHandler::play, yomk::msgs::dds::BagPlayRequest::kTypeName, yomk::url::dds::kBagPlayDesc);
+    installFunc("/start_play", &YomkDdsBagHandler::startPlay, yomk::msgs::dds::BagStartPlayRequest::kTypeName, yomk::url::dds::kBagStartPlayDesc);
     installFunc("/stop_record", &YomkDdsBagHandler::stopRecord, "", yomk::url::dds::kBagStopRecordDesc);
     installFunc("/pause_record", &YomkDdsBagHandler::pauseRecord, "", yomk::url::dds::kBagPauseRecordDesc);
     installFunc("/resume_record", &YomkDdsBagHandler::resumeRecord, "", yomk::url::dds::kBagResumeRecordDesc);
@@ -181,7 +181,7 @@ yomk::payload::Response YomkDdsBagHandler::getInfo(YomkConstMsgPtr pkg)
             yomk::payload::ResStatus::Failed, " pkg[BagInfoRequest] is dynamic_pointer_cast failed. ");
     };
 
-    // bagDir 空校验锁外前置（对齐 bagRecord 的纯输入校验先例：不触节点状态）
+    // bagDir 空校验锁外前置（对齐 startRecord 的纯输入校验先例：不触节点状态）
     if (p->msg.bagDir.empty())
     {
         yomk::log().tag("YomkDdsBagHandler::getInfo").error("no bag dir given");
@@ -235,7 +235,7 @@ yomk::payload::Response YomkDdsBagHandler::reindex(YomkConstMsgPtr pkg)
             yomk::payload::ResStatus::Failed, " pkg[BagReindexRequest] is dynamic_pointer_cast failed. ");
     };
 
-    // 纯输入校验锁外前置（同 bagRecord 先例：不触节点状态）
+    // 纯输入校验锁外前置（同 startRecord 先例：不触节点状态）
     if (p->msg.bagDir.empty())
     {
         yomk::log().tag("YomkDdsBagHandler::reindex").error("no bag dir given");
@@ -308,50 +308,50 @@ yomk::payload::Response YomkDdsBagHandler::convert(YomkConstMsgPtr pkg)
             yomk::msgs::dds::ConvertResult::shared(std::move(result)));
 }
 
-yomk::payload::Response YomkDdsBagHandler::play(YomkConstMsgPtr pkg)
+yomk::payload::Response YomkDdsBagHandler::startPlay(YomkConstMsgPtr pkg)
 {
-        if (!pkg || pkg->typeName() != yomk::msgs::dds::BagPlayRequest::kTypeName)
+        if (!pkg || pkg->typeName() != yomk::msgs::dds::BagStartPlayRequest::kTypeName)
     {
         return yomk::payload::Response(
-            yomk::payload::ResStatus::Failed, " pkg is null or pkg is not BagPlayRequest. ");
+            yomk::payload::ResStatus::Failed, " pkg is null or pkg is not BagStartPlayRequest. ");
     }
-    auto p = std::dynamic_pointer_cast<const yomk::msgs::dds::BagPlayRequest>(pkg);
+    auto p = std::dynamic_pointer_cast<const yomk::msgs::dds::BagStartPlayRequest>(pkg);
     if (!p)
     {
         return yomk::payload::Response(
-            yomk::payload::ResStatus::Failed, " pkg[BagPlayRequest] is dynamic_pointer_cast failed. ");
+            yomk::payload::ResStatus::Failed, " pkg[BagStartPlayRequest] is dynamic_pointer_cast failed. ");
     };
 
-    // 纯输入校验锁外前置（同 bagRecord 先例：不触节点状态）
+    // 纯输入校验锁外前置（同 startRecord 先例：不触节点状态）
     if (p->msg.bagDir.empty())
     {
-        yomk::log().tag("YomkDdsBagHandler::play").error("no bag dir given");
+        yomk::log().tag("YomkDdsBagHandler::startPlay").error("no bag dir given");
         return yomk::payload::Response(yomk::payload::ResStatus::Failed, "no bag dir given");
     }
     // 纯输入校验锁外前置（同上先例）
     if (p->msg.playbackRate <= 0.0)
     {
-        yomk::log().tag("YomkDdsBagHandler::play").error("invalid playback rate");
+        yomk::log().tag("YomkDdsBagHandler::startPlay").error("invalid playback rate");
         return yomk::payload::Response(yomk::payload::ResStatus::Failed, "invalid playback rate");
     }
     // 负值非法：有意偏离 ros2 API 层“告警忽略按 0 播”，快速失败暴露拼写错误
     // （对齐 ros2 CLI check_not_negative_float 拦截形态）
     if (p->msg.startOffset < 0.0)
     {
-        yomk::log().tag("YomkDdsBagHandler::play").error("invalid start offset");
+        yomk::log().tag("YomkDdsBagHandler::startPlay").error("invalid start offset");
         return yomk::payload::Response(yomk::payload::ResStatus::Failed, "invalid start offset");
     }
     // 只拒负值（0 为合法缺省）；有意偏离 ros2 API 层负值告警按 0 播，快速失败暴露拼写错误
     if (p->msg.delay < 0.0)
     {
-        yomk::log().tag("YomkDdsBagHandler::play").error("invalid delay");
+        yomk::log().tag("YomkDdsBagHandler::startPlay").error("invalid delay");
         return yomk::payload::Response(yomk::payload::ResStatus::Failed, "invalid delay");
     }
 
     std::lock_guard<std::mutex> lock(mtx_);
     if (node_ == nullptr)
     {
-        yomk::log().tag("YomkDdsBagHandler::play").error("bag node not created");
+        yomk::log().tag("YomkDdsBagHandler::startPlay").error("bag node not created");
         return yomk::payload::Response(yomk::payload::ResStatus::Failed, "bag node not created");
     }
 
@@ -363,7 +363,7 @@ yomk::payload::Response YomkDdsBagHandler::play(YomkConstMsgPtr pkg)
     // 预扫失败（目录不存在/旧 bag 拒播/qos 非法/topics 未命中 bag 清单）原因由节点层列于 msg
     std::string error;
     std::vector<FastDDSBagNode::BagTopicStat> stats;
-    if (!node_->play(p->msg.bagDir, stats, &error, p->msg.playbackRate, p->msg.topics,
+    if (!node_->startPlay(p->msg.bagDir, stats, &error, p->msg.playbackRate, p->msg.topics,
                          p->msg.loop, p->msg.startOffset, p->msg.delay,
                          p->msg.waitForAllAckedMs, p->msg.topicRemaps,
                          p->msg.readAheadQueueSize, p->msg.qosOverridesPath))
@@ -372,7 +372,7 @@ yomk::payload::Response YomkDdsBagHandler::play(YomkConstMsgPtr pkg)
         {
             error = "bag play failed";  // 兜底，避免空 msg
         }
-        yomk::log().tag("YomkDdsBagHandler::play").error("play failed: ", error);
+        yomk::log().tag("YomkDdsBagHandler::startPlay").error("start_play failed: ", error);
         return yomk::payload::Response(yomk::payload::ResStatus::Failed, error);
     }
 

@@ -837,9 +837,9 @@ struct BagConvertRequest
     std::string cfgPath = "";         // JSON config, top-level output_bags array
 };
 
-/** @brief play request (blocking until all messages are played) */
-// @zh: play 请求负载（阻塞至全部消息播毕）
-struct BagPlayRequest
+/** @brief start_play request (blocking until all messages are played) */
+// @zh: start_play 请求负载（阻塞至全部消息播毕）
+struct BagStartPlayRequest
 {
     std::string bagDir = "";              // must contain metadata.json
     double playbackRate = 1.0;            // >0; 2.0 double speed

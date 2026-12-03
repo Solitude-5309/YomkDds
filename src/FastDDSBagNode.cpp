@@ -1497,7 +1497,7 @@ namespace
 {
 // 收集目录内 <前缀>_<编号>.mcap 数据文件（其余条目跳过），按编号升序排序（bag_10 排
 // bag_2 之后：分片序列与录制侧滚动次序一致，非字典序）。返回目录条目总数（调用方据此
-// 区分"空目录"与"有文件无匹配分片"两类错误；bagReindex/convert/play 共用）。
+// 区分"空目录"与"有文件无匹配分片"两类错误；bagReindex/convert/startPlay 共用）。
 std::size_t collectBagShards(const std::filesystem::path& dirPath,
     std::vector<std::pair<uint64_t, std::string>>& bagFiles)
 {
@@ -2354,7 +2354,7 @@ bool FastDDSBagNode::bagConvert(const std::vector<std::string>& inputs, const st
     return true;
 }
 
-// bag play 专属辅助（行为语义见 FastDDSBagNode.h play 声明注释）
+// bag play 专属辅助（行为语义见 FastDDSBagNode.h startPlay 声明注释）
 constexpr size_t kPlayWriterHistorySize = 1000;   // 发布端 history/resource 上限(TL latched
                                                   // 补发容量;独立常量不随 --read-ahead-queue-size
                                                   // 联动——该参数按参考实现语义仅作用读侧内存队列)
@@ -2538,7 +2538,7 @@ private:
 };
 
 // 回放 bag 目录(实现见头注释)。
-bool FastDDSBagNode::play(const std::string& bagDir, std::vector<BagTopicStat>& stats,
+bool FastDDSBagNode::startPlay(const std::string& bagDir, std::vector<BagTopicStat>& stats,
         std::string* error, double playbackRate, const std::vector<std::string>& topics,
         bool loop, double startOffset, double delay, int64_t waitForAllAckedMs,
         const std::vector<std::string>& topicRemaps, size_t readAheadQueueSize,

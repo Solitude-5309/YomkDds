@@ -134,7 +134,7 @@ namespace
         checkGuards("/get_info", yomk::msgs::String::shared("wrong"));
         checkGuards("/reindex", yomk::msgs::String::shared("wrong"));
         checkGuards("/convert", yomk::msgs::String::shared("wrong"));
-        checkGuards("/play", yomk::msgs::String::shared("wrong"));
+        checkGuards("/start_play", yomk::msgs::String::shared("wrong"));
     }
 
     // T4：/delete_node 特殊契约——单节点模型无参载荷，(void)pkg 不走解包守卫
@@ -196,7 +196,7 @@ namespace
     // T7：/bag_info 纯文件读契约（不依赖节点生命周期；BagInfo 结构化回执保真）
     void testBagInfoContract(YomkDdsBagHandler *svc)
     {
-        // bagDir 空校验锁外前置：未建节点也报输入错误（对齐 bagRecord topics 校验先例）
+        // bagDir 空校验锁外前置：未建节点也报输入错误（对齐 startRecord topics 校验先例）
         auto rEmpty = testInvoke(svc, "/get_info", yomk::msgs::dds::BagInfoRequest::shared(BagInfoRequest{""}));
         check(rEmpty.status == yomk::payload::ResStatus::Failed &&
                   rEmpty.msg.find("no bag dir given") != std::string::npos,
@@ -287,7 +287,7 @@ namespace
     // T9：/bag_convert 纯文件操作契约（不依赖节点生命周期；转换产物落盘 + 统计行回执）
     void testBagConvertContract(YomkDdsBagHandler *svc)
     {
-        // inputs 空校验锁外前置：未建节点也报输入错误（对齐 bagRecord topics 校验先例）
+        // inputs 空校验锁外前置：未建节点也报输入错误（对齐 startRecord topics 校验先例）
         auto rNoInput = testInvoke(svc,
             "/convert", yomk::msgs::dds::BagConvertRequest::shared(BagConvertRequest{{}, "whatever.json"}));
         check(rNoInput.status == yomk::payload::ResStatus::Failed &&
@@ -367,37 +367,37 @@ namespace
     void testBagPlayContract(YomkDdsBagHandler *svc)
     {
         // bagDir 空校验锁外前置：未建节点也报输入错误（对齐 bagInfo 输入校验先例）
-        auto rEmpty = testInvoke(svc, "/play", yomk::msgs::dds::BagPlayRequest::shared(BagPlayRequest{""}));
+        auto rEmpty = testInvoke(svc, "/start_play", yomk::msgs::dds::BagStartPlayRequest::shared(BagStartPlayRequest{""}));
         check(rEmpty.status == yomk::payload::ResStatus::Failed &&
                   rEmpty.msg.find("no bag dir given") != std::string::npos,
               "/bag_play 空目录+未建节点 → eNo no bag dir given（输入校验先于一切）");
 
         // 节点检查先于文件触达：非空目录但未建节点 → eNo bag node not created（与
         // /bag_info 的"未建节点也可纯文件读"形态相反——bag_play 触 DDS 必经节点实例）
-        auto rNoNode = testInvoke(svc, "/play", yomk::msgs::dds::BagPlayRequest::shared(BagPlayRequest{"play_svc_t10"}));
+        auto rNoNode = testInvoke(svc, "/start_play", yomk::msgs::dds::BagStartPlayRequest::shared(BagStartPlayRequest{"play_svc_t10"}));
         check(rNoNode.status == yomk::payload::ResStatus::Failed &&
                   rNoNode.msg.find("bag node not created") != std::string::npos &&
                   rNoNode.msg.find("does not exist") == std::string::npos,
               "/bag_play 未建节点 → eNo bag node not created（先于文件触达）");
 
         // playbackRate<=0 锁外校验先于节点检查（纯输入校验先例）：报速率错误而非节点错误
-        auto rRate = testInvoke(svc, "/play",
-            yomk::msgs::dds::BagPlayRequest::shared(BagPlayRequest{"play_svc_t10", 0.0}));
+        auto rRate = testInvoke(svc, "/start_play",
+            yomk::msgs::dds::BagStartPlayRequest::shared(BagStartPlayRequest{"play_svc_t10", 0.0}));
         check(rRate.status == yomk::payload::ResStatus::Failed &&
                   rRate.msg.find("invalid playback rate") != std::string::npos,
             "/bag_play rate=0.0 + 未建节点 → eNo invalid playback rate（输入校验先于节点检查）");
 
         // rate 合法通过锁外校验后仍受节点检查兑底拦截（校验放行、节点拦截）
-        auto rOkRate = testInvoke(svc, "/play",
-            yomk::msgs::dds::BagPlayRequest::shared(BagPlayRequest{"play_svc_t10", 2.0}));
+        auto rOkRate = testInvoke(svc, "/start_play",
+            yomk::msgs::dds::BagStartPlayRequest::shared(BagStartPlayRequest{"play_svc_t10", 2.0}));
         check(rOkRate.status == yomk::payload::ResStatus::Failed &&
                   rOkRate.msg.find("bag node not created") != std::string::npos,
             "/bag_play rate=2.0 合法通过校验 → eNo bag node not created（节点兑底）");
 
         // topics 字段经 handler 直透节点层（无锁外校验，清单对账在服务端预扫）：带
         // 清单未建节点仍由节点检查兑底拦截
-        auto rTopics = testInvoke(svc, "/play",
-            yomk::msgs::dds::BagPlayRequest::shared(BagPlayRequest{"play_svc_t10", 1.0, {"/t"}}));
+        auto rTopics = testInvoke(svc, "/start_play",
+            yomk::msgs::dds::BagStartPlayRequest::shared(BagStartPlayRequest{"play_svc_t10", 1.0, {"/t"}}));
         check(rTopics.status == yomk::payload::ResStatus::Failed &&
                   rTopics.msg.find("bag node not created") != std::string::npos,
             "/bag_play topics={/t} + 未建节点 → eNo bag node not created（topics 直透）");
@@ -417,7 +417,7 @@ int main()
     check(infos.size() == 15 && infos.count("/get_version") && infos.count("/create_node") &&
               infos.count("/start_record") && infos.count("/delete_node") &&
               infos.count("/get_info") && infos.count("/reindex") &&
-              infos.count("/convert") && infos.count("/play") &&
+              infos.count("/convert") && infos.count("/start_play") &&
               infos.count("/stop_record") && infos.count("/pause_record") &&
               infos.count("/resume_record") && infos.count("/stop_play") &&
               infos.count("/pause_play") && infos.count("/resume_play") &&

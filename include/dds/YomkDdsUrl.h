@@ -513,7 +513,7 @@ inline constexpr std::string_view kBagConvert = "/YomkDdsBagHandler/convert";
 
 /** @brief Replay an mcap bag endpoint (blocking) */
 // @zh: 回放 bag 端点（阻塞）
-inline constexpr std::string_view kBagPlay = "/YomkDdsBagHandler/play";
+inline constexpr std::string_view kBagStartPlay = "/YomkDdsBagHandler/start_play";
 
 /** @brief Stop a recording session endpoint (protocol bridge to the ctrl flag) */
 // @zh: 停止录制会话端点（协议桥接到进程内控制面标志）
@@ -640,12 +640,12 @@ data 负载 ConvertResult 包（逐输出 bag 统计，保持配置序）；成�
 # Notes
 失败归因：Failed=inputs 空/cfgPath 空/转换失败。
 )";
-inline constexpr const char* kBagPlayDesc = R"(
+inline constexpr const char* kBagStartPlayDesc = R"(
 # Overview
 回放 mcap bag（长驻阻塞至 EOS 或 g_bagPlayStop 置位——/stop_play 或 SIGINT——触发节点层收尾返回；/pause_play 冻结时间轴）。
 
 # Inputs
-BagPlayRequest：bagDir（须含 metadata.json）、playbackRate（>0，2.0 两倍速）、topics（空=全部，支持一个 '*' 通配）、loop（播完从头循环）、startOffset（从 bag 开头跳过秒数）、delay（每轮起始延迟秒）、waitForAllAckedMs（-1 不等/0 永久/>0 逐主题超时）、topicRemaps（"old:=new" 原始串）、readAheadQueueSize（预读队列深度）、qosOverridesPath（JSON：bag 主题→reliability/durability）。
+BagStartPlayRequest：bagDir（须含 metadata.json）、playbackRate（>0，2.0 两倍速）、topics（空=全部，支持一个 '*' 通配）、loop（播完从头循环）、startOffset（从 bag 开头跳过秒数）、delay（每轮起始延迟秒）、waitForAllAckedMs（-1 不等/0 永久/>0 逐主题超时）、topicRemaps（"old:=new" 原始串）、readAheadQueueSize（预读队列深度）、qosOverridesPath（JSON：bag 主题→reliability/durability）。
 
 # Outputs
 data 负载 PlayResult 包（bag 目录+逐主题统计，bag 预扫序，topicName 为发布名）；成功 msg。
@@ -715,7 +715,7 @@ inline constexpr const char* kBagStopPlayDesc = R"(
 data 无负载；成功 msg "stop requested"。
 
 # Behavior
-无锁直置（绝不取 mtx_——/play 持锁长驻阻塞期间本端点必须可调度）；回放线程在各阻塞处轮询到置位即收尾返回并带回逐主题统计。
+无锁直置（绝不取 mtx_——/start_play 持锁长驻阻塞期间本端点必须可调度）；回放线程在各阻塞处轮询到置位即收尾返回并带回逐主题统计。
 
 # Notes
 幂等，重复置位无害。

@@ -27,7 +27,7 @@
 // 线程模型：发现回调仅缓存发现信息（seenMtx_ 叶子锁，锁序倒置防护同 FastDDSDebugNode）；
 // 数据回调两路：maxCacheSize=0 同步直写（DDS 接收线程逐条写盘，payloadMtx_ 串行多
 // reader 并发写同一 McapWriter），>0 写缓存双缓冲（回调深拷贝入队即返回、独立消费线程
-// 写盘——仅把写盘 IO 挪出接收线程）。公开方法以 mtx_ 串行化；record/play 均为长驻阻塞
+// 写盘——仅把写盘 IO 挪出接收线程）。公开方法以 mtx_ 串行化；start_record/start_play 均为长驻阻塞
 // 调用（record 成功返回后节点定格须重建，play 播完实体全清可再次调用）。
 class FastDDSBagNode
 {
@@ -142,7 +142,7 @@ public:
     //   队列空致播放持续等待打一次性 starved 告警；qosOverridesPath QoS 覆盖 JSON（键=
     //   bag 原主题名；三档优先级文件>bag 快照>回退，非法枚举报错、清单外键静默无效），
     //   空串=不加载。
-    bool play(const std::string& bagDir, std::vector<BagTopicStat>& stats,
+    bool startPlay(const std::string& bagDir, std::vector<BagTopicStat>& stats,
             std::string* error = nullptr, double playbackRate = 1.0,
             const std::vector<std::string>& topics = {}, bool loop = false,
             double startOffset = 0.0, double delay = 0.0,

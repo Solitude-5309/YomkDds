@@ -2,7 +2,7 @@
 // Maintainer notes: mcap bag record/replay service; FastDDSBagNode writes raw
 // CDR bytes straight to mcap (schema_id=0, no-schema channels) and replays by
 // rebuilding pass-through writers on the recorded timeline — no message type
-// dependency. Single bag node per process; record/play block the calling
+// dependency. Single bag node per process; start_record/start_play block the calling
 // thread under mtx_, so long-running stops rely on the yomk::ctrl::dds flags (YomkDdsCtrlFlag.h).
 #include <yomk/server/YomkServerApi.h>
 #include <yomk/log/YomkLoggerApi.h>
@@ -33,7 +33,7 @@ private:
     yomk::payload::Response getInfo(YomkConstMsgPtr pkg);
     yomk::payload::Response reindex(YomkConstMsgPtr pkg);
     yomk::payload::Response convert(YomkConstMsgPtr pkg);
-    yomk::payload::Response play(YomkConstMsgPtr pkg);
+    yomk::payload::Response startPlay(YomkConstMsgPtr pkg);
     yomk::payload::Response stopRecord(YomkConstMsgPtr pkg);
     yomk::payload::Response pauseRecord(YomkConstMsgPtr pkg);
     yomk::payload::Response resumeRecord(YomkConstMsgPtr pkg);

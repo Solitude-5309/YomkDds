@@ -20,7 +20,7 @@
 
 // ===== YomkDdsHandler (structures in YomkDdsPayload.h) =====
 YOMK_DEFINE_MSG_NS(dds, yomk::payload::dds::CreateNodeRequest, CreateNodeRequest, msg)
-YOMK_DEFINE_MSG_NS(dds, yomk::payload::dds::LoadXmlRequest, LoadXmlRequest, msg)
+YOMK_DEFINE_MSG_NS(dds, yomk::payload::dds::LoadCfgRequest, LoadCfgRequest, msg)
 YOMK_DEFINE_MSG_NS(dds, yomk::payload::dds::RegisterPubTopicRequest, RegisterPubTopicRequest, msg)
 YOMK_DEFINE_MSG_NS(dds, yomk::payload::dds::RegisterSubTopicRequest, RegisterSubTopicRequest, msg)
 YOMK_DEFINE_MSG_NS(dds, yomk::payload::dds::PublishRequest, PublishRequest, msg)

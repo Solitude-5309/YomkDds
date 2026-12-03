@@ -29,7 +29,7 @@ public:
 
 private:
     yomk::payload::Response getVersion(YomkConstMsgPtr pkg);
-    yomk::payload::Response loadXml(YomkConstMsgPtr pkg);
+    yomk::payload::Response loadCfg(YomkConstMsgPtr pkg);
     yomk::payload::Response createNode(YomkConstMsgPtr pkg);
     yomk::payload::Response deleteNode(YomkConstMsgPtr pkg);
     yomk::payload::Response registerPubTopic(YomkConstMsgPtr pkg);
@@ -44,7 +44,7 @@ private:
 
     // XML profiles raw string cached after a successful load: get_*_qos_from_xml
     // consumes the raw string, not a path; empty = not loaded. Written under
-    // mtx_ inside loadXml/createNode; readers only copy.
+    // mtx_ inside loadCfg/createNode; readers only copy.
     static std::string xmlCache_;
 
 public:

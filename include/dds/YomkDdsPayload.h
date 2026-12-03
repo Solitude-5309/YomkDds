@@ -134,12 +134,12 @@ inline bool YomkDdsUseXmlProfile()
 /**
  * @brief Default XML profiles path
  * @return YOMKDDS_XML_PROFILE_PATH when the master switch is on, otherwise empty
- * @note Path validity is validated by the load_xml endpoint; empty string
+ * @note Path validity is validated by the load_cfg endpoint; empty string
  *       skips loading silently
  */
 // @zh: 缺省 XML profiles 路径
 // @zh: return 总开关开启时取 YOMKDDS_XML_PROFILE_PATH，否则空串
-// @zh: note 路径合法性由 load_xml 端点校验；空串由调用方静默跳过加载
+// @zh: note 路径合法性由 load_cfg 端点校验；空串由调用方静默跳过加载
 inline std::string YomkDdsDefaultXmlProfilePath()
 {
     if (!YomkDdsUseXmlProfile())
@@ -286,13 +286,13 @@ struct CreateNodeRequest
 };
 
 /**
- * @brief load_xml request
+ * @brief load_cfg request
  * @note Success only proves the file parses and is cached; the three-level
  *       extraction chain applies when nodes are created afterwards
  */
-// @zh: load_xml 请求负载
+// @zh: load_cfg 请求负载
 // @zh: note 成功仅证明文件可解析并缓存；后续 create_node 按三级提取链叠加
-struct LoadXmlRequest
+struct LoadCfgRequest
 {
     std::string xmlPath = YomkDdsDefaultXmlProfilePath();  // relative or absolute
 };

@@ -29,8 +29,8 @@ set_tests_properties(TestYomkDdsNodeLifecycle PROPERTIES
 )
 
 # =============================================================================
-# 闭环 4：/load_xml 端点生命周期（XML 配置通道服务层可达面）
-# load_xml 五态（合法/不存在/空文件/非法 rc 回显/重复 load 整体替换）+ xmlCache() 白盒读回
+# 闭环 4：/load_cfg 端点生命周期（XML 配置通道服务层可达面）
+# load_cfg 五态（合法/不存在/空文件/非法 rc 回显/重复 load 整体替换）+ xmlCache() 白盒读回
 # + 时序语义（load 前 create 现状零改动 / load 后 create 合成链不阻断）+ 非法 serverLocator 回显。
 # QoS 字段级读回（按名/默认档/回退）、直配端到端、双通道合并与连通性在 NodeLifecycle（白盒）。
 # =============================================================================

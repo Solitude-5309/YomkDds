@@ -338,7 +338,7 @@ static bool autoLoadXmlProfile()
     {
         return true;
     }
-    // load_xml 端点在 /YomkDdsHandler 上，而本工具按需只注册调试/bag 服务——首次
+    // load_cfg 端点在 /YomkDdsHandler 上，而本工具按需只注册调试/bag 服务——首次
     // 触发自动加载时补注册 dds 服务（static 守卫保证全进程仅注册一次）
     static const bool ddsServiceReady = (yomk::server().srv<YomkDdsHandler>().create() == 0);
     if (!ddsServiceReady)

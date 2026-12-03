@@ -25,7 +25,7 @@ inline constexpr std::string_view kGetVersion = "/YomkDdsHandler/get_version";
 
 /** @brief Fast DDS XML profiles load endpoint */
 // @zh: 加载 Fast DDS XML profiles 端点
-inline constexpr std::string_view kLoadXml = "/YomkDdsHandler/load_xml";
+inline constexpr std::string_view kLoadCfg = "/YomkDdsHandler/load_cfg";
 
 /** @brief Create a DDS node endpoint */
 // @zh: 创建 DDS 节点端点
@@ -72,12 +72,12 @@ data 负载 String 包（版本串）；成功 msg。
 # Notes
 只读端点，线程安全。
 )";
-inline constexpr const char* kLoadXmlDesc = R"(
+inline constexpr const char* kLoadCfgDesc = R"(
 # Overview
 加载 Fast DDS XML profiles 文件并缓存 raw 串（节点层 QoS 提取链吃 raw 串而非文件路径）；再次成功调用整体替换缓存。
 
 # Inputs
-LoadXmlRequest：xmlPath（文件路径，相对/绝对均可，默认经环境变量回落）。
+LoadCfgRequest：xmlPath（文件路径，相对/绝对均可，默认经环境变量回落）。
 
 # Outputs
 data 无负载；成功 msg。

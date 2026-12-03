@@ -66,8 +66,8 @@ public:
         {
             return yomk::payload::Response(yomk::payload::ResStatus::Invalid, "YomkServer is not initialized");
         }
-        return yomk::server().url(yomk::url::dds::kLoadXml)
-            .msg(yomk::msgs::dds::LoadXmlRequest::shared(yomk::payload::dds::LoadXmlRequest{std::move(m_xmlPath)}))
+        return yomk::server().url(yomk::url::dds::kLoadCfg)
+            .msg(yomk::msgs::dds::LoadCfgRequest::shared(yomk::payload::dds::LoadCfgRequest{std::move(m_xmlPath)}))
             .request();
     }
 };
@@ -1926,8 +1926,8 @@ public:
         {
             return yomk::payload::Response(yomk::payload::ResStatus::Invalid, "YomkServer is not initialized");
         }
-        return yomk::server().url(yomk::url::dds::kLoadXml)
-            .msg(yomk::msgs::dds::LoadXmlRequest::shared(yomk::payload::dds::LoadXmlRequest{}))
+        return yomk::server().url(yomk::url::dds::kLoadCfg)
+            .msg(yomk::msgs::dds::LoadCfgRequest::shared(yomk::payload::dds::LoadCfgRequest{}))
             .request();
     }
 };

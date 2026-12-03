@@ -101,9 +101,9 @@ int main()
     auto *svc = new YomkDdsHandler(yomk::server().instance().get());
     check(yomk::server().srv_ptr(svc).add() == 0, "YomkDdsHandler 注册成功（所有权移交框架，init() 已内部调用）");
 
-    // 内省：9 个 dds 端点均已注册（闭环 4 增 /load_xml）
+    // 内省：9 个 dds 端点均已注册（闭环 4 增 /load_cfg）
     auto infos = testFuncInfos(svc);
-    check(infos.size() == 9 && infos.count("/get_version") && infos.count("/load_xml") && infos.count("/create_node") && infos.count("/delete_node") && infos.count("/register_pub_topic") && infos.count("/register_sub_topic") && infos.count("/publish") && infos.count("/loan") && infos.count("/discard_loan"),
+    check(infos.size() == 9 && infos.count("/get_version") && infos.count("/load_cfg") && infos.count("/create_node") && infos.count("/delete_node") && infos.count("/register_pub_topic") && infos.count("/register_sub_topic") && infos.count("/publish") && infos.count("/loan") && infos.count("/discard_loan"),
           "funcInfos 内省 9 端点齐全");
 
     testVersion(svc);

@@ -42,7 +42,7 @@ YomkDdsHandler::~YomkDdsHandler() = default;
 int YomkDdsHandler::init()
 {
     installFunc("/get_version", &YomkDdsHandler::getVersion, "", yomk::url::dds::kGetVersionDesc);
-    installFunc("/load_xml", &YomkDdsHandler::loadXml, yomk::msgs::dds::LoadXmlRequest::kTypeName, yomk::url::dds::kLoadXmlDesc);
+    installFunc("/load_cfg", &YomkDdsHandler::loadCfg, yomk::msgs::dds::LoadCfgRequest::kTypeName, yomk::url::dds::kLoadCfgDesc);
     installFunc("/create_node", &YomkDdsHandler::createNode, yomk::msgs::dds::CreateNodeRequest::kTypeName, yomk::url::dds::kCreateNodeDesc);
     installFunc("/delete_node", &YomkDdsHandler::deleteNode, yomk::msgs::String::kTypeName, yomk::url::dds::kDeleteNodeDesc);
     installFunc("/register_pub_topic", &YomkDdsHandler::registerPubTopic, yomk::msgs::dds::RegisterPubTopicRequest::kTypeName, yomk::url::dds::kRegisterPubTopicDesc);
@@ -59,30 +59,30 @@ yomk::payload::Response YomkDdsHandler::getVersion(YomkConstMsgPtr pkg)
     return yomk::payload::Response(yomk::payload::ResStatus::Succeeded, "ok", yomk::msgs::String::shared(version));
 }
 
-yomk::payload::Response YomkDdsHandler::loadXml(YomkConstMsgPtr pkg)
+yomk::payload::Response YomkDdsHandler::loadCfg(YomkConstMsgPtr pkg)
 {
-        if (!pkg || pkg->typeName() != yomk::msgs::dds::LoadXmlRequest::kTypeName)
+        if (!pkg || pkg->typeName() != yomk::msgs::dds::LoadCfgRequest::kTypeName)
     {
         return yomk::payload::Response(
-            yomk::payload::ResStatus::Failed, " pkg is null or pkg is not LoadXmlRequest. ");
+            yomk::payload::ResStatus::Failed, " pkg is null or pkg is not LoadCfgRequest. ");
     }
-    auto p = std::dynamic_pointer_cast<const yomk::msgs::dds::LoadXmlRequest>(pkg);
+    auto p = std::dynamic_pointer_cast<const yomk::msgs::dds::LoadCfgRequest>(pkg);
     if (!p)
     {
         return yomk::payload::Response(
-            yomk::payload::ResStatus::Failed, " pkg[LoadXmlRequest] is dynamic_pointer_cast failed. ");
+            yomk::payload::ResStatus::Failed, " pkg[LoadCfgRequest] is dynamic_pointer_cast failed. ");
     };
 
     if (p->msg.xmlPath.empty())
     {
-        yomk::log().tag("YomkDdsHandler::loadXml").error("xml path is empty");
+        yomk::log().tag("YomkDdsHandler::loadCfg").error("xml path is empty");
         return yomk::payload::Response(yomk::payload::ResStatus::Failed, "xml path is empty");
     }
     // 缓存 raw 串：节点层 QoS 提取链吃 raw 串而非文件路径
     std::ifstream file(p->msg.xmlPath);
     if (!file)
     {
-        yomk::log().tag("YomkDdsHandler::loadXml").error("xml file [", p->msg.xmlPath, "] not readable");
+        yomk::log().tag("YomkDdsHandler::loadCfg").error("xml file [", p->msg.xmlPath, "] not readable");
         return yomk::payload::Response(yomk::payload::ResStatus::Failed, "xml file [" + p->msg.xmlPath + "] not readable");
     }
     std::ostringstream buf;
@@ -90,7 +90,7 @@ yomk::payload::Response YomkDdsHandler::loadXml(YomkConstMsgPtr pkg)
     const std::string xml = buf.str();
     if (xml.empty())
     {
-        yomk::log().tag("YomkDdsHandler::loadXml").error("xml file [", p->msg.xmlPath, "] is empty");
+        yomk::log().tag("YomkDdsHandler::loadCfg").error("xml file [", p->msg.xmlPath, "] is empty");
         return yomk::payload::Response(yomk::payload::ResStatus::Failed, "xml file [" + p->msg.xmlPath + "] is empty");
     }
     // 此处仅证明文件可解析，QoS 提取由节点层经 xmlCache() 完成；rc 为 ReturnCode_t（int32_t），
@@ -99,7 +99,7 @@ yomk::payload::Response YomkDdsHandler::loadXml(YomkConstMsgPtr pkg)
     const auto rc = factory->load_XML_profiles_file(p->msg.xmlPath);
     if (rc != eprosima::fastdds::dds::RETCODE_OK)
     {
-        yomk::log().tag("YomkDdsHandler::loadXml").error("load_XML_profiles_file [", p->msg.xmlPath, "] failed, rc=", rc);
+        yomk::log().tag("YomkDdsHandler::loadCfg").error("load_XML_profiles_file [", p->msg.xmlPath, "] failed, rc=", rc);
         return yomk::payload::Response(
             yomk::payload::ResStatus::Failed,
             "load_XML_profiles_file [" + p->msg.xmlPath + "] failed, rc=" + std::to_string(rc));

@@ -80,7 +80,7 @@ yomk::payload::Response YomkDdsDebugHandler::createNode(YomkConstMsgPtr pkg)
     }
 
     auto node = std::make_unique<FastDDSDebugNode>();
-    // xmlCache 经 YomkDdsHandler::xmlCache() 单例取用（load_xml 成功后非空）；
+    // xmlCache 经 YomkDdsHandler::xmlCache() 单例取用（load_cfg 成功后非空）；
     // 直配串空串=不直配现状
     auto spec = yomkdds_xml::ParticipantQosSpec{};
     spec.xml = YomkDdsHandler::xmlCache();

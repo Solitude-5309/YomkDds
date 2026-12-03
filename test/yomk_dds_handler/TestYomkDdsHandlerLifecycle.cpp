@@ -1,8 +1,8 @@
 /**
  * @file TestYomkDdsHandlerLifecycle.cpp
- * @brief 闭环 4：XML 配置通道 /load_xml 端点 + serverLocator 直配（服务层生命周期）
+ * @brief 闭环 4：XML 配置通道 /load_cfg 端点 + serverLocator 直配（服务层生命周期）
  *
- * 范围：/YomkDdsHandler/load_xml 端点五态（合法 / 路径不存在 / 空文件 / 格式非法 rc 回显 /
+ * 范围：/YomkDdsHandler/load_cfg 端点五态（合法 / 路径不存在 / 空文件 / 格式非法 rc 回显 /
  *       重复 load 整体替换）+ xmlCache() 静态缓存白盒读回 + 时序语义（load 前 create_node
  *       现状零改动、load 后 create_node 合成链不阻断）+ create_node 非法 serverLocator
  *       容错回显（服务层 eNo 携带具体非法项）。
@@ -91,7 +91,7 @@ namespace
 
     YomkConstMsgPtr mkLoad(const std::string &xmlPath)
     {
-        return yomk::msgs::dds::LoadXmlRequest::shared(LoadXmlRequest{xmlPath});
+        return yomk::msgs::dds::LoadCfgRequest::shared(LoadCfgRequest{xmlPath});
     }
 
     YomkConstMsgPtr mkNode(uint32_t domainId, const std::string &nodeName, const std::string &serverLocator = "")
@@ -112,31 +112,31 @@ int main()
     check(testInvoke(svc, "/create_node", mkNode(TEST_DOMAIN, "ts_before_node")).status == yomk::payload::ResStatus::Succeeded,
           "load 前 create_node → eOk（XML 未加载=提取链跳过，现状行为零改动）");
 
-    // ---- B/C/D：load_xml 错误三态（均不落缓存）----
-    auto notExist = testInvoke(svc, "/load_xml", mkLoad("/tmp/yomkdds_test_no_such_profiles.xml"));
+    // ---- B/C/D：load_cfg 错误三态（均不落缓存）----
+    auto notExist = testInvoke(svc, "/load_cfg", mkLoad("/tmp/yomkdds_test_no_such_profiles.xml"));
     check(notExist.status == yomk::payload::ResStatus::Failed && notExist.msg.find("not readable") != std::string::npos,
-          "load_xml 路径不存在 → eNo not readable（文件读入前回显）");
+          "load_cfg 路径不存在 → eNo not readable（文件读入前回显）");
     check(YomkDdsHandler::xmlCache().empty(), "失败 load 不落缓存 → xmlCache() 仍空");
 
     const std::string emptyPath = "/tmp/yomkdds_test_empty_profiles.xml";
     check(writeTmpFile(emptyPath, ""), "写空 XML fixture → true");
-    auto isEmpty = testInvoke(svc, "/load_xml", mkLoad(emptyPath));
+    auto isEmpty = testInvoke(svc, "/load_cfg", mkLoad(emptyPath));
     check(isEmpty.status == yomk::payload::ResStatus::Failed && isEmpty.msg.find("is empty") != std::string::npos,
-          "load_xml 空文件 → eNo is empty（空 raw 串无提取价值，前置拦截）");
+          "load_cfg 空文件 → eNo is empty（空 raw 串无提取价值，前置拦截）");
 
     const std::string badPath = "/tmp/yomkdds_test_bad_profiles.xml";
     check(writeTmpFile(badPath, "this is not xml at all"), "写非法 XML fixture → true");
-    auto bad = testInvoke(svc, "/load_xml", mkLoad(badPath));
+    auto bad = testInvoke(svc, "/load_cfg", mkLoad(badPath));
     check(bad.status == yomk::payload::ResStatus::Failed && bad.msg.find("failed, rc=") != std::string::npos,
-          "load_xml 格式非法 → eNo failed, rc=<N>（load_XML_profiles_file 显式检查返回码，rc 整值回显）");
+          "load_cfg 格式非法 → eNo failed, rc=<N>（load_XML_profiles_file 显式检查返回码，rc 整值回显）");
     std::cout << "[OBSERVE] 非法 XML msg=\"" << bad.msg << "\"" << std::endl;
     check(YomkDdsHandler::xmlCache().empty(), "非法 XML 不落缓存 → xmlCache() 仍空");
 
-    // ---- E：load_xml 合法（缓存落定）----
+    // ---- E：load_cfg 合法（缓存落定）----
     const std::string validPath = "/tmp/yomkdds_test_valid_profiles.xml";
     check(writeTmpFile(validPath, kTestXml), "写合法 XML fixture → true");
-    auto ok = testInvoke(svc, "/load_xml", mkLoad(validPath));
-    check(ok.status == yomk::payload::ResStatus::Succeeded, "load_xml 合法文件 → eOk（load_XML_profiles_file 实际校验通过）");
+    auto ok = testInvoke(svc, "/load_cfg", mkLoad(validPath));
+    check(ok.status == yomk::payload::ResStatus::Succeeded, "load_cfg 合法文件 → eOk（load_XML_profiles_file 实际校验通过）");
     check(!YomkDdsHandler::xmlCache().empty() &&
               YomkDdsHandler::xmlCache().find("xml_by_name") != std::string::npos &&
               YomkDdsHandler::xmlCache().find("xml_default") != std::string::npos,
@@ -153,7 +153,7 @@ int main()
     // ---- G：重复 load 整体替换 ----
     const std::string reloadedPath = "/tmp/yomkdds_test_reloaded_profiles.xml";
     check(writeTmpFile(reloadedPath, kTestXmlReloaded), "写第二份合法 XML fixture → true");
-    check(testInvoke(svc, "/load_xml", mkLoad(reloadedPath)).status == yomk::payload::ResStatus::Succeeded,
+    check(testInvoke(svc, "/load_cfg", mkLoad(reloadedPath)).status == yomk::payload::ResStatus::Succeeded,
           "重复 load 第二份合法文件 → eOk（load_XML_profiles_file 注册表追加语义）");
     check(!YomkDdsHandler::xmlCache().empty() &&
               YomkDdsHandler::xmlCache().find("xml_reloaded") != std::string::npos &&

@@ -16,7 +16,7 @@ YomkDds 是基于 YomkServer 框架的 DDS 分布式通信扩展，集成 Fast D
 | 注册发布主题 | `yomk::dds().node(nodeName).topic(topicName).type(type)[.qos(qos)].create_pub()` | `/YomkDdsHandler/register_pub_topic` | type 为 `new XxxPubSubType()`，所有权移交服务端 |
 | 注册订阅主题 | `yomk::dds().node(nodeName).topic(topicName).type(type).sub_cb(callback)[.qos(qos)].create_sub()` | `/YomkDdsHandler/register_sub_topic` | callback 收到消息时回调，接收缓冲 data 由内部自动创建 |
 | 发布数据 | `yomk::dds().node(nodeName).topic(topicName).data(data).pub()` | `/YomkDdsHandler/publish` | data 为数据实例指针（借用，同步写入，caller 保留所有权） |
-| 加载 XML profiles | `yomk::dds().xml(xmlPath).load_cfg() / yomk::dds().load_cfg()` | `/YomkDdsHandler/load_xml` | participant 级配置入口，详见 [xml-profiles.md](./xml-profiles.md) |
+| 加载 XML profiles | `yomk::dds().xml(xmlPath).load_cfg() / yomk::dds().load_cfg()` | `/YomkDdsHandler/load_cfg` | participant 级配置入口，详见 [xml-profiles.md](./xml-profiles.md) |
 | Loan 借出零拷贝发布 | `yomk::dds().node(nodeName).topic(topicName).loan()` / `...topic(topicName).sample(sample).return_loan()` | `/YomkDdsHandler/loan`、`/YomkDdsHandler/discard_loan` | 详见 [loan-zero-copy.md](./loan-zero-copy.md) |
 
 返回值约定：除链式 `loan()`（返回值即借出样本指针，判空即失败判定）外，其余链式终结均返回 `yomk::payload::Response`，调用后须判 `status == yomk::payload::ResStatus::Succeeded`；失败时可读 `msg` 获取错误信息。

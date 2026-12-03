@@ -22,7 +22,7 @@
 // Node lifecycle as yomk::dds().node(name)[.domain/.udp_ds/.tcp_ds()].create() /
 // .remove(); topic registration as yomk::dds().node(name).topic(name)[.type()
 // (required)][.qos()].create_pub() or [.sub_cb()].create_sub(); publishing via
-// [.data()].pub(), zero-copy through loan()/[.sample()].return_loan(); XML profiles
+// [.data()].publish(), zero-copy through loan()/[.sample()].return_loan(); XML profiles
 // via [.xml(path)].load_cfg(); version via version(). Every terminator returns
 // yomk::payload::Response except loan(), whose pointer emptiness is the failure test.
 // Full behavior: docs/features/core-communication.md
@@ -30,7 +30,7 @@
 // 内敛于 yomk::detail::dds，调用方全程以 auto 接收，从不具名引用类型；builder 禁止缓存复用。
 // @zh: 节点生命周期 yomk::dds().node(name)[.domain/.udp_ds/.tcp_ds()].create() / .remove()；
 // @zh: 主题登记 yomk::dds().node(name).topic(name)[.type()（必填）][.qos()].create_pub() 或
-// @zh: [.sub_cb()].create_sub()；发布 [.data()].pub()；零拷贝 loan()/[.sample()].return_loan()；
+// @zh: [.sub_cb()].create_sub()；发布 [.data()].publish()；零拷贝 loan()/[.sample()].return_loan()；
 // @zh: XML profiles [.xml(path)].load_cfg()；版本 version()；
 // @zh: 终结均返回 yomk::payload::Response（仅 loan() 例外，以返回指针判空作失败判定）；
 // @zh: 详见 docs/features/core-communication.md
@@ -76,11 +76,11 @@ public:
  * @brief Topic registration facet: carries the nodeName/topicName accumulated by
  *        node().topic(), required type() and optional qos() accumulators,
  *        terminated by create_pub() (publisher) or sub_cb()...create_sub() (subscriber);
- *        data()...pub() publishes one message on an already-registered publisher topic
+ *        data()...publish() publishes one message on an already-registered publisher topic
  */
 // @zh: 主题注册分面：承载 node().topic() 累积的节点名/主题名，type() 必填与
 // @zh: qos() 可选累积器，create_pub()（发布）或 sub_cb()...create_sub()（订阅）终结；
-// @zh: data()...pub() 向已注册发布主题发送一条消息
+// @zh: data()...publish() 向已注册发布主题发送一条消息
 class TopicBuilder
 {
     std::string m_nodeName;
@@ -202,7 +202,7 @@ public:
     // @zh: 向已注册发布主题发送一条消息（请求终结）
     // @zh: return Response，成功判定 status == Succeeded，失败原因读 msg
     // @zh: note publish 同步写入；主题须先经 create_pub() 注册，未注册返回错误
-    yomk::payload::Response pub()
+    yomk::payload::Response publish()
     {
         if (!requireServer())
         {

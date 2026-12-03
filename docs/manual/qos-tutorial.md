@@ -75,7 +75,7 @@ int main(int argc, char *argv[])
     {
         yomk::dds_idl::std_msgs::MString msg;
         msg.data("hello " + std::to_string(i));
-        yomk::dds().node("qos_node").topic("qos_topic").data(&msg).pub();
+        yomk::dds().node("qos_node").topic("qos_topic").data(&msg).publish();
         yomk::log().tag("QosExample").info("[SEND] ", msg.data());
         std::this_thread::sleep_for(std::chrono::milliseconds(100));
     }

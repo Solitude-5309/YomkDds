@@ -67,7 +67,7 @@ int main()
     {
         yomk::dds_idl::std_msgs::MString msg;
         msg.data("hello world " + std::to_string(total));
-        resp = yomk::dds().node("ds_pub_node").topic("ds_hello_world").data(&msg).pub();
+        resp = yomk::dds().node("ds_pub_node").topic("ds_hello_world").data(&msg).publish();
         if (resp.status != yomk::payload::ResStatus::Succeeded)
         {
             failCount++;

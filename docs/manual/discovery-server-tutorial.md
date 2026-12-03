@@ -93,14 +93,14 @@ if (resp.status != yomk::payload::ResStatus::Succeeded)
 resp = yomk::dds().node("ds_pub_node").topic("ds_hello_world").type(new yomk::dds_idl::std_msgs::MStringPubSubType()).create_pub();
 ```
 
-发布主循环（每 1s 发布一次直到 Ctrl+C；`pub()` 失败计数）：
+发布主循环（每 1s 发布一次直到 Ctrl+C；`publish()` 失败计数）：
 
 ```cpp
 while (!g_stop.load())
 {
     yomk::dds_idl::std_msgs::MString msg;
     msg.data("hello world " + std::to_string(total));
-    resp = yomk::dds().node("ds_pub_node").topic("ds_hello_world").data(&msg).pub();
+    resp = yomk::dds().node("ds_pub_node").topic("ds_hello_world").data(&msg).publish();
     // ... 成功打印 [SEND]，失败打印 [SEND] publish failed ...
     total++;
     std::this_thread::sleep_for(std::chrono::seconds(1));

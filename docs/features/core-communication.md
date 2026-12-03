@@ -15,7 +15,7 @@ YomkDds 是基于 YomkServer 框架的 DDS 分布式通信扩展，集成 Fast D
 | 删除节点 | `yomk::dds().node(nodeName).remove()` | `/YomkDdsHandler/delete_node` | 销毁节点及其全部 DDS 实体，不存在的节点返回错误 |
 | 注册发布主题 | `yomk::dds().node(nodeName).topic(topicName).type(type)[.qos(qos)].create_pub()` | `/YomkDdsHandler/create_pub_topic` | type 为 `new XxxPubSubType()`，所有权移交服务端 |
 | 注册订阅主题 | `yomk::dds().node(nodeName).topic(topicName).type(type).sub_cb(callback)[.qos(qos)].create_sub()` | `/YomkDdsHandler/create_sub_topic` | callback 收到消息时回调，接收缓冲 data 由内部自动创建 |
-| 发布数据 | `yomk::dds().node(nodeName).topic(topicName).data(data).pub()` | `/YomkDdsHandler/publish` | data 为数据实例指针（借用，同步写入，caller 保留所有权） |
+| 发布数据 | `yomk::dds().node(nodeName).topic(topicName).data(data).publish()` | `/YomkDdsHandler/publish` | data 为数据实例指针（借用，同步写入，caller 保留所有权） |
 | 加载 XML profiles | `yomk::dds().xml(xmlPath).load_cfg() / yomk::dds().load_cfg()` | `/YomkDdsHandler/load_cfg` | participant 级配置入口，详见 [xml-profiles.md](./xml-profiles.md) |
 | Loan 借出零拷贝发布 | `yomk::dds().node(nodeName).topic(topicName).loan()` / `...topic(topicName).sample(sample).return_loan()` | `/YomkDdsHandler/loan`、`/YomkDdsHandler/return_loan` | 详见 [loan-zero-copy.md](./loan-zero-copy.md) |
 
@@ -84,7 +84,7 @@ int main(int argc, char *argv[])
     {
         yomk::dds_idl::std_msgs::MString msg;
         msg.data("hello " + std::to_string(i));
-        yomk::dds().node("node0").topic("my_topic").data(&msg).pub();
+        yomk::dds().node("node0").topic("my_topic").data(&msg).publish();
         yomk::log().tag("PubSubExample").info("[SEND] ", msg.data());
         std::this_thread::sleep_for(std::chrono::milliseconds(100));
     }

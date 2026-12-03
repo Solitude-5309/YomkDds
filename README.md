@@ -61,7 +61,7 @@
 | `yomk::dds().node(nodeName).remove()` | 删除节点 |
 | `yomk::dds().node(nodeName).topic(topicName).type(type)[.qos(qos)].create_pub()` | 注册发布主题（qos 详见 [qos-profiles](docs/features/qos-profiles.md)） |
 | `yomk::dds().node(nodeName).topic(topicName).type(type).sub_cb(callback)[.qos(qos)].create_sub()` | 注册订阅主题 |
-| `yomk::dds().node(nodeName).topic(topicName).data(data).pub()` | 发布数据 |
+| `yomk::dds().node(nodeName).topic(topicName).data(data).publish()` | 发布数据 |
 | `yomk::dds().node(nodeName).topic(topicName).loan()` | 借出发送缓冲，返回值判空即失败判定（详见 [loan-zero-copy](docs/features/loan-zero-copy.md)） |
 | `yomk::dds().node(nodeName).topic(topicName).sample(sample).return_loan()` | 归还未发布的借出缓冲 |
 

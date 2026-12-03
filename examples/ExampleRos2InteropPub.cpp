@@ -64,7 +64,7 @@ int main()
     {
         yomk::dds_idl::std_msgs::MString msg;
         msg.data("interop hello " + std::to_string(seq++));
-        resp = yomk::dds().node("interop_pub").topic("rt/chatter_interop").data(&msg).pub();
+        resp = yomk::dds().node("interop_pub").topic("rt/chatter_interop").data(&msg).publish();
         if (resp.status != yomk::payload::ResStatus::Succeeded)
         {
             yomk::log().tag("ExampleRos2InteropPub").error("[SEND] publish failed");

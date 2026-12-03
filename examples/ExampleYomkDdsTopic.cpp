@@ -88,7 +88,7 @@ int main(int argc, char* argv[])
     {
         yomk::dds_idl::std_msgs::MString msg;
         msg.data("Hello YomkDdsHandler " + std::to_string(i));
-        resp = yomk::dds().node("node0").topic("dds_demo_topic").data(&msg).pub();
+        resp = yomk::dds().node("node0").topic("dds_demo_topic").data(&msg).publish();
         if (resp.status != yomk::payload::ResStatus::Succeeded)
         {
             yomk::log().tag("ExampleYomkDdsTopic").error("[SEND] 发布失败: ", msg.data(), " status=", static_cast<int>(resp.status));

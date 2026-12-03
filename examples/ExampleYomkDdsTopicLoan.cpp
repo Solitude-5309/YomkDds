@@ -90,7 +90,7 @@ int main(int argc, char* argv[])
             break;
         }
         static_cast<yomk::dds_idl::std_msgs::MInt32*>(loanPtr)->data(100 + i);
-        resp = yomk::dds().node("node0").topic("loan_topic").data(loanPtr).pub();
+        resp = yomk::dds().node("node0").topic("loan_topic").data(loanPtr).publish();
         if (resp.status != yomk::payload::ResStatus::Succeeded)
         {
             yomk::log().tag("ExampleYomkDdsTopicLoan").error("[SEND] 借出发布失败: ", 100 + i, " status=", static_cast<int>(resp.status));

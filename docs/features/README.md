@@ -49,7 +49,7 @@ flowchart LR
 | 核心通信 | 加载 XML profiles | `yomk::dds().xml(xmlPath).load_cfg()` | — | [xml-profiles.md](./xml-profiles.md) |
 | 核心通信 | 创建/删除节点 | `yomk::dds().node(nodeName).create()` / `...node(nodeName).remove()` | — | [core-communication.md](./core-communication.md) |
 | 核心通信 | 注册发布/订阅主题 | `yomk::dds().node(...).topic(...).type(...).create_pub() / ...create_sub()` | — | [core-communication.md](./core-communication.md) |
-| 核心通信 | 发布消息 | `yomk::dds().node(...).topic(...).data(...).pub()` | — | [core-communication.md](./core-communication.md) |
+| 核心通信 | 发布消息 | `yomk::dds().node(...).topic(...).data(...).publish()` | — | [core-communication.md](./core-communication.md) |
 | 核心通信 | Loan 借出零拷贝发布 | `yomk::dds().node(...).topic(...).loan()` / `...sample(...).return_loan()` | — | [loan-zero-copy.md](./loan-zero-copy.md) |
 | QoS | 端点 QoS 描述（8 项 + ROS2 底座） | `DDSQosProfile`（qos() 累积器） | `--qos-ros` / `--qos-*` / `--qos-file` | [qos-profiles.md](./qos-profiles.md) |
 | 发现 | 发现服务器 UDP/TCP 直配 | `yomk::dds().node(...)`/`.debug()`/`.bag()` 直配累积器 | 发现服务器三环境变量 | [discovery-server.md](./discovery-server.md) |

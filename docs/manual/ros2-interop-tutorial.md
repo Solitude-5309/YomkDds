@@ -69,7 +69,7 @@ if (resp.status != yomk::payload::ResStatus::Succeeded)
 // 3. 1Hz 持续发布（Ctrl+C/SIGTERM 置位 g_stop 后跳出，清理退出）
 yomk::dds_idl::std_msgs::MString msg;
 msg.data("interop hello " + std::to_string(seq++));
-resp = yomk::dds().node("interop_pub").topic("rt/chatter_interop").data(&msg).pub();
+resp = yomk::dds().node("interop_pub").topic("rt/chatter_interop").data(&msg).publish();
 ```
 
 两个关键约束：

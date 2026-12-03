@@ -563,7 +563,7 @@ namespace
             check(nodeB.setDomainId(202, "ds_conn_b", dsSpec), "Part F: 节点 B 直配 CLIENT（域 202）→ true");
 
             std::atomic<int> recvCount{0};
-            check(nodeB.registerSubTopic("ds_conn_topic", new yomk::dds_idl::std_msgs::MStringPubSubType(),
+            check(nodeB.createSubTopic("ds_conn_topic", new yomk::dds_idl::std_msgs::MStringPubSubType(),
                       [&recvCount](const void *) { recvCount.fetch_add(1, std::memory_order_relaxed); }),
                   "Part F: B 登记 ds_conn_topic 订阅（收到即计数）");
             check(nodeA.createPubTopic("ds_conn_topic", new yomk::dds_idl::std_msgs::MStringPubSubType()),
@@ -664,8 +664,8 @@ namespace
                   "Part G: 创建 env_sub_node（域 204，请求无 locator）→ eOk（env 直配 CLIENT）");
 
             std::atomic<int> recvCount{0};
-            check(testInvoke(svc, "/register_sub_topic",
-                      yomk::msgs::dds::RegisterSubTopicRequest::shared(RegisterSubTopicRequest{"env_sub_node", "env_conn_topic", new yomk::dds_idl::std_msgs::MStringPubSubType(),
+            check(testInvoke(svc, "/create_sub_topic",
+                      yomk::msgs::dds::CreateSubTopicRequest::shared(CreateSubTopicRequest{"env_sub_node", "env_conn_topic", new yomk::dds_idl::std_msgs::MStringPubSubType(),
                               [&recvCount](const void *) { recvCount.fetch_add(1, std::memory_order_relaxed); }}))
                       .status == yomk::payload::ResStatus::Succeeded,
                   "Part G: env_sub_node 登记 env_conn_topic 订阅（收到即计数）");

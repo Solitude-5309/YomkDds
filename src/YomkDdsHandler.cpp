@@ -1,5 +1,5 @@
 // 内存所有权协议（贯穿全部 handler，无法从签名推导）：
-//   type（CreatePubTopicRequest/RegisterSubTopicRequest.type）caller new、服务端全路径接管，无论成败均由本服务 delete；
+//   type（CreatePubTopicRequest/CreateSubTopicRequest.type）caller new、服务端全路径接管，无论成败均由本服务 delete；
 //   data（PublishRequest.data）借用（非所有权），publish 同步写入后归 caller 管理；
 //   sample（DiscardLoanRequest.sample/LoanSample.sample）从 writer 池借出，经 write（发布）或 discard（归还）交回中间件。
 #include "YomkDdsHandler.h"
@@ -46,7 +46,7 @@ int YomkDdsHandler::init()
     installFunc("/create_node", &YomkDdsHandler::createNode, yomk::msgs::dds::CreateNodeRequest::kTypeName, yomk::url::dds::kCreateNodeDesc);
     installFunc("/delete_node", &YomkDdsHandler::deleteNode, yomk::msgs::String::kTypeName, yomk::url::dds::kDeleteNodeDesc);
     installFunc("/create_pub_topic", &YomkDdsHandler::createPubTopic, yomk::msgs::dds::CreatePubTopicRequest::kTypeName, yomk::url::dds::kCreatePubTopicDesc);
-    installFunc("/register_sub_topic", &YomkDdsHandler::registerSubTopic, yomk::msgs::dds::RegisterSubTopicRequest::kTypeName, yomk::url::dds::kRegisterSubTopicDesc);
+    installFunc("/create_sub_topic", &YomkDdsHandler::createSubTopic, yomk::msgs::dds::CreateSubTopicRequest::kTypeName, yomk::url::dds::kCreateSubTopicDesc);
     installFunc("/publish", &YomkDdsHandler::publish, yomk::msgs::dds::PublishRequest::kTypeName, yomk::url::dds::kPublishDesc);
     installFunc("/loan", &YomkDdsHandler::loan, yomk::msgs::dds::LoanRequest::kTypeName, yomk::url::dds::kLoanDesc);
     installFunc("/discard_loan", &YomkDdsHandler::discardLoan, yomk::msgs::dds::DiscardLoanRequest::kTypeName, yomk::url::dds::kDiscardLoanDesc);
@@ -223,34 +223,34 @@ yomk::payload::Response YomkDdsHandler::createPubTopic(YomkConstMsgPtr pkg)
     return yomk::payload::Response(yomk::payload::ResStatus::Succeeded, "ok");
 }
 
-yomk::payload::Response YomkDdsHandler::registerSubTopic(YomkConstMsgPtr pkg)
+yomk::payload::Response YomkDdsHandler::createSubTopic(YomkConstMsgPtr pkg)
 {
-        if (!pkg || pkg->typeName() != yomk::msgs::dds::RegisterSubTopicRequest::kTypeName)
+        if (!pkg || pkg->typeName() != yomk::msgs::dds::CreateSubTopicRequest::kTypeName)
     {
         return yomk::payload::Response(
-            yomk::payload::ResStatus::Failed, " pkg is null or pkg is not RegisterSubTopicRequest. ");
+            yomk::payload::ResStatus::Failed, " pkg is null or pkg is not CreateSubTopicRequest. ");
     }
-    auto p = std::dynamic_pointer_cast<const yomk::msgs::dds::RegisterSubTopicRequest>(pkg);
+    auto p = std::dynamic_pointer_cast<const yomk::msgs::dds::CreateSubTopicRequest>(pkg);
     if (!p)
     {
         return yomk::payload::Response(
-            yomk::payload::ResStatus::Failed, " pkg[RegisterSubTopicRequest] is dynamic_pointer_cast failed. ");
+            yomk::payload::ResStatus::Failed, " pkg[CreateSubTopicRequest] is dynamic_pointer_cast failed. ");
     };
 
     std::lock_guard<std::mutex> lock(mtx_);
     auto it = nodes_.find(p->msg.nodeName);
     if (it == nodes_.end())
     {
-        yomk::log().tag("YomkDdsHandler::registerSubTopic").error("node [", p->msg.nodeName, "] not exists");
+        yomk::log().tag("YomkDdsHandler::createSubTopic").error("node [", p->msg.nodeName, "] not exists");
         // type 所有权无条件接管：未委托到节点层，须在此释放避免泄漏
         delete static_cast<eprosima::fastdds::dds::TopicDataType*>(p->msg.type);
         return yomk::payload::Response(yomk::payload::ResStatus::Failed, "node [" + p->msg.nodeName + "] not exists");
     }
-    if (!it->second->registerSubTopic(p->msg.topicName, p->msg.type, p->msg.callback, p->msg.qos))
+    if (!it->second->createSubTopic(p->msg.topicName, p->msg.type, p->msg.callback, p->msg.qos))
     {
-        yomk::log().tag("YomkDdsHandler::registerSubTopic").error("registerSubTopic [", p->msg.topicName, "] failed on node [", p->msg.nodeName, "]");
+        yomk::log().tag("YomkDdsHandler::createSubTopic").error("createSubTopic [", p->msg.topicName, "] failed on node [", p->msg.nodeName, "]");
         return yomk::payload::Response(
-            yomk::payload::ResStatus::Failed, "registerSubTopic [" + p->msg.topicName + "] failed on node [" + p->msg.nodeName + "]");
+            yomk::payload::ResStatus::Failed, "createSubTopic [" + p->msg.topicName + "] failed on node [" + p->msg.nodeName + "]");
     }
     return yomk::payload::Response(yomk::payload::ResStatus::Succeeded, "ok");
 }

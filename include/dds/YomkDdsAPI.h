@@ -175,9 +175,9 @@ public:
         {
             return yomk::payload::Response(yomk::payload::ResStatus::Invalid, "sub_cb() callback is required");
         }
-        return yomk::server().url(yomk::url::dds::kRegisterSubTopic)
-            .msg(yomk::msgs::dds::RegisterSubTopicRequest::shared(
-                yomk::payload::dds::RegisterSubTopicRequest{std::move(m_nodeName), std::move(m_topicName), m_type, std::move(m_callback), std::move(m_qos)}))
+        return yomk::server().url(yomk::url::dds::kCreateSubTopic)
+            .msg(yomk::msgs::dds::CreateSubTopicRequest::shared(
+                yomk::payload::dds::CreateSubTopicRequest{std::move(m_nodeName), std::move(m_topicName), m_type, std::move(m_callback), std::move(m_qos)}))
             .request();
     }
     /**

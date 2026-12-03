@@ -44,7 +44,7 @@
 
 #include "TestCheck.h"
 #include "TestServiceAccess.h"
-// 引服务头：YomkDdsHandler + Node/CreatePubTopicRequest/RegisterSubTopicRequest/Publish/Loan/
+// 引服务头：YomkDdsHandler + Node/CreatePubTopicRequest/CreateSubTopicRequest/Publish/Loan/
 // LoanSample/String + YOMK_* 宏
 #include "YomkDdsHandler.h"
 #include "YomkDdsMsg.h"
@@ -211,8 +211,8 @@ namespace
             {
                 ++regPubOk;
             }
-            if (testInvoke(svc, "/register_sub_topic",
-                            yomk::msgs::dds::RegisterSubTopicRequest::shared(RegisterSubTopicRequest{name, "s1_topic", new yomk::dds_idl::std_msgs::MInt32PubSubType(), cb}))
+            if (testInvoke(svc, "/create_sub_topic",
+                            yomk::msgs::dds::CreateSubTopicRequest::shared(CreateSubTopicRequest{name, "s1_topic", new yomk::dds_idl::std_msgs::MInt32PubSubType(), cb}))
                     .status == yomk::payload::ResStatus::Succeeded)
             {
                 ++regSubOk;
@@ -430,8 +430,8 @@ namespace
             {
                 ++regPubOk;
             }
-            if (testInvoke(svc, "/register_sub_topic",
-                            yomk::msgs::dds::RegisterSubTopicRequest::shared(RegisterSubTopicRequest{node, t, new yomk::dds_idl::std_msgs::MInt32PubSubType(), cb}))
+            if (testInvoke(svc, "/create_sub_topic",
+                            yomk::msgs::dds::CreateSubTopicRequest::shared(CreateSubTopicRequest{node, t, new yomk::dds_idl::std_msgs::MInt32PubSubType(), cb}))
                     .status == yomk::payload::ResStatus::Succeeded)
             {
                 ++regSubOk;

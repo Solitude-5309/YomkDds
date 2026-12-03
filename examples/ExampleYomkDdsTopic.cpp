@@ -18,7 +18,7 @@
 using namespace yomk;
 
 // 单进程完整流程示例：同一节点内注册发布与订阅主题，发布 5 条 MString 并在订阅回调中接收打印，最后销毁节点。
-// 覆盖 create_node / create_pub_topic / register_sub_topic / publish / delete_node 全流程。
+// 覆盖 create_node / create_pub_topic / create_sub_topic / publish / delete_node 全流程。
 int main(int argc, char* argv[])
 {
     yomk::server().init();
@@ -60,7 +60,7 @@ int main(int argc, char* argv[])
     }
 
     // 3. 注册订阅主题：回调中累加计数并记录最后一条消息
-    yomk::log().tag("ExampleYomkDdsTopic").info("=== YomkDdsHandler::registerSubTopic ===");
+    yomk::log().tag("ExampleYomkDdsTopic").info("=== YomkDdsHandler::createSubTopic ===");
     std::atomic<int> received{0};
     std::mutex msgMtx;
     std::string lastMsg;

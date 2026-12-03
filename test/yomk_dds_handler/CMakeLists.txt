@@ -44,8 +44,8 @@ set_tests_properties(TestYomkDdsHandlerLifecycle PROPERTIES
 
 # =============================================================================
 # MC3：主题注册 + 端到端发布订阅（真实 DDS + std_msgs 真实类型指针）
-# 首次功能触达 createPubTopic/registerSubTopic/getOrCreateTopic/publish/on_data_available
-# 与 F1 SubResGuard 所在的 registerSubTopic happy-path；首次引入 std_msgs 依赖。
+# 首次功能触达 createPubTopic/createSubTopic/getOrCreateTopic/publish/on_data_available
+# 与 F1 SubResGuard 所在的 createSubTopic happy-path；首次引入 std_msgs 依赖。
 # =============================================================================
 add_executable(TestYomkDdsTopic TestYomkDdsTopic.cpp)
 target_link_libraries(TestYomkDdsTopic PRIVATE yomkdds_under_test std_msgs)

@@ -313,12 +313,12 @@ struct CreatePubTopicRequest
 };
 
 /**
- * @brief register_sub_topic request
+ * @brief create_sub_topic request
  * @warning Same type ownership transfer as Topic
  */
-// @zh: register_sub_topic 请求负载
+// @zh: create_sub_topic 请求负载
 // @zh: warning type 所有权语义同 CreatePubTopicRequest
-struct RegisterSubTopicRequest
+struct CreateSubTopicRequest
 {
     std::string nodeName;
     std::string topicName;

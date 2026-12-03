@@ -32,7 +32,7 @@
 
 #include "TestCheck.h"
 #include "TestServiceAccess.h"
-#include "YomkDdsHandler.h" // 服务 + CreatePubTopicRequest/RegisterSubTopicRequest/Publish + String + YOMK_* 宏
+#include "YomkDdsHandler.h" // 服务 + CreatePubTopicRequest/CreateSubTopicRequest/Publish + String + YOMK_* 宏
 #include "YomkDdsMsg.h"
 
 // 引消息类型：yomk::dds_idl::std_msgs::MFloat32/MFloat64/MInt64/MBool/MString/MByteArray 数据类
@@ -73,8 +73,8 @@ namespace
         // ---- A1：pub 侧类型冲突（sub 先占用 topic，pub 后注册不同类型 → getOrCreateTopic 冲突 L215）----
         check(testInvoke(svc, "/create_node", mkNode(TEST_DOMAIN, "ta_node")).status == yomk::payload::ResStatus::Succeeded,
               "创建 ta_node(domain 200) → eOk");
-        check(testInvoke(svc, "/register_sub_topic",
-                          yomk::msgs::dds::RegisterSubTopicRequest::shared(RegisterSubTopicRequest{"ta_node", "shared_t", new yomk::dds_idl::std_msgs::MInt32PubSubType(), nullptr}))
+        check(testInvoke(svc, "/create_sub_topic",
+                          yomk::msgs::dds::CreateSubTopicRequest::shared(CreateSubTopicRequest{"ta_node", "shared_t", new yomk::dds_idl::std_msgs::MInt32PubSubType(), nullptr}))
                       .status == yomk::payload::ResStatus::Succeeded,
               "A1 sub 先占用 shared_t(MInt32) → eOk（topics_[shared_t] 绑定 MInt32）");
         check(testInvoke(svc, "/create_pub_topic",
@@ -97,8 +97,8 @@ namespace
             lastValue = m->data();
             received++;
         };
-        check(testInvoke(svc, "/register_sub_topic",
-                          yomk::msgs::dds::RegisterSubTopicRequest::shared(RegisterSubTopicRequest{"tb_node", "reuse_t", new yomk::dds_idl::std_msgs::MInt32PubSubType(), cb}))
+        check(testInvoke(svc, "/create_sub_topic",
+                          yomk::msgs::dds::CreateSubTopicRequest::shared(CreateSubTopicRequest{"tb_node", "reuse_t", new yomk::dds_idl::std_msgs::MInt32PubSubType(), cb}))
                       .status == yomk::payload::ResStatus::Succeeded,
               "A2 sub 先建 reuse_t(MInt32_1) → eOk");
         check(testInvoke(svc, "/create_pub_topic",
@@ -205,8 +205,8 @@ namespace
                 }
                 received++;
             };
-            check(testInvoke(svc, "/register_sub_topic",
-                              yomk::msgs::dds::RegisterSubTopicRequest::shared(RegisterSubTopicRequest{node, topic, new PubSubT(), cb}))
+            check(testInvoke(svc, "/create_sub_topic",
+                              yomk::msgs::dds::CreateSubTopicRequest::shared(CreateSubTopicRequest{node, topic, new PubSubT(), cb}))
                           .status == yomk::payload::ResStatus::Succeeded,
                   label + " register_sub → eOk");
         }

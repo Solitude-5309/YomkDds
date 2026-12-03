@@ -29,7 +29,7 @@
 
 #include "TestCheck.h"
 #include "TestServiceAccess.h"
-// 引服务头：LoanRequest/DiscardLoanRequest/LoanSample/CreatePubTopicRequest/RegisterSubTopicRequest/Publish + String + YOMK_* 宏
+// 引服务头：LoanRequest/DiscardLoanRequest/LoanSample/CreatePubTopicRequest/CreateSubTopicRequest/Publish + String + YOMK_* 宏
 #include "YomkDdsHandler.h"
 #include "YomkDdsMsg.h"
 
@@ -113,10 +113,10 @@ namespace
             lastValue = m->data();
             received++;
         };
-        check(testInvoke(svc, "/register_sub_topic",
-                          yomk::msgs::dds::RegisterSubTopicRequest::shared(RegisterSubTopicRequest{"e2e_loan_node", "loan_e2e", new yomk::dds_idl::std_msgs::MInt32PubSubType(), cb}))
+        check(testInvoke(svc, "/create_sub_topic",
+                          yomk::msgs::dds::CreateSubTopicRequest::shared(CreateSubTopicRequest{"e2e_loan_node", "loan_e2e", new yomk::dds_idl::std_msgs::MInt32PubSubType(), cb}))
                       .status == yomk::payload::ResStatus::Succeeded,
-              "register_sub_topic loan_e2e(callback) → eOk");
+              "create_sub_topic loan_e2e(callback) → eOk");
 
         std::this_thread::sleep_for(std::chrono::seconds(1)); // 等待 discovery
 

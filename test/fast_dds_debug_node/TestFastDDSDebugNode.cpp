@@ -707,9 +707,9 @@ int main()
               "命名 peer setDomainId(200, test-nodeinfo-peer) → true（test 前缀命名）");
         check(peer.createPubTopic(NODEINFO_PUB_TOPIC, new yomk::dds_idl::std_msgs::MStringPubSubType()),
               "命名 peer createPubTopic(t_nodeinfo_pub, MString) → true");
-        check(peer.registerSubTopic(NODEINFO_SUB_TOPIC, new yomk::dds_idl::std_msgs::MStringPubSubType(),
+        check(peer.createSubTopic(NODEINFO_SUB_TOPIC, new yomk::dds_idl::std_msgs::MStringPubSubType(),
                   [](const void *) {}),
-              "命名 peer registerSubTopic(t_nodeinfo_sub, MString) → true（空回调，本用例无流量）");
+              "命名 peer createSubTopic(t_nodeinfo_sub, MString) → true（空回调，本用例无流量）");
         check(peer.createPubTopic(NODEINFO_NESTED_TOPIC,
                   new yomk::dds_idl::std_msgs::MUCharMultiArrayPubSubType()),
               "命名 peer createPubTopic(t_nodeinfo_nested, MUCharMultiArray) → true（嵌套依赖用例）");

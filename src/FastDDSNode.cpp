@@ -15,7 +15,7 @@ constexpr int64_t kNsPerSec = 1000000000LL;
 constexpr int32_t kRos2DefaultDepth = 10;
 constexpr int32_t kRos2SensorDataDepth = 5;
 
-// registerSubTopic 异常安全守卫：栈展开时释放已建资源，防止泄漏。
+// createSubTopic 异常安全守卫：栈展开时释放已建资源，防止泄漏。
 struct SubResGuard
 {
     eprosima::fastdds::dds::Subscriber* subscriber = nullptr;
@@ -389,7 +389,7 @@ bool FastDDSNode::createPubTopic(const std::string& topicName, void* type, const
 }
 
 // type 所有权无条件接管（含失败/异常路径，经 SubResGuard 与主题回滚释放）。
-bool FastDDSNode::registerSubTopic(const std::string& topicName, void* type, DataCallback callback,
+bool FastDDSNode::createSubTopic(const std::string& topicName, void* type, DataCallback callback,
     const DDSQosProfile& qos)
 {
     std::lock_guard<std::mutex> lock(mtx_);

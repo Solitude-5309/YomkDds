@@ -41,7 +41,7 @@ inline constexpr std::string_view kCreatePubTopic = "/YomkDdsHandler/create_pub_
 
 /** @brief Register a subscriber topic endpoint */
 // @zh: 注册订阅主题端点
-inline constexpr std::string_view kRegisterSubTopic = "/YomkDdsHandler/register_sub_topic";
+inline constexpr std::string_view kCreateSubTopic = "/YomkDdsHandler/create_sub_topic";
 
 /** @brief Publish one message endpoint */
 // @zh: 发布消息端点
@@ -136,12 +136,12 @@ data 无负载；成功 msg。
 # Notes
 注册后即可经 /publish 发布或经 /loan 借出零拷贝缓冲。失败归因：Failed=节点不存在/注册失败。
 )";
-inline constexpr const char* kRegisterSubTopicDesc = R"(
+inline constexpr const char* kCreateSubTopicDesc = R"(
 # Overview
 在节点注册订阅主题（携带逐条回调）。
 
 # Inputs
-RegisterSubTopicRequest：nodeName、topicName、type（TopicDataType* 实例，caller new）、callback（每收到一条消息回调一次）、qos（全哨兵默认保持 Fast DDS 基座）。
+CreateSubTopicRequest：nodeName、topicName、type（TopicDataType* 实例，caller new）、callback（每收到一条消息回调一次）、qos（全哨兵默认保持 Fast DDS 基座）。
 
 # Outputs
 data 无负载；成功 msg。

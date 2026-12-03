@@ -55,9 +55,9 @@ public:
         const yomkdds_xml::ParticipantQosSpec& spec = yomkdds_xml::ParticipantQosSpec{},
         std::string* err = nullptr);
     // 接管 type 所有权；qos 缺省全哨兵=端点默认底座，非哨兵项逐项覆盖。
-    bool registerSubTopic(const std::string& topicName, void* type, DataCallback callback,
+    bool createSubTopic(const std::string& topicName, void* type, DataCallback callback,
         const DDSQosProfile& qos = DDSQosProfile{});
-    // 接管 type 所有权；qos 同 registerSubTopic。
+    // 接管 type 所有权；qos 同 createSubTopic。
     bool createPubTopic(const std::string& topicName, void* type,
         const DDSQosProfile& qos = DDSQosProfile{});
     // data 仅借用，write 内部完成序列化/拷贝。

@@ -5,7 +5,7 @@
  * 范围：机制层取证（主计划 qos-alias-interop 闭环 6：participant 类型表 set_name 跟随新名
  *       vs TypeObjectRegistry tid 恒定）的运行期实测。三段：
  *   S1 对称改名正验证：pub/sub 两端 MStringPubSubType 均先 set_name("std_msgs::msg::dds_::String_")
- *      再经 /create_pub_topic//register_sub_topic 注册，端到端收流 ≥1 条（改名即通）；debug
+ *      再经 /create_pub_topic//create_sub_topic 注册，端到端收流 ≥1 条（改名即通）；debug
  *      节点 topicInfo 读回 Type == 新名（新名随发现数据传播的读回实证）。
  *   S2 不对称改名矩阵（实测固化）：pub 端 set_name 新名、sub 端保持原名 yomk::dds_idl::std_msgs::MString，
  *      同主题对跑 → 收流 >0——两端 Fast DDS 3.x 均携带 TypeInformation，EDP 按 tid/TypeObject
@@ -26,7 +26,7 @@
 #include "TestCheck.h"
 #include "TestServiceAccess.h"
 #include "FastDDSDebugNode.h"   // debug 节点直测（topicInfo 类型名读回）
-#include "YomkDdsHandler.h"     // 服务 + CreatePubTopicRequest/RegisterSubTopicRequest/Publish + String + YOMK_* 宏
+#include "YomkDdsHandler.h"     // 服务 + CreatePubTopicRequest/CreateSubTopicRequest/Publish + String + YOMK_* 宏
 #include "YomkDdsMsg.h"
 
 #include <yomk/dds_idl/std_msgs.hpp>            // yomk::dds_idl::std_msgs::MString 数据类
@@ -69,12 +69,12 @@ namespace
         return yomk::msgs::dds::CreatePubTopicRequest::shared(CreatePubTopicRequest{nodeName, topicName, type});
     }
 
-    // 构造 /register_sub_topic 请求包
+    // 构造 /create_sub_topic 请求包
     YomkConstMsgPtr mkSub(const std::string &nodeName, const std::string &topicName,
                      yomk::dds_idl::std_msgs::MStringPubSubType *type,
                      std::function<void(const void *)> cb)
     {
-        return yomk::msgs::dds::RegisterSubTopicRequest::shared(RegisterSubTopicRequest{nodeName, topicName, type, cb});
+        return yomk::msgs::dds::CreateSubTopicRequest::shared(CreateSubTopicRequest{nodeName, topicName, type, cb});
     }
 
     // 构造 /publish 请求包（负载第三参为非 const 指针，与 Publish 契约一致）
@@ -217,7 +217,7 @@ namespace
         std::mutex mtx;
         auto *subType = new yomk::dds_idl::std_msgs::MStringPubSubType();
         subType->set_name(kRosTypeName);
-        check(testInvoke(svc, "/register_sub_topic",
+        check(testInvoke(svc, "/create_sub_topic",
                           mkSub("setname_sub", SN_TOPIC, subType, [&](const void *data) {
                               auto *m = static_cast<const yomk::dds_idl::std_msgs::MString *>(data);
                               std::lock_guard<std::mutex> lk(mtx);
@@ -225,7 +225,7 @@ namespace
                               received++;
                           }))
                       .status == yomk::payload::ResStatus::Succeeded,
-              "S1 sub 端同名 set_name + register_sub_topic → eOk");
+              "S1 sub 端同名 set_name + create_sub_topic → eOk");
 
         std::this_thread::sleep_for(std::chrono::seconds(1)); // 等待 discovery
         constexpr int kPubCount = 5;
@@ -288,7 +288,7 @@ namespace
         std::string lastRecv;
         std::mutex mtx;
         auto *subType = new yomk::dds_idl::std_msgs::MStringPubSubType(); // sub 端保持原名
-        check(testInvoke(svc, "/register_sub_topic",
+        check(testInvoke(svc, "/create_sub_topic",
                           mkSub("mismatch_sub", SN_TOPIC_MISMATCH, subType,
                                 [&](const void *data) {
                                     auto *m = static_cast<const yomk::dds_idl::std_msgs::MString *>(data);
@@ -297,7 +297,7 @@ namespace
                                     received++;
                                 }))
                       .status == yomk::payload::ResStatus::Succeeded,
-              "S2 sub 端保持原名 + register_sub_topic → eOk");
+              "S2 sub 端保持原名 + create_sub_topic → eOk");
 
         std::this_thread::sleep_for(std::chrono::seconds(1));
         for (int i = 0; i < 5; ++i)
@@ -362,7 +362,7 @@ namespace
         std::atomic<int> received{0};
         auto *subType = new yomk::dds_idl::std_msgs::MStringPubSubType();
         subType->set_name(kRosTypeName);
-        check(testInvoke(svc, "/register_sub_topic",
+        check(testInvoke(svc, "/create_sub_topic",
                           mkSub("probe_sub", "/chatter_probe", subType,
                                 [&](const void *) { received++; }))
                       .status == yomk::payload::ResStatus::Succeeded,

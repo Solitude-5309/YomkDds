@@ -3,11 +3,11 @@
  * @brief MC3：主题注册 + 端到端发布订阅（真实 DDS + std_msgs 真实类型指针）
  *
  * 范围：MC0-MC2 覆盖服务层契约（DDS-free）与节点生命周期，但主题注册与收发链路完全未测。
- *       本用例经 testInvoke(svc, ) 白盒验证 createPubTopic/registerSubTopic/getOrCreateTopic/
+ *       本用例经 testInvoke(svc, ) 白盒验证 createPubTopic/createSubTopic/getOrCreateTopic/
  *       publish/on_data_available 的真实 DDS 行为，并首次功能触达 F1（SubResGuard）所在的
- *       registerSubTopic happy-path。测试树自此首次引入 std_msgs 真实类型依赖。
+ *       createSubTopic happy-path。测试树自此首次引入 std_msgs 真实类型依赖。
  * 覆盖：
- *   T8  create_pub_topic / register_sub_topic 注册成功；
+ *   T8  create_pub_topic / create_sub_topic 注册成功；
  *   T9  getOrCreateTopic 类型名不符（t_mm 已注册 MString，再用 MInt32 订阅）→ 返回 nullptr → eNo；
  *   T10 register 守卫：重复注册同名 pub 主题（pubTopics_.count>0）、type==nullptr；
  *   T11 publish → on_data_available → callback 本地回环（同 participant 内 pub+sub 同主题）；
@@ -26,7 +26,7 @@
 
 #include "TestCheck.h"
 #include "TestServiceAccess.h"
-// 引服务头：YomkDdsHandler + DDSQosProfile + CreatePubTopicRequest/RegisterSubTopicRequest/Publish +
+// 引服务头：YomkDdsHandler + DDSQosProfile + CreatePubTopicRequest/CreateSubTopicRequest/Publish +
 // String + YOMK_* 宏
 #include "YomkDdsHandler.h"
 #include "YomkDdsMsg.h"
@@ -81,17 +81,17 @@ namespace
                       .status == yomk::payload::ResStatus::Succeeded,
               "create_pub_topic t_mm(MString) → eOk");
 
-        check(testInvoke(svc, "/register_sub_topic",
-                          yomk::msgs::dds::RegisterSubTopicRequest::shared(RegisterSubTopicRequest{"topic_node", "t_mm", new yomk::dds_idl::std_msgs::MInt32PubSubType(), nullptr}))
+        check(testInvoke(svc, "/create_sub_topic",
+                          yomk::msgs::dds::CreateSubTopicRequest::shared(CreateSubTopicRequest{"topic_node", "t_mm", new yomk::dds_idl::std_msgs::MInt32PubSubType(), nullptr}))
                       .status == yomk::payload::ResStatus::Failed,
-              "T9 register_sub_topic t_mm(MInt32) → eNo（getOrCreateTopic 类型名 MString≠MInt32 返回 nullptr）");
+              "T9 create_sub_topic t_mm(MInt32) → eNo（getOrCreateTopic 类型名 MString≠MInt32 返回 nullptr）");
 
         // MC8 覆盖率补测：register_sub type==nullptr 守卫（对称上方 register_pub type=null），触达
-        // FastDDSNode::registerSubTopic L201 复合守卫的 type==nullptr 分支（MC3 原仅覆盖 pub 侧 type=null）。
-        check(testInvoke(svc, "/register_sub_topic",
-                          yomk::msgs::dds::RegisterSubTopicRequest::shared(RegisterSubTopicRequest{"topic_node", "s_null", nullptr, nullptr}))
+        // FastDDSNode::createSubTopic L201 复合守卫的 type==nullptr 分支（MC3 原仅覆盖 pub 侧 type=null）。
+        check(testInvoke(svc, "/create_sub_topic",
+                          yomk::msgs::dds::CreateSubTopicRequest::shared(CreateSubTopicRequest{"topic_node", "s_null", nullptr, nullptr}))
                       .status == yomk::payload::ResStatus::Failed,
-              "MC8 register_sub_topic type=nullptr → eNo（type==null 守卫，delete nullptr 安全）");
+              "MC8 create_sub_topic type=nullptr → eNo（type==null 守卫，delete nullptr 安全）");
 
         check(testInvoke(svc, "/delete_node", yomk::msgs::String::shared("topic_node")).status == yomk::payload::ResStatus::Succeeded,
               "删除 topic_node → eOk");
@@ -119,10 +119,10 @@ namespace
             received++;
         };
 
-        check(testInvoke(svc, "/register_sub_topic",
-                          yomk::msgs::dds::RegisterSubTopicRequest::shared(RegisterSubTopicRequest{"e2e_node", "e2e_topic", new yomk::dds_idl::std_msgs::MStringPubSubType(), cb}))
+        check(testInvoke(svc, "/create_sub_topic",
+                          yomk::msgs::dds::CreateSubTopicRequest::shared(CreateSubTopicRequest{"e2e_node", "e2e_topic", new yomk::dds_idl::std_msgs::MStringPubSubType(), cb}))
                       .status == yomk::payload::ResStatus::Succeeded,
-              "register_sub_topic e2e_topic(callback) → eOk（首次功能触达 F1 registerSubTopic happy-path）");
+              "create_sub_topic e2e_topic(callback) → eOk（首次功能触达 F1 createSubTopic happy-path）");
 
         std::this_thread::sleep_for(std::chrono::seconds(1)); // 等待 discovery
 
@@ -195,22 +195,22 @@ namespace
                           yomk::msgs::dds::CreatePubTopicRequest::shared(CreatePubTopicRequest{"no_such_node", "t", new yomk::dds_idl::std_msgs::MStringPubSubType()}))
                       .status == yomk::payload::ResStatus::Failed,
               "P1 create_pub_topic 节点不存在 → eNo（type 由服务层释放，不泄漏）");
-        check(testInvoke(svc, "/register_sub_topic",
-                          yomk::msgs::dds::RegisterSubTopicRequest::shared(RegisterSubTopicRequest{"no_such_node", "t", new yomk::dds_idl::std_msgs::MStringPubSubType(), nullptr}))
+        check(testInvoke(svc, "/create_sub_topic",
+                          yomk::msgs::dds::CreateSubTopicRequest::shared(CreateSubTopicRequest{"no_such_node", "t", new yomk::dds_idl::std_msgs::MStringPubSubType(), nullptr}))
                       .status == yomk::payload::ResStatus::Failed,
-              "P1 register_sub_topic 节点不存在 → eNo（type 由服务层释放，不泄漏）");
+              "P1 create_sub_topic 节点不存在 → eNo（type 由服务层释放，不泄漏）");
 
         // 节点层：重复注册 sub 守卫（委托到 FastDDSNode，type 须由节点层释放）
         check(testInvoke(svc, "/create_node", mkNode(TEST_DOMAIN, "own_node")).status == yomk::payload::ResStatus::Succeeded,
               "创建 own_node → eOk");
-        check(testInvoke(svc, "/register_sub_topic",
-                          yomk::msgs::dds::RegisterSubTopicRequest::shared(RegisterSubTopicRequest{"own_node", "s_dup", new yomk::dds_idl::std_msgs::MStringPubSubType(), nullptr}))
+        check(testInvoke(svc, "/create_sub_topic",
+                          yomk::msgs::dds::CreateSubTopicRequest::shared(CreateSubTopicRequest{"own_node", "s_dup", new yomk::dds_idl::std_msgs::MStringPubSubType(), nullptr}))
                       .status == yomk::payload::ResStatus::Succeeded,
-              "register_sub_topic s_dup → eOk（首次注册成功）");
-        check(testInvoke(svc, "/register_sub_topic",
-                          yomk::msgs::dds::RegisterSubTopicRequest::shared(RegisterSubTopicRequest{"own_node", "s_dup", new yomk::dds_idl::std_msgs::MStringPubSubType(), nullptr}))
+              "create_sub_topic s_dup → eOk（首次注册成功）");
+        check(testInvoke(svc, "/create_sub_topic",
+                          yomk::msgs::dds::CreateSubTopicRequest::shared(CreateSubTopicRequest{"own_node", "s_dup", new yomk::dds_idl::std_msgs::MStringPubSubType(), nullptr}))
                       .status == yomk::payload::ResStatus::Failed,
-              "P1 重复 register_sub_topic s_dup → eNo（subTopics_.count>0 守卫，type 由节点层释放，不泄漏）");
+              "P1 重复 create_sub_topic s_dup → eNo（subTopics_.count>0 守卫，type 由节点层释放，不泄漏）");
         check(testInvoke(svc, "/delete_node", yomk::msgs::String::shared("own_node")).status == yomk::payload::ResStatus::Succeeded,
               "删除 own_node → eOk");
     }
@@ -228,10 +228,10 @@ namespace
                       .status == yomk::payload::ResStatus::Succeeded,
               "create_pub_topic ecb_topic(MInt32) → eOk");
         // 空回调订阅：callback=nullptr，注册应成功（SubListener 持有空 std::function，收数据时防御性跳过）
-        check(testInvoke(svc, "/register_sub_topic",
-                          yomk::msgs::dds::RegisterSubTopicRequest::shared(RegisterSubTopicRequest{"ecb_node", "ecb_topic", new yomk::dds_idl::std_msgs::MInt32PubSubType(), nullptr}))
+        check(testInvoke(svc, "/create_sub_topic",
+                          yomk::msgs::dds::CreateSubTopicRequest::shared(CreateSubTopicRequest{"ecb_node", "ecb_topic", new yomk::dds_idl::std_msgs::MInt32PubSubType(), nullptr}))
                       .status == yomk::payload::ResStatus::Succeeded,
-              "MC8 register_sub_topic ecb_topic(空callback) → eOk");
+              "MC8 create_sub_topic ecb_topic(空callback) → eOk");
 
         std::this_thread::sleep_for(std::chrono::seconds(1)); // 等待 discovery
 
@@ -282,11 +282,11 @@ namespace
         {
             recv1++;
         };
-        check(testInvoke(svc, "/register_sub_topic",
-                          yomk::msgs::dds::RegisterSubTopicRequest::shared(RegisterSubTopicRequest{"qos1_node", "q1_topic", new yomk::dds_idl::std_msgs::MStringPubSubType(), cb1,
+        check(testInvoke(svc, "/create_sub_topic",
+                          yomk::msgs::dds::CreateSubTopicRequest::shared(CreateSubTopicRequest{"qos1_node", "q1_topic", new yomk::dds_idl::std_msgs::MStringPubSubType(), cb1,
                                   DDSQosProfile::ros2DefaultSubscriber()}))
                       .status == yomk::payload::ResStatus::Succeeded,
-              "QoS-B1 register_sub_topic 尾参 ros2DefaultSubscriber → eOk（五参聚合尾参落位）");
+              "QoS-B1 create_sub_topic 尾参 ros2DefaultSubscriber → eOk（五参聚合尾参落位）");
         std::this_thread::sleep_for(std::chrono::seconds(1)); // 等待 discovery
         int pubOk1 = 0;
         for (int i = 0; i < 5; ++i)
@@ -323,10 +323,10 @@ namespace
         {
             recv2++;
         };
-        check(testInvoke(svc, "/register_sub_topic",
-                          yomk::msgs::dds::RegisterSubTopicRequest::shared(RegisterSubTopicRequest{"qos2_node", "t_be", new yomk::dds_idl::std_msgs::MStringPubSubType(), cb2, rel}))
+        check(testInvoke(svc, "/create_sub_topic",
+                          yomk::msgs::dds::CreateSubTopicRequest::shared(CreateSubTopicRequest{"qos2_node", "t_be", new yomk::dds_idl::std_msgs::MStringPubSubType(), cb2, rel}))
                       .status == yomk::payload::ResStatus::Succeeded,
-              "QoS-B2 register_sub_topic t_be 显式 RELIABLE → eOk");
+              "QoS-B2 create_sub_topic t_be 显式 RELIABLE → eOk");
         std::this_thread::sleep_for(std::chrono::seconds(2)); // 双方 discovery + 匹配判定稳定
         int pubOk2 = 0;
         for (int i = 0; i < 5; ++i)

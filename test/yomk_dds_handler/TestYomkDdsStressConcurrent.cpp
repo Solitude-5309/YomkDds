@@ -41,7 +41,7 @@
 
 #include "TestCheck.h"
 #include "TestServiceAccess.h"
-// 引服务头：YomkDdsHandler + Node/CreatePubTopicRequest/RegisterSubTopicRequest/Publish/Loan/
+// 引服务头：YomkDdsHandler + Node/CreatePubTopicRequest/CreateSubTopicRequest/Publish/Loan/
 // LoanSample/String + YOMK_* 宏
 #include "YomkDdsHandler.h"
 #include "YomkDdsMsg.h"
@@ -299,8 +299,8 @@ namespace
                 {
                     regPubOk.fetch_add(1, std::memory_order_relaxed);
                 }
-                if (testInvoke(svc, "/register_sub_topic",
-                                yomk::msgs::dds::RegisterSubTopicRequest::shared(RegisterSubTopicRequest{name, "c2_topic", new yomk::dds_idl::std_msgs::MInt32PubSubType(), cb}))
+                if (testInvoke(svc, "/create_sub_topic",
+                                yomk::msgs::dds::CreateSubTopicRequest::shared(CreateSubTopicRequest{name, "c2_topic", new yomk::dds_idl::std_msgs::MInt32PubSubType(), cb}))
                         .status == yomk::payload::ResStatus::Succeeded)
                 {
                     regSubOk.fetch_add(1, std::memory_order_relaxed);
@@ -423,10 +423,10 @@ namespace
                 invalid.fetch_add(1, std::memory_order_relaxed);
             }
         };
-        check(testInvoke(svc, "/register_sub_topic",
-                          yomk::msgs::dds::RegisterSubTopicRequest::shared(RegisterSubTopicRequest{node, topic, new yomk::dds_idl::std_msgs::MInt32PubSubType(), cb}))
+        check(testInvoke(svc, "/create_sub_topic",
+                          yomk::msgs::dds::CreateSubTopicRequest::shared(CreateSubTopicRequest{node, topic, new yomk::dds_idl::std_msgs::MInt32PubSubType(), cb}))
                       .status == yomk::payload::ResStatus::Succeeded,
-              "C3 register_sub_topic c3_topic(callback) → eOk");
+              "C3 create_sub_topic c3_topic(callback) → eOk");
 
         std::this_thread::sleep_for(std::chrono::milliseconds(1500)); // 等 discovery，pub/sub 匹配
         ResSnapshot base = sampleRes();

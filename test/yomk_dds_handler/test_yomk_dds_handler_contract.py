@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-test_yomk_dds_handler_contract.py —— YomkDdsHandler 服务层契约测试
-（DDS-free，对齐 C++ main 分支 test/yomk_dds_handler/TestYomkDdsHandlerContract.cpp 的 T1 组）
+test_yomk_dds_handler_contract.py —— YomkDdsHandler 服务层契约测试（DDS-free）
 
 覆盖：
   T1  /get_version 正常路径（Succeeded + "ok" + 版本串前缀 "YomkDds v" + 不含 "(WIP)"）；
@@ -53,7 +52,8 @@ def main():
 
         # ---- T1：/get_version 正常路径（builder 链式入口）----
         ver = dds().version()
-        check("T1 status == Succeeded", ver.status == ResStatus.Succeeded, str(ver.status))
+        check("T1 status == Succeeded", ver.status ==
+              ResStatus.Succeeded, str(ver.status))
         check("T1 msg == ok", ver.msg == "ok", repr(ver.msg))
         expect = f"YomkDds v{dds_version}"
         check("T1 data 前缀 YomkDds v",
@@ -80,7 +80,8 @@ def main():
         # ---- T3b：未知 URL Failed（框架路由回归）----
         from yomk.server import _facade
         resp_miss = _facade.api_request("/YomkDdsHandler/not_registered", None)
-        check("T3b 未知 URL Failed", resp_miss.status == ResStatus.Failed, str(resp_miss))
+        check("T3b 未知 URL Failed", resp_miss.status ==
+              ResStatus.Failed, str(resp_miss))
 
         if FAILURES:
             print(f"\n共 {len(FAILURES)} 个用例失败: {FAILURES}")

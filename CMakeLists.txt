@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.14)
 # project(VERSION) → YOMK_DDS_VERSION → configure_file 生成 yomk/dds/_version.py
 # 的 __version__ → yomk.dds.__version__（YomkDdsHandler /get_version 端点暴露）。
 # 本行即版本唯一来源，发布时手动 bump。
-project(YomkDds VERSION 0.2.4 LANGUAGES NONE)
+project(YomkDds VERSION 0.2.5 LANGUAGES NONE)
 
 set(YOMK_DDS_VERSION "${PROJECT_VERSION}")
 
@@ -44,7 +44,7 @@ install(CODE "
     if(NOT EXISTS \"\${CMAKE_INSTALL_PREFIX}/${PYTHON_SITE_PACKAGES}/yomk/server/__init__.py\")
         message(FATAL_ERROR \"安装前缀 '\${CMAKE_INSTALL_PREFIX}' 下未找到框架 yomk 命名空间包，扩展须与 YomkServerPy 同前缀安装\")
     endif()
-    # 框架版本下限校验（cmake/YomkServerPyVersionCheck.cmake，对齐 C++ YomkServerVersionCheck.cmake 职责；
+    # 框架版本下限校验（cmake/YomkServerPyVersionCheck.cmake；
     # install(CODE) 独立脚本作用域拿不到 configure 期函数，故在安装脚本内 include 模块再调用）
     include(\"${CMAKE_CURRENT_SOURCE_DIR}/cmake/YomkServerPyVersionCheck.cmake\")
     yomk_serverpy_version_check(\"\${CMAKE_INSTALL_PREFIX}/${PYTHON_SITE_PACKAGES}/yomk/server/_version.py\")
@@ -67,15 +67,15 @@ install(FILES "${CMAKE_CURRENT_BINARY_DIR}/yomk/dds/_version.py"
     DESTINATION "${PYTHON_SITE_PACKAGES}/yomk/dds"
 )
 
-# ---------- 6. 第三方依赖随库安装（对齐 C++ YomkDds main 分支） ----------
-# C++ 库把 thirdparty 预编译安装树随库装入前缀；本扩展面向 Python-only 用户
-# （不装 C++ 库，C++ 安装树不存在），故同样随库安装三件套，保证 import fastdds 可用：
+# ---------- 6. 第三方依赖随库安装 ----------
+# 本扩展面向 Python-only 用户（不部署 Fast-DDS C++ 运行时），三件套随库安装，
+# 保证 import fastdds 可用：
 # - Fast-DDS-3.6.1/install      → bin/include/lib/share/tools（libfastdds/libfastcdr 等
 #                                 动态库落 lib/，由 build_ubuntu.sh 注册 ldconfig 解析）
 # - Fast-DDS-python-2.6.1/install → lib/pythonX.Y/site-packages/fastdds（SWIG 绑定模块，
 #                                 _fastdds_python.so 无 RPATH，依赖上述 lib/ 动态库）
 # - Fast-DDS-Gen-4.3.0          → scripts/fastddsgen 等（IDL 代码生成，运行需 java 17）
-# mcap/nlohmann_json 为纯头文件依赖（仅 C++ 编译期使用），与 C++ main 一致不安装
+# mcap/nlohmann_json 为纯头文件依赖（仅 C++ 编译期使用），不安装
 install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/thirdparty/Fast-DDS-3.6.1/install/"
     DESTINATION .)
 install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/thirdparty/Fast-DDS-python-2.6.1/install/"

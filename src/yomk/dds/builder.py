@@ -15,11 +15,11 @@ from yomk.url.dds import GET_VERSION
 
 class DdsBuilder:
     def version(self):
-        # dds 版本查询终结（对齐 C++ yomk::dds().version()）：
+        # dds 版本查询终结：
         # 纯查询不碰 DDS，返回 Response，data 位为 "YomkDds v<版本>" 字符串
         return _facade.api_request(GET_VERSION, None)
 
 
 def dds():
-    # dds 域链式入口（对齐 C++ yomk::dds() 公开入口；builder 禁止缓存复用）
+    # dds 域链式入口（builder 禁止缓存复用）
     return DdsBuilder()

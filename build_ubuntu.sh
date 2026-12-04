@@ -87,7 +87,7 @@ for idl_file in "${SCRIPT_DIR}"/idl/*.idl; do
 done
 # -------------el 3.1 编译安装 msg 类型库 ----------------
 
-# -------------sl 3.2 注册动态库搜索路径（对齐 C++ YomkDds build_ubuntu.sh，幂等追加） ----------------
+# -------------sl 3.2 注册动态库搜索路径（幂等追加） ----------------
 # 第三方 Fast-DDS 动态库（libfastdds/libfastcdr 等）随库落入 ${INSTALL_PREFIX}/lib，
 # fastdds 绑定模块（_fastdds_python.so）无 RPATH，需注册 ldconfig 方可解析依赖
 YOMK_LDCONF_FILE="/etc/ld.so.conf.d/yomk.conf"

@@ -4,7 +4,7 @@
 `yomk/msgs/dds/`（消息类型）、`yomk/dds/`（运行时服务）与
 `yomk/url/dds/`（URL 常量池）三个目录**，
 安装到框架 site-packages 后按 PEP 420 命名空间与框架子包平级合并。
-命名对齐 C++ YomkDds 套件：域 `dds`、公开入口 `dds()`、URL 常量归 `yomk.url.dds`
+命名总则：域 `dds`、公开入口 `dds()`、URL 常量归 `yomk.url.dds`
 且不带 dds 前缀。
 
 ## 目录结构
@@ -21,20 +21,20 @@ YomkDdsPython/                  # 扩展仓库根
 │   │   ├── _version.py.in          #   版本模板（CMake configure_file 生成 _version.py）
 │   │   ├── builder.py              #   dds 域 builder（可选件：只封装本模块自有接口）
 │   │   ├── builder.pyi             #   类型桩
-│   │   ├── YomkDdsHandler.py       #   核心通信服务（YomkService 子类，/YomkDdsHandler 服务名；逐端点渐进对齐 C++ main）
+│   │   ├── YomkDdsHandler.py       #   核心通信服务（YomkService 子类，/YomkDdsHandler 服务名；逐端点渐进登记）
 │   │   └── py.typed
 │   └── url/dds/                # URL 常量池子包（并入框架 yomk.url 常量池，与 yomk/url/ctx 同构）
 │       ├── __init__.py             #   GET_VERSION 端点常量（注明功能作用与统一请求形态）
 │       ├── __init__.pyi            #   端点常量类型桩
 │       └── py.typed
 ├── cmake/                      # CMake 模块
-│   └── YomkServerPyVersionCheck.cmake  # 框架版本下限校验（对齐 C++ YomkServerVersionCheck.cmake 职责）
+│   └── YomkServerPyVersionCheck.cmake  # 框架版本下限校验
 ├── test/run_tests.sh           # 全量测试运行器（与 YomkServerPy run_tests.sh 同构）
-├── test/yomk_dds_handler/      # 核心通信服务层契约测试（对齐 C++ test/yomk_dds_handler/）
+├── test/yomk_dds_handler/      # 核心通信服务层契约测试
 │   └── test_yomk_dds_handler_contract.py   #   T1/T1b/T3b：/get_version 契约 + dds().version() 冒烟（DDS-free）
 ├── test/fastdds/               # fastdds 绑定基础测试
 │   └── test_fastdds.py             #   发布者/订阅者互通（msg 类型）+ 安装树导入来源校验
-├── thirdparty/                 # 第三方预编译安装树（与 C++ YomkDds main 同款，随库安装）
+├── thirdparty/                 # 第三方预编译安装树（随库安装）
 │   ├── Fast-DDS-3.6.1/install      #   Fast-DDS C++ 库（libfastdds/libfastcdr 等动态库）
 │   ├── Fast-DDS-python-2.6.1/install #   fastdds Python 绑定模块（SWIG，落 site-packages/fastdds）
 │   └── Fast-DDS-Gen-4.3.0          #   IDL 代码生成器（运行需 java 17）
@@ -112,8 +112,8 @@ server().url(GET_VERSION).msg(None).request()
 
 ## 第三方依赖（随库安装）
 
-Python-only 用户不装 C++ YomkDds 库，其 Fast-DDS 运行时依赖由本扩展自行随库安装
-（对齐 C++ main 分支：`thirdparty/` 预编译安装树经 CMake `install(DIRECTORY ...)` 落入
+Python-only 用户无需自行部署 Fast-DDS 运行时，依赖由本扩展自行随库安装
+（`thirdparty/` 预编译安装树经 CMake `install(DIRECTORY ...)` 落入
 同一前缀）：`fastdds` 绑定模块落 `lib/pythonX.Y/site-packages/fastdds`，
 `libfastdds`/`libfastcdr` 等动态库落 `lib/`，`build_ubuntu.sh` 幂等注册 ldconfig
 （`/etc/ld.so.conf.d/yomk.conf`）解析绑定模块的动态库依赖（无 RPATH）。
@@ -236,7 +236,7 @@ data.data()           # 字段读取走 getter，返回 'hello'
 
 ## 功能端点
 
-核心通信服务 `/YomkDdsHandler`（对齐 C++ main 分支 9 端点，逐端点渐进登记）：
+核心通信服务 `/YomkDdsHandler`（9 端点，逐端点渐进登记）：
 
 | 端点 | URL 常量 | 请求包 | 回包 |
 | --- | --- | --- | --- |

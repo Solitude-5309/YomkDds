@@ -188,9 +188,7 @@ APP_VERSION = "0.0.1"
 # ConfigService 消息包（标准形态：继承 YomkMsg 免费得 TYPE_NAME——运行期类型名
 # 自动生成、随类重命名跟随，禁止手写；unpack 精确比对 / install_func 声明 /
 # 错误文案统一消费它，无需任何手写报文名）
-# 与 C++ 版 interfaces/ProjectMsg.h + ProjectPayload.h 对应：Python 无独立
-# Payload 层——YomkMsg 子类字段即载荷，声明即完成 C++ 侧 Payload struct +
-# YOMK_DEFINE_MSG_NS 两步
+# Python 无独立 Payload 层——YomkMsg 子类字段即载荷，声明即完成载荷定义
 
 from yomk.msgs import YomkMsg
 
@@ -212,8 +210,8 @@ class ConfigKeyValue(YomkMsg):
 # （参考 yomk/url/extension），URL 常量集中在前、五章节 DESC 常量集中在后
 # （与 URL 按序一一对应，install_func 第三/四参引用；格式惯例见
 # docs/YomkServer.md「内省描述惯例」，内省描述为推荐惯例而非强制）。
-# 与 C++ 版 interfaces/ConfigServiceUrl.h 对应；工程自有服务的常量落工程
-# 本地 interfaces/ 目录（工程是独立程序，不并入框架 yomk.url 常量池）。
+# 工程自有服务的常量落工程本地 interfaces/ 目录（工程是独立程序，
+# 不并入框架 yomk.url 常量池）。
 
 # /ConfigService/* —— URL 常量
 CFG_LOAD = "/ConfigService/load"
@@ -301,7 +299,7 @@ data 为 String 包（版本号），msg "ok"。
 同步纯读，不修改任何状态；幂等。
 
 # Notes
-版本号单一来源为 typedefine/TypeDefine.py 的 APP_VERSION 常量（与 C++ 版编译期注入 APP_VERSION 宏口径不同），运行期不可变。
+版本号单一来源为 typedefine/TypeDefine.py 的 APP_VERSION 常量，运行期不可变。
 """
 ```
 
@@ -522,7 +520,7 @@ main.py → boot/MyBoot.py 一条线读完全部要素，启动运行即可在�
 | FunctionPool | `fn_pool().fn_name(n).fn(f).install()` / `.msg(m).call()` | `MyBoot.after` |
 | 日志 | `log().tag(t).info(...)` / `.error(...)` | 全程 |
 
-> 版本号口径：Python 版单一来源为 `typedefine/TypeDefine.py` 的 `APP_VERSION` 常量（C++ 版为 CMake 编译期注入宏；Python 版无构建期注入机制）。
+> 版本号口径：单一来源为 `typedefine/TypeDefine.py` 的 `APP_VERSION` 常量。
 > 更多框架能力（call 服务内直调、日志代理与文件日志、EventLoop 内省/stop/destroy、FunctionPool 卸载与元信息查询等）模板不演示，见 docs/ 各文档。
 ````
 
@@ -1026,11 +1024,11 @@ from yomk.url.extension import EXTENSION_ECHO, EXTENSION_VERSION
 
 class ExtensionBuilder:
     def version(self):
-        # 扩展版本查询终结（对齐 C++ ExtensionApi.h version()），返回 Response
+        # 扩展版本查询终结，返回 Response
         return _facade.api_request(EXTENSION_VERSION, None)
 
     def echo(self, req):
-        # 带参终结（对齐 C++ ExtensionApi.h echo(const ExtEchoReq&)）：
+        # 带参终结：
         # 请求包直传（发送侧载荷任意，是否强类型由端点自守卫），返回 Response
         return _facade.api_request(EXTENSION_ECHO, req)
 
@@ -1095,7 +1093,7 @@ class ExtensionService(YomkService):
         return Response(ResStatus.Succeeded, "echo", ExtEchoRsp(r.msg.text))
 
     def version(self, msg):
-        # 版本查询终结（对齐 C++ ExtensionService::version）：版本号单一来源为
+        # 版本查询终结：版本号单一来源为
         # yomk.extension.__init__.__version__，调用期延迟导入避开循环 import；
         # 回包用标准消息 String 承载（无包只读查询 + 标准消息回包形态）
         from yomk.extension import __version__
@@ -1213,7 +1211,7 @@ def main():
         assert isinstance(resp.data, String) \
             and resp.data.value == f"extension v{extension_version}", resp.data
 
-        # 用例 2：链式域入口等价性（对齐 C++ yomk::ext().version()）
+        # 用例 2：链式域入口（yomk.ext().version()）
         ver = extension().version()
         assert ver.status == ResStatus.Succeeded, (ver.status, ver.msg)
         assert ver.data.value == f"extension v{extension_version}", ver
@@ -1381,7 +1379,7 @@ echo "    python3 ${SCRIPT_DIR}/test/test_extension.py"
 
 ## 框架要素对照表
 
-模板以最小业务覆盖框架扩展接入的全部核心要素（对齐 main 重设计口径）：
+模板以最小业务覆盖框架扩展接入的全部核心要素：
 
 | # | 框架要素 | 演示落点 |
 | --- | --- | --- |

@@ -5,8 +5,7 @@
 #   （YomkMsg 类型系统：TYPE_NAME 自动生成/只读 + unpack/UnpackResult 解包 + 消息只读移交；
 #   五域端点与链式方法命名对齐；载荷字段 snake_case），
 #   版本过低时在安装阶段立即报错终止，阻止带病安装（问题不延迟到运行时）。
-#   对齐 C++ YomkDds cmake/YomkServerVersionCheck.cmake 的职责形态：
-#   版本下限单一来源为本文件，校验逻辑收敛为函数。
+#   设计要点：版本下限单一来源为本文件，校验逻辑收敛为函数。
 # 用法：根 CMakeLists 安装期经 install(CODE) include 本模块后调用一次
 #   yomk_serverpy_version_check(<框架 yomk/server/_version.py 绝对路径>)
 # ============================================================

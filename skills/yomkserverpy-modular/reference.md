@@ -1,6 +1,27 @@
 # YomkServerPy API 参考
 
-API 形态为**七个链式域入口**：`server()` / `ctx()` / `fn_pool()` / `event_loop()` / `log()` / `log_mgr()` / `srv_info()`。累积环节（`url/msg/srv/key/group/value/fn_name/fn/loop/handle_fn/msg/tag/...`）前置定位并返回 builder 自身，终结环节（`request/init/create/add/remove/set/install/call/post/get/apply/run` 与内省读族）无参执行并返回结果。链须单表达式内联（`log()` 域在调用行捕获位置前缀，禁止缓存 builder）。
+## 链式域入口（七个）
+
+框架全部操作经七个链式域入口暴露，累积方法（`url/msg/srv/key/group/value/fn_name/fn/loop/handle_fn/msg/tag/dir` 等）前置、任意顺序组合，终结动作（`request/init/create/add/remove/set/install/uninstall/call/post/post_wait/start/stop/destroy/get/apply/run` 与内省读族）一律无参（唯一例外：log 域六级发射终端接收可变参数包）：
+
+| 入口 | 模块 | 职责 |
+|------|------|------|
+| `server()` | YomkServer | 请求通信、服务器生命周期、服务管理 |
+| `srv_info()` | YomkServerInfo | 拓扑内省：服务清单 / 函数清单 / 单函数元信息 / 全量拓扑 |
+| `log()` | YomkLogger | 日志发射（六级） |
+| `log_mgr()` | YomkLogger | 日志管理：门控 / 代理 / 位置前缀 / 文件日志器生命周期 / 内省 |
+| `ctx()` | YomkContext | 跨服务强类型键值存储 + Checker/Monitor |
+| `event_loop()` | YomkEventLoop | 具名单线程 FIFO 事件循环 |
+| `fn_pool()` | YomkFunctionPool | 动态函数池（注册 / 调用 / 热替换） |
+
+**术语口径（全文唯一权威出处）**：**模块** = 六个功能组件（YomkServer / YomkServerInfo / YomkLogger / YomkContext / YomkEventLoop / YomkFunctionPool，对应 `src/yomk/` 下六个功能子包）；**入口** = 七个链式域入口函数（上表；log 模块拆 `log()` 发射与 `log_mgr()` 管理两个入口）。全文统一口径为「**六模块七入口**」。
+
+**builder 通用规则（必须遵守）**：
+
+- 链式表达式须**单表达式内联**使用，任何域的 builder 都不要存变量跨语句缓存复用：
+  - `log()` 域入口每次调用新建 builder，位置前缀（默认仅行号 `[N]`）在**调用行**经栈帧捕获——缓存 builder 复用会让位置前缀错指首次调用行。
+  - 其余域（server / ctx / fn_pool / event_loop / srv_info）builder 的累积字段为实例属性，缓存复用会把上次链的 `url/msg/loop/fn_name/handle_fn` 等**累积脏状态**带进下次终结（无参终结执行的是全部累积字段），同样禁止。
+- 按域显式导入（无伞门面）：`from yomk.server import server`、`from yomk.srv_info import srv_info`、`from yomk.log import log, log_mgr`、`from yomk.ctx import ctx`、`from yomk.event_loop import event_loop`、`from yomk.fn_pool import fn_pool`；消息与解包 `from yomk.msgs import YomkMsg, unpack`，标准类型见 `yomk.msgs.std_msg`。
 
 ## 状态码约定
 
@@ -29,7 +50,7 @@ class Response:
 | 失败 | `Failed (1)` | 执行失败与**存在性未命中**（not-found 恒归此态，不得归 Invalid）：服务/键/函数/循环/日志器不存在、weak_func 失效丢弃、停止后投递被拒 |
 | 无效 | `Invalid (-1)` | **入参非法**（空名/空值/空函数）与**服务器未初始化守卫** |
 
-字段语义（固化口径）：`status` 表示本次请求的状态；`msg` 仅作对状态的说明（成功 `"ok"`、错误为约定消息），**返回数据一律放 `data`**。各域写路径链式终结收敛为 `ResStatus`（不带 msg），约定细节经裸链 `server().url(u).msg(msg).request()` 查 `Response.msg`。
+字段语义（固化口径）：`status` 表示本次请求的状态；`msg` 仅作对状态的说明（成功 `"ok"`、错误为契约消息），**返回数据一律放 `data`**。各域写路径链式终结收敛为 `ResStatus`（不带 msg），契约细节经裸链 `server().url(u).msg(msg).request()` 查 `Response.msg`。
 
 **未初始化守卫（全框架统一约定）**：
 
@@ -43,6 +64,26 @@ class Response:
 | `version()` / `instance()` / `shutdown()` | **免初始化安全**（`instance()` 未初始化返回 `None`） |
 
 类型化读 `get()` 未命中回退兜底消息（`with_default` 的值或 `None`；链式形态直接得到消息实例）：键名为空 `Invalid` `"context key is empty, return default value"`、键不存在 `Failed` `"context key '<k>' does not exist, return default value"`；`cls` **必填**且须为具体消息类（省略/体系外类 → `TypeError`），`d` 须同 `TYPE_NAME` 消息或 `None`（违例 → `TypeError`）；命中后做类型名比对，与 `msg(cls)` 声明不符记 WARN 并回退 `d`。
+
+**两套返回体系并行**，按终结方法声明的返回类型区分：域终结类返回 `ResStatus`/`Response`（三态），服务注册类（`srv(cls).create()` / `srv_name(n).srv_ptr(s).add()` / `srv_name(n).remove()`）返回裸 `int`（0 成功 / -1 失败）。裸 `int` 的 `-1` 是独立失败值，与 `ResStatus.Invalid`（枚举值同为 -1）数值巧合但体系独立，不做换算、不混用比较。
+
+## 并发语义总览
+
+全部域入口可多线程并发调用，单例内部状态均有同步设施保护；builder 为栈上临时对象（单表达式内联使用，见 builder 通用规则），不得跨线程共享。
+
+| 域 | 内部同步设施 | 多线程结论 |
+|---|---|---|
+| `server()` | 服务表读写锁（`RWLockFair`）；异步请求池（线程池 + 提交队列）；`init` once 标志幂等 | 同步 `request()` 在**调用方线程**直调目标服务函数；`async_cb()` 任务在池线程执行、回调也在池线程送达（生命周期约束见 weak_func 契约）；服务增删与请求并发安全 |
+| `srv_info()` | 无自有状态，经 server 服务表读锁快照读取 | 只读查询，任意线程并发安全 |
+| `log()` / `log_mgr()` | console/file 日志器表各持读写锁（`RWLockFair`）；代理回调独立加锁；文件日志器写缓冲内部锁 + console 行锁 | 任意线程并发发射安全；文件落盘串行化 |
+| `ctx()` | 组表与键表读写锁（`RWLockFair`，读共享、写独占） | 多线程读写安全；**checker 回调在写锁内执行**——回调内重入 `set` 死锁（Context 域已述） |
+| `event_loop()` | 每循环独立队列锁 + Condition + 专属线程；循环表读写锁（`RWLockFair`） | 同循环事件 FIFO 串行、不同循环并行；`post/stop/destroy` 可任意线程调用，回调与等待者约束见 EventLoop 域 |
+| `fn_pool()` | 函数表读写锁（`RWLockFair`） | `install/call` 多线程安全；`call` 阻塞执行于**调用方线程** |
+
+跨域规则：
+
+- 弱绑定判活：`weak_func` 包装的回调经注销标志 + 服务表锁判活，服务删除后并发到达的回调安全丢弃（不会悬垂 `self`）；`install_func` 与请求并发安全（本服务函数表内部有锁）。
+- `shutdown()` 假定主线程调用（拒新 → 排空 → join）；其余生命周期细节见 server() 域「shutdown 排空序列」。
 
 ## 核心类
 
@@ -64,7 +105,9 @@ class YomkService:
     def init(self) -> int                    # 子类实现（注册时由框架调用），非 0 注册失败
     def deinit(self) -> None                 # 注销/shutdown 时由框架调用（默认空实现，可覆盖停线程/注销外部资源）
     def install_func(self, name: str, function, msg_name="", description="") -> None
-        # 注册本服务功能函数（name 须以 / 开头）；msg_name/description 仅内省元数据；
+        # 注册本服务功能函数（name 须以 / 开头）；第三/四参均有默认值 ""：省略与传 "" 完全等价；
+        # 需要第四参描述而无期望类型时第三参须显式写 "" 占位（示例0 /load /reload /version 即此形态）；
+        # msg_name/description 仅内省元数据；
         # 内置端点统一预置五章节 description（# Overview/# Inputs/# Outputs/# Behavior/# Notes，
         # 常量 <URL>_DESC 与 URL 同置 yomk.url.<域>）；自定义建议沿用；
         # 成员函数注册即自动 weak_func 弱绑定
@@ -84,7 +127,7 @@ class YomkService:
 
 ### weak_func 与 discard 三形态
 
-成员函数注册到**外部子系统**（函数池 / 事件循环 / 上下文 checker·monitor / 异步响应回调）时必须 `self.weak_func(方法)`；`install_func` 注册到**本服务**函数表已自动弱绑。**双层判活**：包装层查 `mark_deleted` 注销标志（`deleted()`），调用层查服务表命中，两层独立生效；服务删除即刻失效（删除时点框架记 WARN `"service '<名>' deleted, weak-bound callbacks discarded from now on"`）。失效时按 `discard` 声明返回约定值（三种形态均同时打错误日志）：
+成员函数注册到**外部子系统**（函数池 / 事件循环 / 上下文 checker·monitor / 异步响应回调）时必须 `self.weak_func(方法)`；`install_func` 注册到**本服务**函数表已自动弱绑。**双层判活**：包装层查 `mark_deleted` 注销标志（`deleted()`），调用层查服务表命中，两层独立生效；服务删除即刻失效（删除时点框架记 WARN `"service '<名>' deleted, weak-bound callbacks discarded from now on"`）。失效时按 `discard` 声明返回契约值（三种形态均同时打错误日志）：
 
 | discard | 失效返回值 | 适用回调 |
 |---|---|---|
@@ -229,12 +272,12 @@ class ServiceInfo:                     # /YomkServerInfo/all 元素
 
 语义注记：
 
-- **写路径失败约定**（裸链查 msg）：入参非法 `Invalid`——键名为空 `"context key is empty"`、set 时键空 `"set context key is empty"`、set 时 value 为空 `"set context key '<k>' failed: value is empty"`、create 时 value 为空 `"create context key '<k>' failed: value is empty"`、回调注册时键空/回调空 `"set checker/monitor key is empty"` / `"set checker key '<k>' failed: checkFunc is empty"` / `"set monitor key '<k>' failed: monitor function is empty"`、组名为空 `"group name is empty"`；业务未命中/冲突 `Failed`——键不存在 `"context key '<k>' does not exist"`、键已存在 `"context key '<k>' already exists"`、类型不匹配 `"context type not match: key '<k>', msg is not <期望 TYPE_NAME>, got '<实际>'"`、被门控拦截 `"set context key '<k>' rejected by checker"`。
+- **写路径失败契约**（裸链查 msg）：入参非法 `Invalid`——键名为空 `"context key is empty"`、set 时键空 `"set context key is empty"`、set 时 value 为空 `"set context key '<k>' failed: value is empty"`、create 时 value 为空 `"create context key '<k>' failed: value is empty"`、回调注册时键空/回调空 `"set checker/monitor key is empty"` / `"set checker key '<k>' failed: checkFunc is empty"` / `"set monitor key '<k>' failed: monitor function is empty"`、组名为空 `"group name is empty"`；业务未命中/冲突 `Failed`——键不存在 `"context key '<k>' does not exist"`、键已存在 `"context key '<k>' already exists"`、类型不匹配 `"context type not match: key '<k>', msg is not <期望 TYPE_NAME>, got '<实际>'"`、被门控拦截 `"set context key '<k>' rejected by checker"`。
 - **键级回调前提**：`checker_fn`/`monitor_fn` 只能注册到**已存在**的键（先 `create()` 再注册，未命中 `"context key '<k>' does not exist"`）。
 - **Checker 生效条件**：组开关 ON **且**该键已注册 checker 才参与门控；门控在**写锁内**执行，回调内重入 set 会死锁。
 - **Monitor 执行语义**：`async_(True)` 经该组单线程池按 set 提交序**保序**送达并排空；同步形态在写锁外即时执行（并发 set 不保证跨线程顺序）。回调收本次 set 的 `ContextOpts` 键值快照，**不保证快照实时性**（读最新值请再 `get()`）；原地修改快照与并发读竞争，禁止。
 - **组约定**：`.group()` 省略 = 缺省 `"main"`；非 main 组首次寻址惰性自动创建（组名唯一、同名复用、**不支持销毁组**、组表只增不减）；异步监控池每组自持（单线程）。
-- **值语义**：`create`/`set` 锁外 `clone()` 入表——调用方提交后改写自己句柄不影响存储、不绕过 checker/monitor；checker/monitor 收到的 `ctx.value` 即入库快照（checker 与 monitor 同一对象，与调用方句柄物理隔离）；`get()` 返回存储对象本体（零拷贝），set 后旧快照冻结（无撕裂读）。**只读约定**：python 无 const，get 出口按只读约定使用（原地修改即违约），合法修改路径是 `get_copy()` 三段式。
+- **值语义**：`create`/`set` 锁外 `clone()` 入表——调用方提交后改写自己句柄不影响存储、不绕过 checker/monitor；checker/monitor 收到的 `ctx.value` 即入库快照（checker 与 monitor 同一对象，与调用方句柄物理隔离）；`get()` 返回存储对象本体（零拷贝），set 后旧快照冻结（无撕裂读）。**只读契约**：python 无 const，get 出口按只读约定使用（原地修改即违约），合法修改路径是 `get_copy()` 三段式。
 - 内省：`info()` 命中 `msg` 恒 `"ok"`、`data` 为 `ContextEntryInfo`（含所属 `group`）；空 key 返回 `Invalid`、不存在 key 返回 `Failed`。
 
 ### event_loop() 域——启停 / 投递 / 内省
@@ -251,7 +294,7 @@ class ServiceInfo:                     # /YomkServerInfo/all 元素
 
 - 同循环 FIFO 单线程、跨循环并行；随 `server().init()` 内置启动。
 - 事件未带 `handle_fn` 回落循环默认处理函数；两者皆空结果为 `Failed` `"event has no handler bound"`（经 on_done 或 post_wait 返回）。
-- 失败约定（`Failed`）：循环不存在 `"event loop '<name>' does not exist"`；已停止（未销毁）投递 `"event loop '<name>' not running, post rejected"`、`post_wait` 同族 `"event loop '<name>' not running, post wait rejected"`；handler 异常 `"event handler threw: <e>"`；销毁丢弃 `"event loop destroyed, pending event discarded"`。
+- 失败契约（`Failed`）：循环不存在 `"event loop '<name>' does not exist"`；已停止（未销毁）投递 `"event loop '<name>' not running, post rejected"`、`post_wait` 同族 `"event loop '<name>' not running, post wait rejected"`；handler 异常 `"event handler threw: <e>"`；销毁丢弃 `"event loop destroyed, pending event discarded"`。
 - 工作线程内 `post_wait` 触发死锁自检：直接本线程执行当前事件并就地返回结果（诊断 `"EventLoop: <loop名> post wait in worker thread detected deadlock, directly execute current event to resolve deadlock"`）。
 - 服务成员函数作处理函数或 on_done 回调须 `self.weak_func(...)`。
 
@@ -266,9 +309,9 @@ class ServiceInfo:                     # /YomkServerInfo/all 元素
 
 语义注记：
 
-- 入参非法（空名/空函数）`Invalid`，约定文案 `"funcName or func is empty"`；not-found 归 `Failed` 不归 `Invalid`（三态口径一致）。
+- 入参非法（空名/空函数）`Invalid`，契约 `"funcName or func is empty"`；not-found 归 `Failed` 不归 `Invalid`（三态口径一致）。
 - 函数体收到的 `msg` 即调用侧 `.msg(msg)` 累积的载荷（任意对象，省略即 `None` 空载荷）；函数返回的 `Response` 整体作为 `call()` 返回值（结果在 `data`）。
-- 成员函数注册须 `self.weak_func(...)`——服务删除后 `call()` 得 `Failed` + 约定消息。
+- 成员函数注册须 `self.weak_func(...)`——服务删除后 `call()` 得 `Failed` + 契约消息。
 - 注册/注销的终结动词定名为 `install/uninstall`。
 
 ## URL 格式
@@ -277,33 +320,33 @@ class ServiceInfo:                     # /YomkServerInfo/all 元素
 
 示例：`/ConfigService/load`、`/UserService/get_user`、`/YomkContext/create`
 
-## 常用失败约定字符串
+## 常用失败契约字符串
 
-约定消息原文（与 `src/yomk/` 源实串一致；测试与排障以此为准）：
+契约消息原文（与 `src/yomk/` 源实串一致；测试与排障以此为准）：
 
-| 场景 | status | 约定 msg |
-|---|---|---|
-| 任意链式终结 / 请求，服务器未初始化 | `Invalid` | `"YomkServer is not initialized"` |
-| weak_func 失效丢弃（discard="response"） | `Failed` | `"service has been deleted or unregistered, callback ignored."` |
-| 上下文 create/destroy/entry_info，键名为空 | `Invalid` | `"context key is empty"` |
-| 上下文 create，value 为空 | `Invalid` | `"create context key '<k>' failed: value is empty"` |
-| 上下文 create，键已存在 | `Failed` | `"context key '<k>' already exists"` |
-| 上下文 set，键名为空 | `Invalid` | `"set context key is empty"` |
-| 上下文 set，value 为空 | `Invalid` | `"set context key '<k>' failed: value is empty"` |
-| 上下文 set / destroy / 键级回调注册，键不存在 | `Failed` | `"context key '<k>' does not exist"` |
-| 上下文 set，值类型与现值不一致 | `Failed` | `"context type not match: key '<k>', msg is not <期望 TYPE_NAME>, got '<实际>'"` |
-| 上下文 set，被 checker 拦截 | `Failed` | `"set context key '<k>' rejected by checker"` |
-| 上下文 回调注册，键名为空 / 回调为空 | `Invalid` | `"set checker key is empty"` / `"set checker key '<k>' failed: checkFunc is empty"`（monitor 侧同构 `"set monitor key ..."`） |
-| 上下文 组名为空 | `Invalid` | `"group name is empty"` |
-| 上下文 get 未命中回退（键名为空 / 键不存在） | `Invalid` / `Failed` | `"context key is empty, return default value"` / `"context key '<k>' does not exist, return default value"` |
-| EventLoop 投递/销毁/查询，循环不存在 | `Failed` | `"event loop '<名>' does not exist"` |
-| EventLoop 已停止时投递 | `Failed` | `"event loop '<名>' not running, post rejected"` |
-| EventLoop 已停止时同步投递 | `Failed` | `"event loop '<名>' not running, post wait rejected"` |
-| FunctionPool install 空名/空函数 | `Invalid` | `"funcName or func is empty"` |
-| 日志具名门控/查询未命中（console / file） | `Failed` | `"console logger '<名>' not found"` / `"file logger '<名>' not found"` |
-| 日志按类型查询，type 非 `"console"/"file"` | `Failed` | `"unknown logger type '<type>'"` |
-| 端点载荷类型不符（任意端点，端点体 unpack 校验） | `Failed` | `"msg is not <期望 TYPE_NAME>, got '<实际类型名>'"`——期望侧为 TYPE_NAME，实际侧由 `unpack` 内联生成（消息报 TYPE_NAME，体系外对象报宿主类名如 `"str"`）（写法见 docs/YomkMsg.md 端点标准形态） |
+| 场景 | status | 契约 msg | 处置方向 |
+|---|---|---|---|
+| 任意链式终结 / 请求，服务器未初始化 | `Invalid` | `"YomkServer is not initialized"` | 先 `server().init()`（或经 `boot().run()` 启动）再消费 |
+| weak_func 失效丢弃（discard="response"） | `Failed` | `"service has been deleted or unregistered, callback ignored."` | 正常丢弃语义；排障时核对服务生命周期是否符合预期 |
+| 上下文 create/destroy/entry_info，键名为空 | `Invalid` | `"context key is empty"` | `.key(k)` 补非空键名 |
+| 上下文 create，value 为空 | `Invalid` | `"create context key '<k>' failed: value is empty"` | `.value(msg)` 累积具体消息实例 |
+| 上下文 create，键已存在 | `Failed` | `"context key '<k>' already exists"` | 改用 `.set()` 整体替换 |
+| 上下文 set，键名为空 | `Invalid` | `"set context key is empty"` | `.key(k)` 补非空键名 |
+| 上下文 set，value 为空 | `Invalid` | `"set context key '<k>' failed: value is empty"` | `.value(msg)` 累积新值 |
+| 上下文 set / destroy / 键级回调注册，键不存在 | `Failed` | `"context key '<k>' does not exist"` | 先 `create()` 再操作；核对键名拼写 |
+| 上下文 set，值类型与现值不一致 | `Failed` | `"context type not match: key '<k>', msg is not <期望 TYPE_NAME>, got '<实际>'"` | 核对 set 载荷与 create 时的消息类型一致 |
+| 上下文 set，被 checker 拦截 | `Failed` | `"set context key '<k>' rejected by checker"` | 检查 checker 逻辑与本次写入值 |
+| 上下文 回调注册，键名为空 / 回调为空 | `Invalid` | `"set checker key is empty"` / `"set checker key '<k>' failed: checkFunc is empty"`（monitor 侧同构 `"set monitor key ..."`） | `.key(k)` 与 `checker_fn(fn)`/`monitor_fn(fn)` 均须非空 |
+| 上下文 组名为空 | `Invalid` | `"group name is empty"` | 补组名或省略 `.group()`（缺省 `"main"`） |
+| 上下文 get 未命中回退（键名为空 / 键不存在） | `Invalid` / `Failed` | `"context key is empty, return default value"` / `"context key '<k>' does not exist, return default value"` | 兜底返回调用方默认值；需强判别命中与否时先 `info()` 查在册 |
+| EventLoop 投递/销毁/查询，循环不存在 | `Failed` | `"event loop '<名>' does not exist"` | 先 `start()`；核对循环名拼写 |
+| EventLoop 已停止时投递 | `Failed` | `"event loop '<名>' not running, post rejected"` | 重新 `start()`（队列保留，停止后续跑）或调整设计 |
+| EventLoop 已停止时同步投递 | `Failed` | `"event loop '<名>' not running, post wait rejected"` | 同上（`post_wait` 返回值语义同 request） |
+| FunctionPool install 空名/空函数 | `Invalid` | `"funcName or func is empty"` | `.fn_name(n)` 与 `.fn(f)` 均须非空 |
+| 日志具名门控/查询未命中（console / file） | `Failed` | `"console logger '<名>' not found"` / `"file logger '<名>' not found"` | 核对日志器名；file 类须先 `dir(d).file(name).create()` |
+| 日志按类型查询，type 非 `"console"/"file"` | `Failed` | `"unknown logger type '<type>'"` | 内省入参限定 `"console"`/`"file"` 二值 |
+| 端点载荷类型不符（任意端点，端点体 unpack 校验） | `Failed` | `"msg is not <期望 TYPE_NAME>, got '<实际类型名>'"`——期望侧为 TYPE_NAME，实际侧由 `unpack` 内联生成（消息报 TYPE_NAME，体系外对象报宿主类名如 `"str"`） | 调用方核对 `.msg(...)` 载荷类型与 `install_func` 三参声明（写法见 docs/YomkMsg.md 端点标准形态） |
 
-诊断日志（非返回值约定）：服务同名热替换 `"service '<名>' already exists, replace with current service"`（WARN）、函数池热替换 `"function '<名>' already exists, hot-swap to current function"`（WARN）、服务删除 `"service '<名>' deleted, weak-bound callbacks discarded from now on"`（WARN）、空 console 名回退 `"console logger name is empty, use main"`、死锁自检 `"EventLoop: <loop名> post wait in worker thread detected deadlock, directly execute current event to resolve deadlock"`。
+诊断日志（非返回值契约）：服务同名热替换 `"service '<名>' already exists, replace with current service"`（WARN）、函数池热替换 `"function '<名>' already exists, hot-swap to current function"`（WARN）、服务删除 `"service '<名>' deleted, weak-bound callbacks discarded from now on"`（WARN）、空 console 名回退 `"console logger name is empty, use main"`、死锁自检 `"EventLoop: <loop名> post wait in worker thread detected deadlock, directly execute current event to resolve deadlock"`。
 
-语义细节与更多注记以仓库根 `docs/` 七篇为权威源：[YomkServer](../../docs/YomkServer.md)、[YomkMsg](../../docs/YomkMsg.md)、[YomkLogger](../../docs/YomkLogger.md)、[YomkContext](../../docs/YomkContext.md)、[YomkEventLoop](../../docs/YomkEventLoop.md)、[YomkFunctionPool](../../docs/YomkFunctionPool.md)、[YomkServerInfo](../../docs/YomkServerInfo.md)。
+语义细节与更多注记以框架仓库根 `docs/` 七篇为权威源：[YomkServer](../../docs/YomkServer.md)、[YomkMsg](../../docs/YomkMsg.md)、[YomkLogger](../../docs/YomkLogger.md)、[YomkContext](../../docs/YomkContext.md)、[YomkEventLoop](../../docs/YomkEventLoop.md)、[YomkFunctionPool](../../docs/YomkFunctionPool.md)、[YomkServerInfo](../../docs/YomkServerInfo.md)。

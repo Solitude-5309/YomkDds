@@ -1,7 +1,8 @@
 # FastDDS participant 级直配辅助层（对齐 C++ main 分支 src/FastDDSXmlHelper.h，逐函数等价移植）。
 # 职责：发现服务器直配聚合串的解析与应用——
 #   parse_server_locator     "ip[:port];ip[:port]" 聚合串 → DDSServerInfo 列表（非法逐字回显原因）；
-#   apply_discovery_servers  两路直配串应用到 DomainParticipantQos（CLIENT 模式 + server locator 列表）。
+#   apply_discovery_servers  两路直配串应用到 DomainParticipantQos（CLIENT 模式 + server locator 列表）；
+#   ParticipantQosSpec       服务层组装的建点 QoS 输入（XML raw 串 + 两路直配聚合串，字段空=跳过）。
 # XML profiles 三级提取链（C++ participantQosFromXml）随 load_cfg 端点后续接线，不在本文件范围。
 # 纪律：
 #   1. 纯函数无状态，不落任何模块级缓存；
@@ -18,6 +19,13 @@
 import socket
 from typing import NamedTuple
 
+__all__ = [
+    "DDSServerInfo",
+    "ParticipantQosSpec",
+    "parse_server_locator",
+    "apply_discovery_servers",
+]
+
 # 直配项端口上限（对齐 C++ kDdsPortMax）
 DDS_PORT_MAX = 65535
 # 直配项缺省端口（对齐 C++ kDdsDiscoveryDefaultPort，同 ROS_DISCOVERY_SERVER 官方缺省）
@@ -30,6 +38,14 @@ class DDSServerInfo(NamedTuple):
     # 本文件无 C++ Payload 头"零 fastdds 依赖"的拆分约束）：ip:port + CLIENT 协议足够
     address: str  # server 监听 IP（"192.168.1.10"）
     port: int     # server 监听端口；缺省项 11811，显式项 1..65535
+
+
+class ParticipantQosSpec(NamedTuple):
+    # 服务层从 XML 缓存与直配串组装后传入 FastDDSNode.set_domain_id（类名沿用 C++
+    # yomkdds_xml::ParticipantQosSpec，C++ 侧定义于 src/FastDDSXmlHelper.h）；字段空=跳过该项配置
+    xml: str = ""              # 已成功 load 的 XML profiles raw 串；空=未加载，跳过提取链
+    udp_server_spec: str = ""  # UDP 发现服务器直配聚合串 "ip[:port];ip[:port]"；空=不直配
+    tcp_server_spec: str = ""  # TCP 发现服务器直配聚合串（格式同上，port 为 TCP 监听口）；空=不直配
 
 
 def _set_ipv4(locator, address):

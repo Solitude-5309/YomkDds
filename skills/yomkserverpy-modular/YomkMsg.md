@@ -59,4 +59,4 @@ Python 是动态类型的，框架**不在发送侧卡类型**；强类型是接
 - [ ] 需要强类型的接收端已落实守卫（`unpack` 判假 / `require_msg_instance`），不需要的已明确按原生对象使用？
 - [ ] `ctx().value()` / `with_default()` 的值仍是消息实例或 `None`（无裸值 / 裸 list / 裸 dict）？
 - [ ] 标量端点取值用 `r.msg.value`？内省返回用 `r.msg.items`？
-- [ ] 断言契约文案时用的是 TYPE_NAME 字面（`"yomk.msgs.xxx"`）而非旧手写串？
+- [ ] 断言固定文案时用的是 TYPE_NAME 字面（`"yomk.msgs.xxx"`）而非旧手写串？

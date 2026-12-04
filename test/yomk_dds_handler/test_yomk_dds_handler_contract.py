@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-test_yomk_dds_handler_contract.py —— YomkDdsHandler 服务层契约测试（DDS-free）
+test_yomk_dds_handler_contract.py —— YomkDdsHandler 服务层测试（DDS-free）
 
 覆盖：
   T1  /get_version 正常路径（Succeeded + "ok" + 版本串前缀 "YomkDds v" + 不含 "(WIP)"）；
@@ -86,7 +86,7 @@ def main():
         if FAILURES:
             print(f"\n共 {len(FAILURES)} 个用例失败: {FAILURES}")
             return 1
-        print("\n契约测试全部通过")
+        print("\n服务层测试全部通过")
         return 0
     finally:
         server().shutdown()

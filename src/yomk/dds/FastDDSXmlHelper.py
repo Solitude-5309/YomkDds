@@ -7,8 +7,8 @@
 # 纪律：
 #   1. 纯函数无状态，不落任何模块级缓存；
 #   2. import fastdds 延迟到函数内——保持 yomk.dds 导入链不加载绑定（get_version 等
-#      纯查询路径零开销，契约测试不触碰绑定）；
-#   3. 非法直配串必须在建参与者之前失败并逐字回显原因（契约 §3.3 四类错误串【硬】）。
+#      纯查询路径零开销，服务层测试不触碰绑定）；
+#   3. 非法直配串必须在建参与者之前失败并逐字回显原因（四类错误串逐字【硬】）。
 # 差异告知（TCP 直配）：
 #   内置默认传输集（UDPv4 + SHM）不含 TCPv4，绑定（Fast-DDS-python 2.6.1）未导出
 #   传输描述符类，无法为 TCP 项追加 TCPv4 传输——本层照推 TCPv4 locator，建点成功
@@ -57,7 +57,7 @@ def _set_ipv4(locator, address):
 
 def parse_server_locator(spec):
     # 解析发现服务器直配聚合串：分号分隔 "ip[:port]" 项，port 缺省 11811；
-    # 空项/空 ip/非纯数字 port/越界 port 均非法（契约 §3.3 四类逐字错误串）。
+    # 空项/空 ip/非纯数字 port/越界 port 均非法（四类逐字错误串）。
     # 返回 (DDSServerInfo 列表, "") 或 (None, 逐字原因)；spec 须为 str（调用方保证非 None）。
     items = []
     for item in spec.split(";"):

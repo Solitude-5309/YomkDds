@@ -1,10 +1,10 @@
 # YomkDds 扩展消息子包（并入框架 yomk.msgs 命名空间段，与框架 msgs/<域>/ 同构）。
 # 本文件：create_node 请求载荷与环境缺省 helper。
 # 载荷命名总则：请求 = 端点驼峰 + Request（Debug/Bag 前缀）、响应 =
-# Info/Result；msg 守卫经 unpack(msg, <Type>) 判假（框架按 TYPE_NAME 路由，契约 §3.8）。
+# Info/Result；msg 守卫经 unpack(msg, <Type>) 判假（框架按 TYPE_NAME 路由）。
 # 纪律：
 #   - 零 fastdds 依赖（本文件位于 yomk.dds 导入链上，绑定不得在此引入）；
-#   - 环境缺省全部静默：未设置/非法一律回落，不打印不告警（契约 §4）。
+#   - 环境缺省全部静默：未设置/非法一律回落，不打印不告警。
 # 端点登记进度（9 端点清单，每步一个接口）：
 #   [x] get_version —— 无载荷端点（忽略载荷，不设专用结构体）
 #   [x] create_node —— CreateNodeRequest（本文件）
@@ -30,7 +30,7 @@ def default_domain_id():
     """缺省 DDS 域号（YOMKDDS_DDS_DOMAIN_ID），十进制解析。
 
     未设置/空串/无数字/尾随非数字/越界(>232)/负值回落 0；前导空白与正号可接受
-    （"+5"、" 5" 生效）。静默回落，不打印日志（契约 §4）。
+    （"+5"、" 5" 生效）。静默回落，不打印日志。
     """
     v = os.environ.get("YOMKDDS_DDS_DOMAIN_ID")
     if not v:
@@ -57,7 +57,7 @@ def use_discover_server():
     """发现服务器直配总开关（YOMKDDS_USE_DISCOVER_SERVER）。
 
     仅当整串 lower 后为 "true" 或 "1" 时为真（"True"/"TRUE" 均开）；
-    未设置与其余取值一律 False，静默不打印（契约 §4）。
+    未设置与其余取值一律 False，静默不打印。
     """
     v = os.environ.get("YOMKDDS_USE_DISCOVER_SERVER")
     if v is None:

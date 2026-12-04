@@ -111,7 +111,7 @@ export PYTHONPATH="${PY_SITE_DIR}${PYTHONPATH:+:${PYTHONPATH}}"
 # 当前登记总数: 2 项（数组闭合后有自检守卫，声明与清单漂移即报错退出，
 # 作为登记数漂移的结构性防御）
 TESTS=(
-    # yomk_dds_handler 模块（核心通信服务层契约 + dds().version() 冒烟）
+    # yomk_dds_handler 模块（核心通信服务层断言 + dds().version() 冒烟）
     yomk_dds_handler/test_yomk_dds_handler_contract
     # fastdds 模块（绑定可用性：msg 类型发布/订阅互通）
     fastdds/test_fastdds

@@ -9,10 +9,10 @@ except ImportError:
     __version__ = "unknown"
 
 from .YomkDdsHandler import YomkDdsHandler
-from .builder import DdsBuilder, dds
+from .builder import DdsBuilder, NodeBuilder, dds
 
 __all__ = [
     "__version__",
-    "dds", "DdsBuilder",
+    "dds", "DdsBuilder", "NodeBuilder",
     "YomkDdsHandler",
 ]

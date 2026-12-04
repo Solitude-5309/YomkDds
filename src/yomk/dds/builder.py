@@ -9,8 +9,46 @@
 #      builder 终结仅作模块自有便捷入口。
 # 终结方法随各接口计划段逐步追加（内部仍走 _facade.api_request）：
 #   version()                    —— 版本查询（/get_version，纯查询不碰 DDS）
+#   node(name).domain(d).udp_ds(loc).tcp_ds(loc).create()
+#                                —— 节点创建（/create_node，NodeBuilder 链式累积器）
 from yomk.server import _facade
-from yomk.url.dds import GET_VERSION
+from yomk.msgs.dds import CreateNodeRequest
+from yomk.url.dds import CREATE_NODE, GET_VERSION
+
+
+class NodeBuilder:
+    # 单节点创建链式累积器：dds().node(name).domain(d).udp_ds(loc).tcp_ds(loc).create()
+    # 链式方法返回 self；create() 组装 CreateNodeRequest 走统一请求链路。
+    def __init__(self, node_name):
+        self._name = node_name
+        # None = 构造期读环境变量缺省（CreateNodeRequest 语义）；显式传参直用
+        self._domain_id = None
+        self._udp_locator = None   # 空串 = 不直配
+        self._tcp_locator = None
+
+    def domain(self, domain_id):
+        # 目标域号 [0,232]
+        self._domain_id = domain_id
+        return self
+
+    def udp_ds(self, locator):
+        # UDP discovery server 直配聚合串 "ip[:port];ip[:port]"（缺省端口 11811）
+        self._udp_locator = locator
+        return self
+
+    def tcp_ds(self, locator):
+        # TCP discovery server 直配聚合串（格式同上，port 为 TCP 监听口）。
+        # 差异告知：绑定缺 TCPv4 传输描述符，建点成功但实际连通待 XML profiles
+        # 提供 TCPv4 传输或绑定升级；UDP 直配完整可用
+        self._tcp_locator = locator
+        return self
+
+    def create(self):
+        # 建点终结：未显式传入的项由 CreateNodeRequest 构造期读环境变量缺省
+        req = CreateNodeRequest(node_name=self._name, domain_id=self._domain_id,
+                                udp_discover_server_locator=self._udp_locator,
+                                tcp_discover_server_locator=self._tcp_locator)
+        return _facade.api_request(CREATE_NODE, req)
 
 
 class DdsBuilder:
@@ -18,6 +56,10 @@ class DdsBuilder:
         # dds 版本查询终结：
         # 纯查询不碰 DDS，返回 Response，data 位为 "YomkDds v<版本>" 字符串
         return _facade.api_request(GET_VERSION, None)
+
+    def node(self, node_name):
+        # 节点创建链式入口：每次新实例，禁止缓存复用
+        return NodeBuilder(node_name)
 
 
 def dds():

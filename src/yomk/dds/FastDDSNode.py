@@ -3,7 +3,7 @@
 # 所需的建点与清理——topic/pub/sub/publish/loan 随后续端点逐步补齐。
 # 纪律：
 #   1. import fastdds 延迟到函数内——保持 yomk.dds 导入链不加载绑定（get_version 等
-#      纯查询路径零开销，契约测试不触碰绑定）；
+#      纯查询路径零开销，服务层测试不触碰绑定）；
 #   2. 本类方法均由 handler 级 threading.Lock 串行化调用（factory 单例惰性初始化
 #      非线程安全）——现阶段不引入节点级锁，topic/pub/sub 端点引入节点内并发路径
 #      时再加；

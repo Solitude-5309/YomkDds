@@ -33,7 +33,7 @@ description: 基于YomkServerPy框架的模块化Python工程编程。核心理�
 1. **定义**：消息类必须继承 `YomkMsg`（`from yomk.msgs import YomkMsg`）——运行期类型名 `TYPE_NAME` 自动生成、随重命名跟随，**禁止手写**（类体显式定义直接 `TypeError`），生成后只读（类与实例上赋值/删除均抛 `AttributeError`）；标准标量/数组用 std 类（`String`/`Int`/`BoolArray`/... ，定义于 `yomk.msgs.std_msg`）。
 2. **声明**：`install_func` 第三参一律传 `Xxx.TYPE_NAME`（如 `String.TYPE_NAME`），**禁止手写报文串**（旧写法已废弃）；第四参写内省描述——内置端点统一五章节格式（`# Overview/# Inputs/# Outputs/# Behavior/# Notes`），自定义服务建议沿用并把常量放 `yomk.url.<域>` 常量池（见 docs/YomkServer.md「内省描述惯例」）。
 3. **校验**：端点体内 `r = unpack(msg, Xxx)` → `if not r: return Response(ResStatus.Failed, r.error)`——框架不做分发校验，责任在端点作者；失败文案由 `unpack` 内联生成（期望侧 TYPE_NAME，实际侧体系内报 TYPE_NAME、体系外报宿主类名如 `"str"`）。标量字段取值 `r.msg.value`；内省清单取值 `r.msg.items`。
-4. **载荷**：发送侧（`.msg()` / `self.request()` / `fn_pool().msg()` / `event_loop().msg()` / `EventOpts(...)`）**不设类型门槛**——任意对象（含 `None`、`dict`/`list`、体系外自定义类）原样直传，框架不做实例校验。**是否需要强类型由接收端自行决定**：端点/处理器/被调函数体内 `unpack` 判假返回 `Failed`+`r.error`，或 `require_msg_instance` 当场 `TypeError`；不需要就按原生对象使用。**例外**：`ctx().value()` / `with_default()` 是强类型 K-V 存储，值仍须具体消息实例或 `None`（裸值 `TypeError`）。 **ctx 只读契约**：`get()` 返回存储对象本体（零拷贝快照，python 无 const，以约定承载）——按只读使用，读-改-写走 `get_copy()` 取独立副本后 `.value(copy).set()` 提交（ctx 写入为值语义：框架 clone 入表，改调用方句柄不影响存储）。
+4. **载荷**：发送侧（`.msg()` / `self.request()` / `fn_pool().msg()` / `event_loop().msg()` / `EventOpts(...)`）**不设类型门槛**——任意对象（含 `None`、`dict`/`list`、体系外自定义类）原样直传，框架不做实例校验。**是否需要强类型由接收端自行决定**：端点/处理器/被调函数体内 `unpack` 判假返回 `Failed`+`r.error`，或 `require_msg_instance` 当场 `TypeError`；不需要就按原生对象使用。**例外**：`ctx().value()` / `with_default()` 是强类型 K-V 存储，值仍须具体消息实例或 `None`（裸值 `TypeError`）。 **ctx 只读约定**：`get()` 返回存储对象本体（零拷贝快照，python 无 const，以约定承载）——按只读使用，读-改-写走 `get_copy()` 取独立副本后 `.value(copy).set()` 提交（ctx 写入为值语义：框架 clone 入表，改调用方句柄不影响存储）。
 
 ## 任务一：生成工程模板
 
@@ -248,7 +248,7 @@ ExtensionName/                        // 扩展仓库根（域名 extension → 
 ```python
 class MyService(YomkService):
     def init(self):
-        # 1) 函数池：服务删除后 call() 得 Failed + 契约消息
+        # 1) 函数池：服务删除后 call() 得 Failed + 约定消息
         fn_pool().fn_name("my_work").fn(self.weak_func(self.my_work)).install()
         # 2) 上下文 checker/monitor：前提是键已存在（先 create 再注册）
         ctx().key("k").value(String("v")).create()
@@ -261,7 +261,7 @@ class MyService(YomkService):
         return 0
 ```
 
-- `weak_func(func, discard=None)` 的 `discard` 声明失效丢弃形态（三种形态均同时打错误日志）：`"response"` → `Failed` + 契约消息 `"service has been deleted or unregistered, callback ignored."`；`"check"`（checker 用）→ 放行 `CheckStatus.eAccept`；`"none"`（void 语义回调）→ `None`。`discard=None` 未显式声明时由**消费槽位注册期按 API 形态自动填充缺省**（checker→`"check"`、monitor→`"none"`、函数池/事件循环→`"response"`，未过槽位直调兜底 `"response"`）；显式声明与槽位不符时**注册期立即 diag_error**（早于回调真正被调用），携带具体值。
+- `weak_func(func, discard=None)` 的 `discard` 声明失效丢弃形态（三种形态均同时打错误日志）：`"response"` → `Failed` + 约定消息 `"service has been deleted or unregistered, callback ignored."`；`"check"`（checker 用）→ 放行 `CheckStatus.eAccept`；`"none"`（void 语义回调）→ `None`。`discard=None` 未显式声明时由**消费槽位注册期按 API 形态自动填充缺省**（checker→`"check"`、monitor→`"none"`、函数池/事件循环→`"response"`，未过槽位直调兜底 `"response"`）；显式声明与槽位不符时**注册期立即 diag_error**（早于回调真正被调用），携带具体值。
 - **双层判活**：包装层查服务注销标志，调用层查服务表命中；服务删除即刻失效。
 - `install_func("/x", self.method)` 注册到**本服务**函数表已自动弱绑定，无需手动处理。
 - 覆写 `deinit()` 主动停止**非弱绑定路径**的残留引用（如自持线程、外部订阅句柄）并注销外部子系统登记。
@@ -318,5 +318,5 @@ class MyService(YomkService):
 
 - 完整工程代码与逐场景示例：[examples.md](examples.md)（示例0–7）
 - API 与数据结构详细参考：[reference.md](reference.md)
-- 语义文档（契约实串与注意事项权威源，仓库根 `docs/`）：[YomkServer](../../docs/YomkServer.md)、[YomkMsg](../../docs/YomkMsg.md)、[YomkLogger](../../docs/YomkLogger.md)、[YomkContext](../../docs/YomkContext.md)、[YomkEventLoop](../../docs/YomkEventLoop.md)、[YomkFunctionPool](../../docs/YomkFunctionPool.md)、[YomkServerInfo](../../docs/YomkServerInfo.md)
+- 语义文档（约定实串与注意事项权威源，仓库根 `docs/`）：[YomkServer](../../docs/YomkServer.md)、[YomkMsg](../../docs/YomkMsg.md)、[YomkLogger](../../docs/YomkLogger.md)、[YomkContext](../../docs/YomkContext.md)、[YomkEventLoop](../../docs/YomkEventLoop.md)、[YomkFunctionPool](../../docs/YomkFunctionPool.md)、[YomkServerInfo](../../docs/YomkServerInfo.md)
 - 可运行示例（仓库根 `examples/`）：`ExampleYomkService.py`、`ExampleYomkContext.py`、`ExampleYomkEventLoop.py`、`ExampleYomkFunctionPool.py`、`ExampleYomkLogger.py`、`ExampleYomkServerInfo.py`

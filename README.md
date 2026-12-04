@@ -30,8 +30,8 @@ YomkDdsPython/                  # 扩展仓库根
 ├── cmake/                      # CMake 模块
 │   └── YomkServerPyVersionCheck.cmake  # 框架版本下限校验
 ├── test/run_tests.sh           # 全量测试运行器（与 YomkServerPy run_tests.sh 同构）
-├── test/yomk_dds_handler/      # 核心通信服务层契约测试
-│   └── test_yomk_dds_handler_contract.py   #   T1/T1b/T3b：/get_version 契约 + dds().version() 冒烟（DDS-free）
+├── test/yomk_dds_handler/      # 核心通信服务层测试
+│   └── test_yomk_dds_handler_contract.py   #   T1/T1b/T3b：/get_version 服务层断言 + dds().version() 冒烟（DDS-free）
 ├── test/fastdds/               # fastdds 绑定基础测试
 │   └── test_fastdds.py             #   发布者/订阅者互通（msg 类型）+ 安装树导入来源校验
 ├── thirdparty/                 # 第三方预编译安装树（随库安装）

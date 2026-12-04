@@ -122,7 +122,7 @@ class MyBoot(YomkBoot):
         # ---- 框架要素演示：内省消费 ----
         # 经 /YomkServerInfo 查询 ConfigService 函数清单——不读服务源码即可获得每个端点的
         # 期望消息类型与语义描述（install_func 第三/四参，描述常量见 interfaces/ConfigServiceUrl.py）；
-        # agent/运维据此理解端点契约、自纠调用行为
+        # agent/运维据此理解端点约定、自纠调用行为
         resp = srv_info().srv_name("/ConfigService").functions()
         if resp.status != ResStatus.Succeeded:
             log().tag("MyBoot::after").error("introspect functions failed: ", resp.msg)
@@ -629,7 +629,7 @@ ctx().group("main").checker().enable()
 ctx().group("main").monitor().enable()
 
 ctx().key("config").value(String("new_value")).set()   # checker 放行 + monitor 触发
-ctx().key("config").value(String("")).set()            # 被拒：Failed（契约 "set context key 'config' rejected by checker"）
+ctx().key("config").value(String("")).set()            # 被拒：Failed（约定文案 "set context key 'config' rejected by checker"）
 
 # 自定义组：非 main 组首次寻址即惰性自动创建（组不支持销毁、组表只增不减；异步监控池每组自持单线程）
 ctx().group("motion").key("state").value(String("idle")).create()
@@ -646,7 +646,7 @@ if copy:
     ctx().key("config").value(copy).set()
 print(val.value)
 
-# 写路径失败契约（裸链可查 msg）：入参非法 Invalid——
+# 写路径失败约定（裸链可查 msg）：入参非法 Invalid——
 # "context key is empty"（键空）/ "create context key '<k>' failed: value is empty"（create 时 value 为 None）
 # "set context key '<k>' failed: value is empty"（set 时 value 为 None）/ "group name is empty"（空组名）；
 # 业务未命中/冲突 Failed——
@@ -717,7 +717,7 @@ if resp.status == ResStatus.Succeeded:
 event_loop().loop("worker_loop").tag_count(5).info()
 event_loop().loops()            # 全部循环名
 
-# 停止：停线程但保留队列事件 → 再次 start() 续跑（仅续跑停止前已在队列中的事件）；期间投递被拒（契约 Failed）：
+# 停止：停线程但保留队列事件 → 再次 start() 续跑（仅续跑停止前已在队列中的事件）；期间投递被拒（返回 Failed）：
 # "event loop '<名>' does not exist"（循环不存在）；"event loop '<名>' not running, post rejected" / "post wait rejected"（已停止）
 event_loop().loop("worker_loop").stop()
 event_loop().msg(String("task_5")).loop("worker_loop").post()   # Failed "event loop '<名>' not running, post rejected"——被拒不入队
@@ -775,7 +775,7 @@ fn_pool().fn_name("calc_sum").uninstall()          # Succeeded
 fn_pool().fn_name("calc_sum").uninstall()          # Failed（已注销）
 fn_pool().fn_name("calc_sum").msg(IntArray([1, 2])).call()   # Failed（名字不存在）
 
-# 入参非法归 Invalid：空名/空函数（契约 "funcName or func is empty"）
+# 入参非法归 Invalid：空名/空函数（约定文案 "funcName or func is empty"）
 fn_pool().fn_name("").fn(validate_amount).install()     # Invalid
 fn_pool().fn_name("bad").fn(None).install()             # Invalid
 ```

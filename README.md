@@ -16,7 +16,7 @@ YomkDdsPython/                  # 扩展仓库根
 │   │   ├── __init__.py             #   载荷登记进度注释（msg 守卫用 kName 类属性）
 │   │   └── py.typed
 │   ├── dds/                    # 运行时域子包（并入框架 yomk 命名空间段，与框架各域同构：builder + 类型桩）
-│   │   ├── __init__.py             #   try/except 导入 _version + 导出 dds/DdsBuilder/YomkDdsHandler
+│   │   ├── __init__.py             #   try/except 导入 _version + 导出 dds/DdsBuilder/NodeBuilder/YomkDdsHandler
 │   │   ├── __init__.pyi            #   类型桩
 │   │   ├── _version.py.in          #   版本模板（CMake configure_file 生成 _version.py）
 │   │   ├── builder.py              #   dds 域 builder（可选件：只封装本模块自有接口）
@@ -24,14 +24,15 @@ YomkDdsPython/                  # 扩展仓库根
 │   │   ├── YomkDdsHandler.py       #   核心通信服务（YomkService 子类，/YomkDdsHandler 服务名；逐端点渐进登记）
 │   │   └── py.typed
 │   └── url/dds/                # URL 常量池子包（并入框架 yomk.url 常量池，与 yomk/url/ctx 同构）
-│       ├── __init__.py             #   GET_VERSION 端点常量（注明功能作用与统一请求形态）
+│       ├── __init__.py             #   GET_VERSION/CREATE_NODE 端点常量（注明功能作用与统一请求形态）
 │       ├── __init__.pyi            #   端点常量类型桩
 │       └── py.typed
 ├── cmake/                      # CMake 模块
 │   └── YomkServerPyVersionCheck.cmake  # 框架版本下限校验
 ├── test/run_tests.sh           # 全量测试运行器（与 YomkServerPy run_tests.sh 同构）
 ├── test/yomk_dds_handler/      # 核心通信服务层测试
-│   └── test_yomk_dds_handler_contract.py   #   T1/T1b/T3b：/get_version 服务层断言 + dds().version() 冒烟（DDS-free）
+│   ├── test_yomk_dds_handler.py            #   T1/T2/T4：/get_version + /create_node 守卫链 + env 缺省矩阵（DDS-free）
+│   └── test_yomk_dds_node_lifecycle.py     #   L1-L5：两形态建点/重名/失败回滚/UDP 直配/teardown（真 DDS）
 ├── test/fastdds/               # fastdds 绑定基础测试
 │   └── test_fastdds.py             #   发布者/订阅者互通（msg 类型）+ 安装树导入来源校验
 ├── thirdparty/                 # 第三方预编译安装树（随库安装）
@@ -84,24 +85,47 @@ server().srv(YomkDdsHandler).create()   # 显式注册后 /YomkDdsHandler/* 才�
 
 ```bash
 cmake -S . -B build -DCMAKE_INSTALL_PREFIX=/opt/yomk
-sudo cmake --install build   # 安装期校验框架就位（import 冒烟以普通用户身份运行 test/yomk_dds_handler/test_yomk_dds_handler_contract.py 即可）
+sudo cmake --install build   # 安装期校验框架就位（import 冒烟以普通用户身份运行 test/yomk_dds_handler/test_yomk_dds_handler.py 即可）
 ```
 
 安装后可用：
 
 ```python
 from yomk.dds import YomkDdsHandler, dds            # 核心通信服务 + dds 域 builder
-from yomk.url.dds import GET_VERSION                # 扩展 URL 常量（并入框架 yomk.url 常量池）
+from yomk.url.dds import GET_VERSION, CREATE_NODE   # 扩展 URL 常量（并入框架 yomk.url 常量池）
 
 server().url(GET_VERSION).msg(None).request()       # 统一请求形态
 dds().version()   # dds 版本查询终结，返回 Response（data 为 "YomkDds v<版本>" 字符串）
 ```
 
+### 创建节点（builder 链 / 统一请求两形态）
+
+```python
+from yomk.msgs.dds import CreateNodeRequest
+
+# 形态一：builder 链式（未传入的项由请求构造期读环境变量缺省，见下）
+dds().node("my_node").domain(0).udp_ds("192.168.10.5:11811").create()
+dds().node("my_node").domain(0) \
+     .udp_ds("192.168.10.5;192.168.10.6:11812") \
+     .tcp_ds("192.168.20.5:12100").create()
+
+# 形态二：统一请求（CreateNodeRequest：node_name 唯一非空、domain_id [0,232]、
+# udp/tcp_discover_server_locator 直配聚合串 "ip[:port];ip[:port]"（端口缺省
+# 11811），空串 = 不直配）
+server().url(CREATE_NODE).msg(CreateNodeRequest(node_name="my_node", domain_id=0)).request()
+
+# env 自动直配：总开关开（YOMKDDS_USE_DISCOVER_SERVER=true）时未传入的直配项
+# 读 YOMKDDS_UDP_DISCOVER_SERVERS / YOMKDDS_TCP_DISCOVER_SERVERS 原值；
+# 域号缺省读 YOMKDDS_DDS_DOMAIN_ID（未设置/非法/越界回落 0）
+dds().node("my_node").create()
+```
+
 dds 域 builder 与框架各域同构，遵循三条 API 形态纪律：
 
-1. **builder 是模块自己的 API**——只封装本模块自有接口（当前仅版本查询终结
-   `dds().version()`，其余终结随各接口计划段逐步追加），不重复框架通用请求链路；
-   新增业务终结方法时在 `yomk/dds/builder.py` 按同风格追加。
+1. **builder 是模块自己的 API**——只封装本模块自有接口（当前有版本查询终结
+   `dds().version()` 与节点创建链 `dds().node(name).domain(d).udp_ds(loc)
+   .tcp_ds(loc).create()`，其余终结随各接口计划段逐步追加），不重复框架通用
+   请求链路；新增业务终结方法时在 `yomk/dds/builder.py` 按同风格追加。
 2. **builder 可省略**（可选件）：不提供时须在运行时域 `__init__` 或 URL 常量池
    注释中写明统一请求调用形态并说明各 URL 常量的功能作用。
 3. **推荐优先使用统一请求接口**（框架封装好的统一请求形态，屏蔽 URL 之下的路由细节）：
@@ -241,4 +265,10 @@ data.data()           # 字段读取走 getter，返回 'hello'
 | 端点 | URL 常量 | 请求包 | 回包 |
 | --- | --- | --- | --- |
 | 版本查询 | `GET_VERSION` (`/YomkDdsHandler/get_version`) | 无（msg 可省略，忽略载荷） | `Response.data` 为 `"YomkDds v<版本>"` 字符串 |
-| load_xml / create_node / delete_node / register_pub_topic / register_sub_topic / publish / loan / discard_loan | — | — | 待后续接口计划段 |
+| 创建节点 | `CREATE_NODE` (`/YomkDdsHandler/create_node`) | `CreateNodeRequest`：node_name（唯一节点名，非空）、domain_id（[0,232]）、udp/tcp_discover_server_locator（直配聚合串，空串=不直配，未传项经环境变量缺省） | 成功 `msg` 为 `"ok"`，`data` 无负载；失败逐因回显（节点名空/域号越界/节点重名/建点失败原因） |
+| load_cfg / delete_node / create_pub_topic / create_sub_topic / publish / loan / return_loan | — | — | 待后续接口计划段 |
+
+节点直配差异告知：UDP discovery server 直配完整可用（发现与收发）；TCP 直配
+照推 TCPv4 locator——建点成功，但实际连通需 XML profiles 提供 TCPv4 传输
+（`load_cfg` 端点装载后生效，随后续接口计划段交付）或绑定侧提供 TCPv4 传输
+描述符。未直配时经组播自动发现（同域可达）。

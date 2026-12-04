@@ -1,0 +1,212 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+test_yomk_dds_handler.py —— YomkDdsHandler 服务层测试（DDS-free）
+
+覆盖：
+  T1  /get_version 正常路径（Succeeded + "ok" + 版本串前缀 "YomkDds v" + 不含 "(WIP)"）；
+  T1b /get_version 忽略载荷（None / 异类包均同 T1）；
+  T2  /create_node 守卫链逐字（None/异类载荷框架 unpack 判假文案、空名、域号越界含负值）；
+  T3b 未知 URL Failed（框架路由回归）；
+  T4  CreateNodeRequest 环境缺省矩阵（缺省域号解析 / 直配总开关 / 缺省直配串，
+      构造期断言，try/finally 还原 env）。
+
+DDS-free 保证：/get_version 纯查询不碰 DDS（不创建 participant）；/create_node
+用例全部在端点校验段返回（载荷类型守卫/空名/域号越界均不触达建点），T4 仅构造
+载荷对象——本文件全程不创建真实 DDS 资源，节点生命周期（真 DDS）归
+test_yomk_dds_node_lifecycle.py。
+
+风格：与 test_dds.py / test_fastdds.py 同构——check 函数 + 失败计数，
+逐用例输出 [PASS]/[FAIL]，退出码 0 = 全部通过。
+"""
+
+import os
+import sys
+
+# 安装树导入引导：固定从 $YOMK_PREFIX_PATH（缺省 /opt/yomk）site-packages 导入
+PREFIX = os.environ.get("YOMK_PREFIX_PATH", "/opt/yomk")
+PY_VER = f"{sys.version_info.major}.{sys.version_info.minor}"
+SITE = os.path.join(PREFIX, f"lib/python{PY_VER}/site-packages")
+if SITE not in sys.path:
+    sys.path.insert(0, SITE)
+
+from yomk.server import server                          # noqa: E402
+from yomk.msgs.server import ResStatus                 # noqa: E402
+from yomk.msgs.dds import (                            # noqa: E402
+    CreateNodeRequest, use_discover_server)
+from yomk.dds import YomkDdsHandler, dds               # noqa: E402
+from yomk.dds import __version__ as dds_version        # noqa: E402
+from yomk.url.dds import CREATE_NODE, GET_VERSION      # noqa: E402
+
+FAILURES = []
+
+
+def check(name, ok, detail=""):
+    tag = "PASS" if ok else "FAIL"
+    line = f"[{tag}] {name}"
+    if detail:
+        line += f" — {detail}"
+    print(line)
+    if not ok:
+        FAILURES.append(name)
+
+
+def main():
+    server().async_thread(1).init()
+    try:
+        ret = server().srv(YomkDdsHandler).create()
+        assert ret == 0, f"srv(YomkDdsHandler).create() == {ret}"
+
+        # ---- T1：/get_version 正常路径（builder 链式入口）----
+        ver = dds().version()
+        check("T1 status == Succeeded", ver.status ==
+              ResStatus.Succeeded, str(ver.status))
+        check("T1 msg == ok", ver.msg == "ok", repr(ver.msg))
+        expect = f"YomkDds v{dds_version}"
+        check("T1 data 前缀 YomkDds v",
+              isinstance(ver.data, str) and ver.data.startswith("YomkDds v"),
+              repr(ver.data))
+        check("T1 data 精确值（版本单一来源 _version.py 注入）", ver.data == expect,
+              f"expect {expect!r}")
+        check("T1 版本串不含 (WIP)", "(WIP)" not in str(ver.data))
+
+        # ---- T1b：/get_version 忽略载荷（统一请求接口，None / 异类包）----
+        ver_none = server().url(GET_VERSION).msg(None).request()
+        check("T1b 传 None 同 T1",
+              ver_none.status == ResStatus.Succeeded and ver_none.msg == "ok"
+              and ver_none.data == expect, str(ver_none))
+
+        class FakePkg:
+            pass  # 异类包：非 dds 域载荷（该端点无载荷结构体，任意包均忽略）
+
+        ver_fake = server().url(GET_VERSION).msg(FakePkg()).request()
+        check("T1b 传异类包同 T1",
+              ver_fake.status == ResStatus.Succeeded and ver_fake.msg == "ok"
+              and ver_fake.data == expect, str(ver_fake))
+
+        # ---- T2：/create_node 守卫链逐字（真路由；全部在端点校验段返回）----
+        r_guard = server().url(CREATE_NODE).msg(None).request()
+        check("T2a None 载荷 Failed", r_guard.status == ResStatus.Failed,
+              str(r_guard.status))
+        check("T2a None 文案 = 框架 unpack 串",
+              r_guard.msg == "msg is not yomk.msgs.CreateNodeRequest, got 'null'",
+              repr(r_guard.msg))
+
+        r_str = server().url(CREATE_NODE).msg("str_pkg").request()
+        check("T2b 异类载荷 Failed", r_str.status == ResStatus.Failed,
+              str(r_str.status))
+        check("T2b 异类文案 got 'str'",
+              r_str.msg == "msg is not yomk.msgs.CreateNodeRequest, got 'str'",
+              repr(r_str.msg))
+
+        r_empty = server().url(CREATE_NODE).msg(
+            CreateNodeRequest(node_name="", domain_id=0)).request()
+        check("T2c 空名逐字", r_empty.status == ResStatus.Failed
+              and r_empty.msg == "node name is empty", repr(r_empty.msg))
+
+        r_hi = server().url(CREATE_NODE).msg(
+            CreateNodeRequest(node_name="x", domain_id=233)).request()
+        check("T2d 域上界逐字", r_hi.status == ResStatus.Failed
+              and r_hi.msg == "domainId [233] out of valid range [0,232]",
+              repr(r_hi.msg))
+
+        r_neg = server().url(CREATE_NODE).msg(
+            CreateNodeRequest(node_name="x", domain_id=-1)).request()
+        check("T2e 域负值同拦逐字", r_neg.status == ResStatus.Failed
+              and r_neg.msg == "domainId [-1] out of valid range [0,232]",
+              repr(r_neg.msg))
+
+        # ---- T3b：未知 URL Failed（框架路由回归）----
+        from yomk.server import _facade
+        resp_miss = _facade.api_request("/YomkDdsHandler/not_registered", None)
+        check("T3b 未知 URL Failed", resp_miss.status ==
+              ResStatus.Failed, str(resp_miss))
+
+        # ---- T4：CreateNodeRequest 环境缺省矩阵（构造期断言，try/finally 还原 env）----
+        env_keys = ("YOMKDDS_DDS_DOMAIN_ID", "YOMKDDS_USE_DISCOVER_SERVER",
+                    "YOMKDDS_UDP_DISCOVER_SERVERS", "YOMKDDS_TCP_DISCOVER_SERVERS")
+        saved_env = {k: os.environ.get(k) for k in env_keys}
+        try:
+            # E1 缺省域号（strtoul 语义：前导空白/正号可接受，非法/越界/负值回落 0）
+            os.environ.pop("YOMKDDS_DDS_DOMAIN_ID", None)
+            check("T4-E1 未设置 → 0",
+                  CreateNodeRequest(node_name="e1").domain_id == 0)
+            for raw, expect_id in [("", 0), ("12abc", 0), ("-1", 0), ("233", 0),
+                                   ("0", 0), ("232", 232), ("+5", 5),
+                                   (" 5", 5), ("012", 12)]:
+                os.environ["YOMKDDS_DDS_DOMAIN_ID"] = raw
+                check(f"T4-E1 {raw!r} → {expect_id}",
+                      CreateNodeRequest(node_name="e1").domain_id == expect_id,
+                      str(CreateNodeRequest(node_name="e1").domain_id))
+
+            # E2 直配总开关（整串 lower 后 == "true" 或 "1"）
+            os.environ.pop("YOMKDDS_USE_DISCOVER_SERVER", None)
+            check("T4-E2 未设置 → 关", use_discover_server() is False)
+            for raw, expect_on in [("true", True), ("TRUE", True), ("True", True),
+                                   ("1", True), ("0", False), ("yes", False),
+                                   ("false", False), ("", False)]:
+                os.environ["YOMKDDS_USE_DISCOVER_SERVER"] = raw
+                check(f"T4-E2 {raw!r} → {'开' if expect_on else '关'}",
+                      use_discover_server() is expect_on)
+
+            # E3 缺省直配串（开关开取 env 原值/未设置空串；开关关忽略 env 恒空串；
+            # 显式传参直用不读 env）——先清空四键，隔离 E1/E2 遗留
+            for k in env_keys:
+                os.environ.pop(k, None)
+            os.environ["YOMKDDS_USE_DISCOVER_SERVER"] = "true"
+            os.environ["YOMKDDS_UDP_DISCOVER_SERVERS"] = "192.168.1.10;192.168.1.11:11812"
+            os.environ["YOMKDDS_TCP_DISCOVER_SERVERS"] = "192.168.2.10:12100"
+            req = CreateNodeRequest(node_name="e3")
+            check("T4-E3 开关开 UDP 读 env 原值",
+                  req.udp_discover_server_locator == "192.168.1.10;192.168.1.11:11812",
+                  repr(req.udp_discover_server_locator))
+            check("T4-E3 开关开 TCP 读 env 原值",
+                  req.tcp_discover_server_locator == "192.168.2.10:12100",
+                  repr(req.tcp_discover_server_locator))
+            check("T4-E3 domain_id 未设置回落 0", req.domain_id == 0,
+                  str(req.domain_id))
+
+            os.environ["YOMKDDS_USE_DISCOVER_SERVER"] = "false"
+            os.environ.pop("YOMKDDS_UDP_DISCOVER_SERVERS", None)
+            req = CreateNodeRequest(node_name="e3")
+            check("T4-E3 开关关 UDP 空串（env 已设置也忽略）",
+                  req.udp_discover_server_locator == "",
+                  repr(req.udp_discover_server_locator))
+            check("T4-E3 开关关 TCP 空串",
+                  req.tcp_discover_server_locator == "",
+                  repr(req.tcp_discover_server_locator))
+
+            os.environ["YOMKDDS_USE_DISCOVER_SERVER"] = "true"
+            os.environ.pop("YOMKDDS_TCP_DISCOVER_SERVERS", None)
+            check("T4-E3 开关开 env 未设置 → 空串",
+                  CreateNodeRequest(
+                      node_name="e3").tcp_discover_server_locator == "",
+                  repr(CreateNodeRequest(node_name="e3").tcp_discover_server_locator))
+
+            req = CreateNodeRequest(node_name="e3", domain_id=7,
+                                    udp_discover_server_locator="10.0.0.1",
+                                    tcp_discover_server_locator="10.0.0.2:12100")
+            check("T4-E3 显式传参覆盖 env",
+                  req.domain_id == 7
+                  and req.udp_discover_server_locator == "10.0.0.1"
+                  and req.tcp_discover_server_locator == "10.0.0.2:12100",
+                  f"{req.domain_id}, {req.udp_discover_server_locator!r}, "
+                  f"{req.tcp_discover_server_locator!r}")
+        finally:
+            for k, v in saved_env.items():
+                if v is None:
+                    os.environ.pop(k, None)
+                else:
+                    os.environ[k] = v
+
+        if FAILURES:
+            print(f"\n共 {len(FAILURES)} 个用例失败: {FAILURES}")
+            return 1
+        print("\n服务层测试全部通过")
+        return 0
+    finally:
+        server().shutdown()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

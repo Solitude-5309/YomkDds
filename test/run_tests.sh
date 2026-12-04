@@ -98,6 +98,7 @@ PY_SITE_DIR=$(ls -d "${PREFIX}"/lib/python*[0-9].[0-9]*/site-packages 2>/dev/nul
 # 产物校验：框架就位 + 扩展三域就位（含版本注入产物 _version.py）+ 第三方 fastdds 绑定 + msg 类型库
 for f in yomk/server/__init__.py \
          yomk/dds/__init__.py yomk/dds/_version.py yomk/dds/YomkDdsHandler.py \
+         yomk/dds/FastDDSNode.py yomk/dds/FastDDSXmlHelper.py \
          yomk/msgs/dds/__init__.py yomk/url/dds/__init__.py \
          fastdds/__init__.py yomk/dds_idl/std_msgs/__init__.py; do
     [ -f "${PY_SITE_DIR}/${f}" ] || fail "未找到 ${PY_SITE_DIR}/${f}，请先安装扩展: $(install_hint)"
@@ -108,17 +109,19 @@ export PYTHONPATH="${PY_SITE_DIR}${PYTHONPATH:+:${PYTHONPATH}}"
 
 # 测试清单：按模块分组、快->慢，stress 类压尾（项带模块子目录前缀，test/<模块>/<名>.py；
 # 新增测试在此登记；模块轮测试追加对应模块分组与条目）
-# 当前登记总数: 2 项（数组闭合后有自检守卫，声明与清单漂移即报错退出，
+# 当前登记总数: 3 项（数组闭合后有自检守卫，声明与清单漂移即报错退出，
 # 作为登记数漂移的结构性防御）
 TESTS=(
-    # yomk_dds_handler 模块（核心通信服务层断言 + dds().version() 冒烟）
-    yomk_dds_handler/test_yomk_dds_handler_contract
+    # yomk_dds_handler 模块（核心通信服务层断言 + dds().version() 冒烟；DDS-free）
+    yomk_dds_handler/test_yomk_dds_handler
+    # yomk_dds_handler 模块（节点生命周期：两形态建点/重名/失败回滚/teardown；真 DDS）
+    yomk_dds_handler/test_yomk_dds_node_lifecycle
     # fastdds 模块（绑定可用性：msg 类型发布/订阅互通）
     fastdds/test_fastdds
 )
 
 # -------------sl 2b. 总数自检守卫 ----------------
-DECLARED_TEST_COUNT=2
+DECLARED_TEST_COUNT=3
 if [ "${#TESTS[@]}" -ne "${DECLARED_TEST_COUNT}" ]; then
     echo "错误: TESTS 登记数 ${#TESTS[@]} 与声明总数 ${DECLARED_TEST_COUNT} 不一致，登记新测试时须同步更新本文件声明"
     exit 1

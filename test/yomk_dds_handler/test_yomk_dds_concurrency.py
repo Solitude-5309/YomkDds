@@ -27,7 +27,7 @@ test_yomk_dds_concurrency.py —— YomkDdsHandler 并发安全测试（真 DDS�
 惯例，避开域 0 潜在系统级 DDS 干扰）；资源随进程退出由 server().shutdown()
 统一回收。
 
-风格：与 test_yomk_dds_handler.py / test_yomk_dds_node_lifecycle.py 同构——
+风格：与 test_yomk_dds_handler_contract.py / test_yomk_dds_node_lifecycle.py 同构——
 check 函数 + 失败计数，逐用例输出 [PASS]/[FAIL]，退出码 0 = 全部通过。
 """
 

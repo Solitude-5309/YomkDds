@@ -109,11 +109,13 @@ export PYTHONPATH="${PY_SITE_DIR}${PYTHONPATH:+:${PYTHONPATH}}"
 
 # 测试清单：按模块分组、快->慢，stress 类压尾（项带模块子目录前缀，test/<模块>/<名>.py；
 # 新增测试在此登记；模块轮测试追加对应模块分组与条目）
-# 当前登记总数: 10 项（数组闭合后有自检守卫，声明与清单漂移即报错退出，
+# 当前登记总数: 11 项（数组闭合后有自检守卫，声明与清单漂移即报错退出，
 # 作为登记数漂移的结构性防御）
 TESTS=(
-    # yomk_dds_handler 模块（核心通信服务层断言 + dds().version() 冒烟；DDS-free）
-    yomk_dds_handler/test_yomk_dds_handler
+    # yomk_dds_handler 模块（服务层契约：守卫链/环境缺省/内省/解析白盒；DDS-free）
+    yomk_dds_handler/test_yomk_dds_handler_contract
+    # yomk_dds_handler 模块（load_cfg 生命周期：守卫链/缓存三态/环境回落/时序/XML 提取链）
+    yomk_dds_handler/test_yomk_dds_handler_lifecycle
     # yomk_dds_handler 模块（主题端点：发布/订阅注册守卫/端到端/类型冲突/QoS 匹配与读回；真 DDS）
     yomk_dds_handler/test_yomk_dds_topic
     # yomk_dds_handler 模块（类型边界：冲突/复用/六代表/类型全集；真 DDS）
@@ -135,7 +137,7 @@ TESTS=(
 )
 
 # -------------sl 2b. 总数自检守卫 ----------------
-DECLARED_TEST_COUNT=10
+DECLARED_TEST_COUNT=11
 if [ "${#TESTS[@]}" -ne "${DECLARED_TEST_COUNT}" ]; then
     echo "错误: TESTS 登记数 ${#TESTS[@]} 与声明总数 ${DECLARED_TEST_COUNT} 不一致，登记新测试时须同步更新本文件声明"
     exit 1

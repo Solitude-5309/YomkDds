@@ -17,14 +17,9 @@ test_yomk_dds_node_lifecycle.py —— YomkDdsHandler 节点生命周期测试�
       迁出：发布与订阅端点及守卫 → test_yomk_dds_topic.py A1/A2/A3/MC3/P1，
       借出/归还 → test_yomk_dds_loan.py LB/LC，多类型边界 →
       test_yomk_dds_types.py TB1）；
-  L14 load_cfg 前后时序与非法直配容错（对齐 main HandlerLifecycle A/F/H）：
-      load 前建点成功、load 合法后建点成功（合成链不阻断）、非法直配串
-      建点失败逐字且不登记、apply_discovery_servers 白盒（非法串早退
-      不改 qos/合法串置 CLIENT 模式）；
-  L15 XML profiles 三级提取链（对齐 main NodeLifecycle C-3 + HandlerLifecycle
-      F/G）：白盒按名命中/默认档兑底/全落空重置 DEFAULT/空串直返、load_cfg
-      端到端同名 profile 生效（leaseDuration 读回 + 节点名不被 XML 顶掉）、
-      重复 load 缓存整体替换（旧档消失新档生效）；
+  （L14/L15 load_cfg 时序/非法直配容错/XML 提取链段已迁
+      test_yomk_dds_handler_lifecycle.py（对齐 main HandlerLifecycle 全部
+      条目 + NodeLifecycle 直配/XML 白盒条目，与 T5 系集中））；
   L20 DS spawn 连通性（对齐 main NodeLifecycle Part F）：spawn 仓库内 fastdds
       CLI server（argv 同构）+ A/B 双节点 CLIENT 直配异域（201/202）互通收发
       （200ms 持续发布 + 6s 超时窗 ≥1 条）→ 进程组杀无孤儿残留；
@@ -44,9 +39,9 @@ test_yomk_dds_node_lifecycle.py —— YomkDdsHandler 节点生命周期测试�
 真 DDS 说明：本测试创建真实 participant（域 0，含 CLIENT 模式直配），
 资源随进程退出由 server().shutdown() 统一回收；L5 显式 teardown、L6 端点
 删除（remove 链）分别验证节点级清理与登记移除路径。服务层守卫链（DDS-free）
-归 test_yomk_dds_handler.py。
+归 test_yomk_dds_handler_contract.py。
 
-风格：与 test_yomk_dds_handler.py / test_fastdds.py 同构——check 函数 +
+风格：与 test_yomk_dds_handler_contract.py / test_fastdds.py 同构——check 函数 +
 失败计数，逐用例输出 [PASS]/[FAIL]，退出码 0 = 全部通过。
 """
 
@@ -188,190 +183,10 @@ def main():
               r11.status == ResStatus.Succeeded and "del_node"
               not in handler._nodes, str(r11))
 
-        # ---- L14：load_cfg 前后时序与非法直配容错（真 DDS；对齐 main
-        # HandlerLifecycle A/F/H）----
-        # A：load 前建点成功（时序零依赖）
-        r71 = dds().node("lc_node_a").domain(0).create()
-        check("L14a load 前建点 Succeeded/ok",
-              r71.status == ResStatus.Succeeded and r71.msg == "ok", str(r71))
-        rp = dds().node("lc_node_a").remove()
-        check("L14a 清理 Succeeded/ok",
-              rp.status == ResStatus.Succeeded and rp.msg == "ok", str(rp))
-        # F：load_cfg 合法后建点成功（合成链不阻断；本实现 XML 提取链未接线
-        # ——load 仅证明可解析并缓存，建点不受影响）
-        import tempfile
-        with tempfile.TemporaryDirectory() as tmpdir:
-            good = os.path.join(tmpdir, "good.xml")
-            raw = ('<?xml version="1.0" encoding="UTF-8" ?>\n'
-                   '<dds xmlns="http://www.eprosima.com/XMLSchemas/'
-                   'fastRTPS_Profiles">\n'
-                   '  <profiles>\n'
-                   '    <participant profile_name="lc_test_profile"'
-                   ' is_default_profile="false">\n'
-                   '      <rtps><name>lc_test_node</name></rtps>\n'
-                   '    </participant>\n'
-                   '  </profiles>\n'
-                   '</dds>\n')
-            with open(good, "w") as f:
-                f.write(raw)
-            rp = dds().xml(good).load_cfg()
-            check("L14b load_cfg 合法 Succeeded/ok",
-                  rp.status == ResStatus.Succeeded and rp.msg == "ok",
-                  str(rp))
-        r72 = dds().node("lc_node_f").domain(0).create()
-        check("L14c load 后建点 Succeeded/ok（合成链不阻断）",
-              r72.status == ResStatus.Succeeded and r72.msg == "ok", str(r72))
-        rp = dds().node("lc_node_f").remove()
-        check("L14c 清理 Succeeded/ok",
-              rp.status == ResStatus.Succeeded and rp.msg == "ok", str(rp))
-        # H：非法直配串建点失败逐字（经 /create_node 端点回显，不建 DDS 资源）
-        rp = _facade.api_request(CREATE_NODE, CreateNodeRequest(
-            node_name="lc_bad", domain_id=0,
-            udp_discover_server_locator="1.2.3.4;"))
-        check("L14d 非法直配串建点失败逐字（空项）",
-              rp.status == ResStatus.Failed
-              and rp.msg == "create node [lc_bad] failed: "
-                            "empty server item in serverLocator [1.2.3.4;]",
-              repr(rp.msg))
-        rp = _facade.api_request(CREATE_NODE, CreateNodeRequest(
-            node_name="lc_bad", domain_id=0,
-            udp_discover_server_locator="1.2.3.4:abc"))
-        check("L14e 非法直配串建点失败逐字（非法 port）",
-              rp.status == ResStatus.Failed
-              and rp.msg == "create node [lc_bad] failed: invalid port in "
-                            "serverLocator item [1.2.3.4:abc]",
-              repr(rp.msg))
-        check("L14f 失败不登记节点",
-              handler._nodes.get("lc_bad") is None,
-              repr(list(handler._nodes)))
-        # apply_discovery_servers 白盒：非法串早退不改 qos / 合法串置 CLIENT
-        from yomk.dds.FastDDSXmlHelper import apply_discovery_servers
-        qos14 = fastdds.DomainParticipantQos()
-        err = apply_discovery_servers(qos14, "bad;", "")
-        check("L14g apply 非法串早退逐字",
-              err == "empty server item in serverLocator [bad;]", repr(err))
-        check("L14h 失败不改 qos（发现协议保持默认 SIMPLE）",
-              qos14.wire_protocol().builtin.discovery_config.discoveryProtocol
-              == fastdds.DiscoveryProtocol_SIMPLE, "")
-        err = apply_discovery_servers(qos14, "127.0.0.1:7400", "")
-        check("L14i apply 合法串置 CLIENT 模式",
-              err == ""
-              and qos14.wire_protocol().builtin.discovery_config.
-              discoveryProtocol == fastdds.DiscoveryProtocol_CLIENT
-              and len(qos14.wire_protocol().builtin.discovery_config.
-                      m_DiscoveryServers) == 1, repr(err))
-        # C.21-24 补缺：UDP locator ip/port 逐项读回（直配路径 IP 在前 4 字节）
-        srv14 = qos14.wire_protocol().builtin.discovery_config.m_DiscoveryServers
-        check("L14i UDP locator ip/port 逐项读回（kind/port/address）",
-              srv14[0].kind == fastdds.LOCATOR_KIND_UDPv4
-              and srv14[0].port == 7400
-              and list(srv14[0].address)[:4] == [127, 0, 0, 1],
-              f"kind={srv14[0].kind} port={srv14[0].port} "
-              f"addr={list(srv14[0].address)[:4]}")
-
-        # ---- L15：XML profiles 三级提取链（白盒三态 + 端到端 + 重复 load
-        # 整体替换；leaseDuration 为提取链最简可观察字段，对齐 main 惯例）----
-        from yomk.dds.FastDDSXmlHelper import participant_qos_from_xml
-
-        xml15 = ('<?xml version="1.0" encoding="UTF-8" ?>\n'
-                 '<profiles xmlns="http://www.eprosima.com/XMLSchemas/'
-                 'fastRTPS_Profiles">\n'
-                 '    <participant profile_name="xml_by_name"'
-                 ' is_default_profile="false">\n'
-                 '        <rtps><builtin><discovery_config><leaseDuration>'
-                 '<sec>123</sec></leaseDuration></discovery_config></builtin></rtps>\n'
-                 '    </participant>\n'
-                 '    <participant profile_name="xml_default"'
-                 ' is_default_profile="true">\n'
-                 '        <rtps><builtin><discovery_config><leaseDuration>'
-                 '<sec>456</sec></leaseDuration></discovery_config></builtin></rtps>\n'
-                 '    </participant>\n'
-                 '</profiles>\n')
-        qos15 = fastdds.DomainParticipantQos()
-        got = participant_qos_from_xml(qos15, "xml_by_name", xml15)
-        lease15 = got.wire_protocol().builtin.discovery_config.leaseDuration
-        check("L15a 白盒按名 profile 命中（lease 123s、原对象注入）",
-              lease15.seconds == 123 and got is qos15,
-              f"lease={lease15.seconds}")
-        got = participant_qos_from_xml(qos15, "no_such_node", xml15)
-        check("L15b 白盒按名未命中默认档兑底（lease 456s）",
-              got.wire_protocol().builtin.discovery_config.leaseDuration.
-              seconds == 456,
-              str(got.wire_protocol().builtin.discovery_config.
-                  leaseDuration.seconds))
-        got = participant_qos_from_xml(qos15, "xml_by_name", "<not-dds/>")
-        check("L15c 白盒全落空重置 DEFAULT（lease 20s、新底座对象）",
-              got is not qos15
-              and got.wire_protocol().builtin.discovery_config.leaseDuration.
-              seconds == 20,
-              f"new={got is not qos15}")
-        got = participant_qos_from_xml(qos15, "xml_by_name", "")
-        check("L15d 白盒空串直返未触碰", got is qos15, "")
-
-        # 端到端：load_cfg 缓存 raw 串 → 同名 profile 建点生效 + 节点名不被 XML 顶掉
-        import tempfile
-        with tempfile.TemporaryDirectory() as tmpdir:
-            f15 = os.path.join(tmpdir, "xml15.xml")
-            with open(f15, "w") as fh:
-                fh.write(xml15)
-            rp = dds().xml(f15).load_cfg()
-            check("L15e load_cfg Succeeded/ok",
-                  rp.status == ResStatus.Succeeded and rp.msg == "ok", str(rp))
-            r15 = _facade.api_request(CREATE_NODE, CreateNodeRequest(
-                node_name="xml_by_name", domain_id=0))
-            check("L15e 同名 profile 建点 Succeeded/ok",
-                  r15.status == ResStatus.Succeeded and r15.msg == "ok",
-                  str(r15))
-            nq15 = fastdds.DomainParticipantQos()
-            handler._nodes["xml_by_name"].participant_.get_qos(nq15)
-            lease15 = nq15.wire_protocol().builtin.discovery_config.leaseDuration
-            check("L15e profile 生效（lease 123s）+ 节点名未被 XML 顶掉",
-                  lease15.seconds == 123 and nq15.name() == "xml_by_name",
-                  f"lease={lease15.seconds} name={nq15.name()}")
-            rp = dds().node("xml_by_name").remove()
-            check("L15e 清理 Succeeded/ok",
-                  rp.status == ResStatus.Succeeded and rp.msg == "ok", str(rp))
-
-            # 重复 load 整体替换（对齐 main G 段）：缓存只含新 profile，
-            # 旧档 profile 名消失、新档生效
-            xml15b = ('<?xml version="1.0" encoding="UTF-8" ?>\n'
-                      '<profiles xmlns="http://www.eprosima.com/XMLSchemas/'
-                      'fastRTPS_Profiles">\n'
-                      '    <participant profile_name="xml_reloaded"'
-                      ' is_default_profile="false">\n'
-                      '        <rtps><builtin><discovery_config><leaseDuration>'
-                      '<sec>999</sec></leaseDuration></discovery_config></builtin></rtps>\n'
-                      '    </participant>\n'
-                      '</profiles>\n')
-            f15b = os.path.join(tmpdir, "xml15b.xml")
-            with open(f15b, "w") as fh:
-                fh.write(xml15b)
-            rp = dds().xml(f15b).load_cfg()
-            check("L15f 重复 load Succeeded/ok",
-                  rp.status == ResStatus.Succeeded and rp.msg == "ok", str(rp))
-            check("L15f 缓存整体替换（旧档消失、只含 reloaded）",
-                  "xml_reloaded" in handler._xml_cache
-                  and "xml_by_name" not in handler._xml_cache
-                  and "xml_default" not in handler._xml_cache, "")
-            r15b = _facade.api_request(CREATE_NODE, CreateNodeRequest(
-                node_name="xml_reloaded", domain_id=0))
-            check("L15f 新档 profile 建点 Succeeded/ok",
-                  r15b.status == ResStatus.Succeeded and r15b.msg == "ok",
-                  str(r15b))
-            nq15b = fastdds.DomainParticipantQos()
-            handler._nodes["xml_reloaded"].participant_.get_qos(nq15b)
-            check("L15f 新档生效（lease 999s）",
-                  nq15b.wire_protocol().builtin.discovery_config.
-                  leaseDuration.seconds == 999,
-                  str(nq15b.wire_protocol().builtin.discovery_config.
-                      leaseDuration.seconds))
-            rp = dds().node("xml_reloaded").remove()
-            check("L15f 清理 Succeeded/ok",
-                  rp.status == ResStatus.Succeeded and rp.msg == "ok", str(rp))
-
         # ---- L16：TCP 直配白盒（TCPv4 locator 照推 + 双通道叠加并存；
         # 传输描述符注入绑定缺通道不适用，差异告知见 FastDDSXmlHelper 文件头）----
-        from yomk.dds.FastDDSXmlHelper import (DDSServerInfo,
+        from yomk.dds.FastDDSXmlHelper import (apply_discovery_servers,
+                                               DDSServerInfo,
                                                parse_server_locator)
         items16, err16 = parse_server_locator("10.0.0.2:42100")
         check("L16a TCP 串解析单项",
@@ -641,6 +456,7 @@ def main():
         # C.41-45 开关矩阵 + C.50 双默认档 + C.55-57 Part E 双通道合并；
         # TCP 传输描述符注入=绑定缺通道，能力边界差异告知见 helper 文件头）----
         from yomk.msgs.dds import use_discover_server
+        from yomk.dds.FastDDSXmlHelper import participant_qos_from_xml
 
         # C.31-33：多 server 4 项逐项按序读回（下标形式——向量代理迭代段错误，
         # 防御形态见 L16 尾注）

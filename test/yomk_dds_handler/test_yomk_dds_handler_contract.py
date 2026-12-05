@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-test_yomk_dds_handler.py —— YomkDdsHandler 服务层测试（DDS-free）
+test_yomk_dds_handler_contract.py —— YomkDdsHandler 服务层测试（DDS-free）
 
 覆盖：
   T1  /get_version 正常路径（Succeeded + "ok" + 版本串前缀 "YomkDds v" + 不含 "(WIP)"）；
@@ -10,9 +10,9 @@ test_yomk_dds_handler.py —— YomkDdsHandler 服务层测试（DDS-free）
   T3b 未知 URL Failed（框架路由回归）；
   T4  CreateNodeRequest 环境缺省矩阵（缺省域号解析 / 直配总开关 / 缺省直配串，
       构造期断言，try/finally 还原 env）；
-  T5  /load_cfg 守卫链逐字（None/异类/空路径/不可读/空文件/坏 XML rc 整值回显）
-      + 缓存整体替换断言 + LoadCfgRequest 环境回落矩阵（总开关门控）
-      + xml(path).load_cfg() 显式路径链式（路径直用不读 env）；
+  （T5 /load_cfg 守卫链/缓存三态/环境回落矩阵段已迁
+      test_yomk_dds_handler_lifecycle.py，与 load_cfg 时序/XML 提取链
+      集中成 load_cfg 生命周期独立文件）；
   T6  /delete_node 守卫链与未知名（None/异类载荷框架 unpack 判假文案、
       String 包未知名 "node [x] not exists"；真删路径归生命周期 L6）；
   T7  /create_pub_topic 守卫链与未知名（None/异类载荷框架 unpack 判假文案、
@@ -31,8 +31,7 @@ test_yomk_dds_handler.py —— YomkDdsHandler 服务层测试（DDS-free）
 
 DDS-free 保证：/get_version 纯查询不碰 DDS（不创建 participant）；/create_node
 用例全部在端点校验段返回（载荷类型守卫/空名/域号越界均不触达建点），T4 仅构造
-载荷对象；T5 的解析校验加载绑定工厂（load_XML_profiles_file）但不创建任何
-participant/节点；T6 未知名查表失败不触达删除——本文件全程不创建真实 DDS
+载荷对象；T6 未知名查表失败不触达删除——本文件全程不创建真实 DDS
 资源，节点生命周期（真 DDS）归 test_yomk_dds_node_lifecycle.py。
 
 风格：与 test_dds.py / test_fastdds.py 同构——check 函数 + 失败计数，
@@ -54,12 +53,12 @@ from yomk.msgs.server import ResStatus                 # noqa: E402
 from yomk.msgs import String                           # noqa: E402
 from yomk.msgs.dds import (                            # noqa: E402
     CreateNodeRequest, CreatePubTopicRequest, CreateSubTopicRequest,
-    LoadCfgRequest, LoanRequest, PublishRequest, ReturnLoanRequest,
-    use_discover_server, use_xml_profile)
+    LoanRequest, PublishRequest, ReturnLoanRequest,
+    use_discover_server)
 from yomk.dds import YomkDdsHandler, dds               # noqa: E402
 from yomk.dds import __version__ as dds_version        # noqa: E402
 from yomk.dds.FastDDSXmlHelper import parse_server_locator  # noqa: E402
-from yomk.url.dds import CREATE_NODE, GET_VERSION, LOAD_CFG  # noqa: E402
+from yomk.url.dds import CREATE_NODE, GET_VERSION  # noqa: E402
 
 FAILURES = []
 
@@ -219,133 +218,6 @@ def main():
                   f"{req.tcp_discover_server_locator!r}")
         finally:
             for k, v in saved_env.items():
-                if v is None:
-                    os.environ.pop(k, None)
-                else:
-                    os.environ[k] = v
-
-        # ---- T5：/load_cfg 守卫链逐字 + 缓存整体替换 + 环境回落（真路由）----
-        # B.2 补缺：未 load → xmlCache 空串（进程内初始态）
-        check("T5-0 未 load 缓存为空串", handler._xml_cache == "",
-              repr(handler._xml_cache))
-        r_guard = server().url(LOAD_CFG).msg(None).request()
-        check("T5a None 文案 = 框架 unpack 串",
-              r_guard.msg == "msg is not yomk.msgs.LoadCfgRequest, got 'null'",
-              repr(r_guard.msg))
-
-        r_str = server().url(LOAD_CFG).msg("str_pkg").request()
-        check("T5b 异类文案 got 'str'",
-              r_str.msg == "msg is not yomk.msgs.LoadCfgRequest, got 'str'",
-              repr(r_str.msg))
-
-        r_empty = server().url(LOAD_CFG).msg(
-            LoadCfgRequest(xml_path="")).request()
-        check("T5c 显式空路径逐字", r_empty.status == ResStatus.Failed
-              and r_empty.msg == "xml path is empty", repr(r_empty.msg))
-
-        import tempfile
-        with tempfile.TemporaryDirectory() as tmpdir:
-            miss = os.path.join(tmpdir, "missing.xml")
-            r_miss = server().url(LOAD_CFG).msg(
-                LoadCfgRequest(xml_path=miss)).request()
-            check("T5d 不可读路径逐字", r_miss.status == ResStatus.Failed
-                  and r_miss.msg == f"xml file [{miss}] not readable",
-                  repr(r_miss.msg))
-            # B.5 补缺：失败 load 不落缓存（not readable 后仍空）
-            check("T5d 失败 load 不落缓存", handler._xml_cache == "",
-                  repr(handler._xml_cache))
-
-            blank = os.path.join(tmpdir, "blank.xml")
-            open(blank, "w").close()
-            r_blank = server().url(LOAD_CFG).msg(
-                LoadCfgRequest(xml_path=blank)).request()
-            check("T5e 空文件逐字", r_blank.status == ResStatus.Failed
-                  and r_blank.msg == f"xml file [{blank}] is empty",
-                  repr(r_blank.msg))
-
-            bad = os.path.join(tmpdir, "bad.xml")
-            with open(bad, "w") as f:
-                f.write("<not-valid")
-            r_bad = server().url(LOAD_CFG).msg(
-                LoadCfgRequest(xml_path=bad)).request()
-            check("T5f 坏格式 XML rc 整值回显", r_bad.status == ResStatus.Failed
-                  and r_bad.msg == f"load_XML_profiles_file [{bad}] failed, rc=1",
-                  repr(r_bad.msg))
-            # B.10 补缺：非法 XML 不落缓存
-            check("T5f 非法 XML 不落缓存", handler._xml_cache == "",
-                  repr(handler._xml_cache))
-
-            good = os.path.join(tmpdir, "good.xml")
-            raw = ('<?xml version="1.0" encoding="UTF-8" ?>\n'
-                   '<dds xmlns="http://www.eprosima.com/XMLSchemas/fastRTPS_Profiles">\n'
-                   '  <profiles>\n'
-                   '    <participant profile_name="test_profile" is_default_profile="false">\n'
-                   '      <rtps><name>xml_test_node</name></rtps>\n'
-                   '    </participant>\n'
-                   '  </profiles>\n'
-                   '</dds>\n')
-            with open(good, "w") as f:
-                f.write(raw)
-            r_ok = server().url(LOAD_CFG).msg(
-                LoadCfgRequest(xml_path=good)).request()
-            check("T5g 合法 profiles Succeeded/ok",
-                  r_ok.status == ResStatus.Succeeded and r_ok.msg == "ok",
-                  str(r_ok))
-            check("T5g 缓存整体替换为文件 raw 串", handler._xml_cache == raw,
-                  repr(handler._xml_cache[:40]))
-
-        # T5h LoadCfgRequest 环境回落矩阵（构造期断言，try/finally 还原 env）
-        xml_env_keys = ("YOMKDDS_USE_XML_PROFILE", "YOMKDDS_XML_PROFILE_PATH")
-        saved_xml_env = {k: os.environ.get(k) for k in xml_env_keys}
-        try:
-            for k in xml_env_keys:
-                os.environ.pop(k, None)
-            check("T5h 未设置 → 空串", LoadCfgRequest().xml_path == "",
-                  repr(LoadCfgRequest().xml_path))
-
-            os.environ["YOMKDDS_XML_PROFILE_PATH"] = "/cfg/profile.xml"
-            check("T5h 开关关忽略 env", LoadCfgRequest().xml_path == "",
-                  repr(LoadCfgRequest().xml_path))
-
-            os.environ["YOMKDDS_USE_XML_PROFILE"] = "true"
-            check("T5h 开关开读 env 原值",
-                  LoadCfgRequest().xml_path == "/cfg/profile.xml",
-                  repr(LoadCfgRequest().xml_path))
-
-            os.environ["YOMKDDS_USE_XML_PROFILE"] = "TRUE"
-            check("T5h 开关 TRUE 大小写不敏感", use_xml_profile() is True)
-            os.environ["YOMKDDS_USE_XML_PROFILE"] = "1"
-            check("T5h 开关 1 开", use_xml_profile() is True)
-            os.environ["YOMKDDS_USE_XML_PROFILE"] = "yes"
-            check("T5h 开关 yes 关", use_xml_profile() is False)
-
-            os.environ.pop("YOMKDDS_XML_PROFILE_PATH", None)
-            check("T5h 开关开 env 未设置 → 空串",
-                  LoadCfgRequest().xml_path == "",
-                  repr(LoadCfgRequest().xml_path))
-
-            req = LoadCfgRequest(xml_path="/explicit/path.xml")
-            check("T5h 显式传参覆盖 env", req.xml_path == "/explicit/path.xml",
-                  repr(req.xml_path))
-
-            # T5i xml(path).load_cfg() 显式路径链式：路径直用不读 env
-            # （此时两键已清空——若实现误读 env 会回落空路径失败，用例可抓）
-            with tempfile.TemporaryDirectory() as tmpdir2:
-                explicit = os.path.join(tmpdir2, "explicit.xml")
-                raw_x = ('<dds xmlns="http://www.eprosima.com/XMLSchemas/fastRTPS_Profiles">'
-                         '<profiles><participant profile_name="p_x" '
-                         'is_default_profile="false"><rtps><name>nx</name></rtps>'
-                         '</participant></profiles></dds>')
-                with open(explicit, "w") as f:
-                    f.write(raw_x)
-                r_xml = dds().xml(explicit).load_cfg()
-                check("T5i 显式路径链式 Succeeded/ok",
-                      r_xml.status == ResStatus.Succeeded and r_xml.msg == "ok",
-                      str(r_xml))
-                check("T5i 显式路径缓存整体替换", handler._xml_cache == raw_x,
-                      repr(handler._xml_cache[:40]))
-        finally:
-            for k, v in saved_xml_env.items():
                 if v is None:
                     os.environ.pop(k, None)
                 else:

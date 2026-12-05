@@ -27,7 +27,7 @@ fd<=base+5、RSS<=base+max(32MB, base×0.5)——RSS delta 是"无内存无界�
 真 DDS 说明：本测试创建真实 participant（域 211，对齐 main MC7-serial 专用域
 隔离惯例）；资源随进程退出由 server().shutdown() 统一回收。
 
-风格：与 test_yomk_dds_handler.py / test_yomk_dds_node_lifecycle.py 同构——
+风格：与 test_yomk_dds_handler_contract.py / test_yomk_dds_node_lifecycle.py 同构——
 check 函数 + 失败计数，逐用例输出 [PASS]/[FAIL]，退出码 0 = 全部通过。
 """
 

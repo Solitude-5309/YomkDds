@@ -14,8 +14,8 @@
 #   [x] CREATE_NODE —— 创建节点：CreateNodeRequest；data 位无负载，成功 msg
 #   [x] DELETE_NODE —— 按名称删除节点：String 包（节点名在 value 字段）；data 位无负载，成功 msg
 #   [x] CREATE_PUB_TOPIC —— 注册发布主题：CreatePubTopicRequest；data 位无负载，成功 msg
-#   [ ] CREATE_SUB_TOPIC / PUBLISH / LOAN / RETURN_LOAN
-#       —— 常量随各接口计划段逐步登记
+#   [x] CREATE_SUB_TOPIC —— 注册订阅主题：CreateSubTopicRequest；data 位无负载，成功 msg
+#   [ ] PUBLISH / LOAN / RETURN_LOAN —— 常量随各接口计划段逐步登记
 __all__ = [
     "GET_VERSION",
     "LOAD_CFG",
@@ -26,6 +26,8 @@ __all__ = [
     "DELETE_NODE_DESC",
     "CREATE_PUB_TOPIC",
     "CREATE_PUB_TOPIC_DESC",
+    "CREATE_SUB_TOPIC",
+    "CREATE_SUB_TOPIC_DESC",
 ]
 
 GET_VERSION = "/YomkDdsHandler/get_version"
@@ -33,6 +35,7 @@ LOAD_CFG = "/YomkDdsHandler/load_cfg"
 CREATE_NODE = "/YomkDdsHandler/create_node"
 DELETE_NODE = "/YomkDdsHandler/delete_node"
 CREATE_PUB_TOPIC = "/YomkDdsHandler/create_pub_topic"
+CREATE_SUB_TOPIC = "/YomkDdsHandler/create_sub_topic"
 
 # 语义描述常量：五章节块，与上方 URL 常量一一对应（install_func 第四参引用；
 # 格式惯例见 skills/yomkserverpy-modular/reference.md「install_func / weakFunc」；
@@ -100,4 +103,20 @@ data 无负载；成功 msg。
 
 # Notes
 注册后即可发布（publish/loan 随后续端点段交付）。失败归因：Failed=节点不存在/注册失败（含未累积 type/主题重名/同名异类型/QoS 非法组合）。
+"""
+CREATE_SUB_TOPIC_DESC = """
+# Overview
+在节点注册订阅主题（携带逐条回调）。
+
+# Inputs
+CreateSubTopicRequest：node_name（目标节点名）、topic_name（主题名）、type（消息类型实例 XxxPubSubType()，caller 构造）、callback（每收到一条消息回调一次；消息实例仅回调期间有效）、qos（DDSQosProfile，全哨兵默认保持 Fast DDS 底座）。
+
+# Outputs
+data 无负载；成功 msg。
+
+# Behavior
+同步注册；type 实例由服务端持有（Python 引用语义，成败与否 caller 不再依赖其生命周期）；callback 经订阅路径逐条投递（在绑定内部接收线程执行）。同名同类型 topic 复用，同名异类型拒绝；qos 非哨兵项逐项覆盖底座（无 lifespan 项，writer 侧策略订阅端忽略）。
+
+# Notes
+回调生命周期由节点管理，节点删除时随订阅一并清理。失败归因：Failed=节点不存在/注册失败（含未累积 type/未累积 callback/主题重名/QoS 非法组合）。
 """

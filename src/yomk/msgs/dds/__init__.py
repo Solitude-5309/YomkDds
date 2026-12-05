@@ -11,7 +11,8 @@
 #   [x] load_cfg —— LoadCfgRequest（本文件）
 #   [x] delete_node —— 框架 String 包（节点名在 value 字段，本文件不设结构体）
 #   [x] create_pub_topic —— CreatePubTopicRequest + DDSQosProfile（本文件）
-#   [ ] create_sub_topic / publish / loan / return_loan
+#   [x] create_sub_topic —— CreateSubTopicRequest（本文件）
+#   [ ] publish / loan / return_loan
 #       —— 载荷结构随各接口计划段逐步登记
 import enum
 import os
@@ -33,6 +34,7 @@ __all__ = [
     "CreateNodeRequest",
     "LoadCfgRequest",
     "CreatePubTopicRequest",
+    "CreateSubTopicRequest",
 ]
 
 # 域号环境值合法上限
@@ -254,4 +256,24 @@ class CreatePubTopicRequest(YomkMsg):
         self.node_name = node_name
         self.topic_name = topic_name
         self.type = type
+        self.qos = qos if qos is not None else DDSQosProfile()
+
+
+class CreateSubTopicRequest(YomkMsg):
+    """create_sub_topic 请求载荷。
+
+    type 为消息类型实例（XxxPubSubType()，caller 构造；服务端持有引用）；
+    callback 为逐条消息回调（callable，收到一条调用一次；消息实例仅回调
+    期间有效——复用接收缓冲，下一条到达即覆盖）；qos None 构造期回落全
+    哨兵 DDSQosProfile。TYPE_NAME 由框架自动生成
+    （yomk.msgs.CreateSubTopicRequest），禁手写。
+    """
+
+    def __init__(self, node_name=None, topic_name=None, type=None,
+                 callback=None, qos=None):
+        super().__init__()
+        self.node_name = node_name
+        self.topic_name = topic_name
+        self.type = type
+        self.callback = callback
         self.qos = qos if qos is not None else DDSQosProfile()

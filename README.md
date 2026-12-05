@@ -136,6 +136,11 @@ dds().node("my_node").topic("chatter").type(YomkDdsStd.MStringPubSubType()).crea
 # （KEEP_LAST(5)+BEST_EFFORT 版）
 dds().node("my_node").topic("chatter").type(YomkDdsStd.MStringPubSubType()) \
      .qos(DDSQosProfile.ros2_default_publisher()).create_pub()
+
+# 注册订阅主题（逐条回调；callback 必填，消息实例仅回调期间有效——
+# 复用接收缓冲，下一条到达即覆盖）
+dds().node("my_node").topic("chatter").type(YomkDdsStd.MStringPubSubType()) \
+     .sub_cb(lambda msg: print(msg.data())).create_sub()
 ```
 
 dds 域 builder 与框架各域同构，遵循三条 API 形态纪律：
@@ -143,10 +148,11 @@ dds 域 builder 与框架各域同构，遵循三条 API 形态纪律：
 1. **builder 是模块自己的 API**——只封装本模块自有接口（当前有版本查询终结
    `dds().version()`、XML profiles 加载 `dds().load_cfg()` / `dds().xml(path)
    .load_cfg()`、节点创建链 `dds().node(name).domain(d).udp_ds(loc)
-   .tcp_ds(loc).create()`、删除 `dds().node(name).remove()` 与发布主题注册
-   `dds().node(name).topic(t).type(tp).qos(q).create_pub()`，其余终结随各
-   接口计划段逐步追加），不重复框架通用请求链路；新增业务终结方法时在
-   `yomk/dds/builder.py` 按同风格追加。
+   .tcp_ds(loc).create()`、删除 `dds().node(name).remove()`、发布主题注册
+   `dds().node(name).topic(t).type(tp).qos(q).create_pub()` 与订阅主题注册
+   `dds().node(name).topic(t).type(tp).qos(q).sub_cb(cb).create_sub()`，
+   其余终结随各接口计划段逐步追加），不重复框架通用请求链路；新增业务终结
+   方法时在 `yomk/dds/builder.py` 按同风格追加。
 2. **builder 可省略**（可选件）：不提供时须在运行时域 `__init__` 或 URL 常量池
    注释中写明统一请求调用形态并说明各 URL 常量的功能作用。
 3. **推荐优先使用统一请求接口**（框架封装好的统一请求形态，屏蔽 URL 之下的路由细节）：
@@ -290,7 +296,8 @@ data.data()           # 字段读取走 getter，返回 'hello'
 | 创建节点 | `CREATE_NODE` (`/YomkDdsHandler/create_node`) | `CreateNodeRequest`：node_name（唯一节点名，非空）、domain_id（[0,232]）、udp/tcp_discover_server_locator（直配聚合串，空串=不直配，未传项经环境变量缺省） | 成功 `msg` 为 `"ok"`，`data` 无负载；失败逐因回显（节点名空/域号越界/节点重名/建点失败原因） |
 | 删除节点 | `DELETE_NODE` (`/YomkDdsHandler/delete_node`) | 框架 `String` 包：value（待删除节点名）；`dds().node(name).remove()` 链式直发 | 成功 `msg` 为 `"ok"`（teardown 释放 + 登记移除，删除后节点名可复用）；失败逐因回显（节点不存在） |
 | 注册发布主题 | `CREATE_PUB_TOPIC` (`/YomkDdsHandler/create_pub_topic`) | `CreatePubTopicRequest`：node_name、topic_name、type（消息类型实例 `XxxPubSubType()`，caller 构造）、qos（`DDSQosProfile`，全哨兵默认保持 Fast DDS 底座，ROS2 底座用 `DDSQosProfile.ros2_default_publisher()`）；`dds().node(name).topic(t).type(tp).create_pub()` 链式直发 | 成功 `msg` 为 `"ok"`（类型注册 + topic 建/复用 + writer 登记表）；失败逐因回显（节点不存在/注册失败：未累积 type/主题重名/QoS 非法组合） |
-| create_sub_topic / publish / loan / return_loan | — | — | 待后续接口计划段 |
+| 注册订阅主题 | `CREATE_SUB_TOPIC` (`/YomkDdsHandler/create_sub_topic`) | `CreateSubTopicRequest`：node_name、topic_name、type（消息类型实例）、callback（每收到一条消息回调一次；消息实例仅回调期间有效）、qos（`DDSQosProfile`，全哨兵默认保持 Fast DDS 底座）；`dds().node(name).topic(t).type(tp).qos(q).sub_cb(cb).create_sub()` 链式直发，callback 必填 | 成功 `msg` 为 `"ok"`（类型注册 + topic 建/复用 + reader/回调登记）；失败逐因回显（节点不存在/注册失败：未累积 type/未累积 callback（builder 侧 Invalid 拦截）/主题重名/QoS 非法组合） |
+| publish / loan / return_loan | — | — | 待后续接口计划段 |
 
 节点直配差异告知：UDP discovery server 直配完整可用（发现与收发）；TCP 直配
 照推 TCPv4 locator——建点成功，但实际连通需 XML profiles 提供 TCPv4 传输

@@ -16,12 +16,15 @@
 #   node(name).remove()          —— 节点删除（/delete_node，与 create() 构销对）
 #   node(name).topic(t)[.type(tp)][.qos(q)].create_pub()
 #                                —— 发布主题注册（/create_pub_topic，TopicBuilder 链式累积器）
+#   node(name).topic(t)[.type(tp)][.qos(q)].sub_cb(cb).create_sub()
+#                                —— 订阅主题注册（/create_sub_topic，callback 必填）
+from yomk.msgs.server import ResStatus, Response as _Response
 from yomk.server import _facade
 from yomk.msgs import String
 from yomk.msgs.dds import (CreateNodeRequest, CreatePubTopicRequest,
-                           LoadCfgRequest)
-from yomk.url.dds import (CREATE_NODE, CREATE_PUB_TOPIC, DELETE_NODE,
-                          GET_VERSION, LOAD_CFG)
+                           CreateSubTopicRequest, LoadCfgRequest)
+from yomk.url.dds import (CREATE_NODE, CREATE_PUB_TOPIC, CREATE_SUB_TOPIC,
+                          DELETE_NODE, GET_VERSION, LOAD_CFG)
 
 
 class XmlBuilder:
@@ -86,8 +89,9 @@ class TopicBuilder:
     def __init__(self, node_name, topic_name):
         self._node_name = node_name
         self._topic_name = topic_name
-        self._type = None   # 消息类型实例（XxxPubSubType()）；None = 未累积
-        self._qos = None    # DDSQosProfile；None = 全哨兵（构造期缺省）
+        self._type = None        # 消息类型实例（XxxPubSubType()）；None = 未累积
+        self._qos = None         # DDSQosProfile；None = 全哨兵（构造期缺省）
+        self._callback = None    # 订阅回调；None = 未累积（create_sub 必填）
 
     def type(self, t):
         # 累积消息类型实例（XxxPubSubType()）：服务端持有引用，成败与否
@@ -108,6 +112,23 @@ class TopicBuilder:
                                     topic_name=self._topic_name,
                                     type=self._type, qos=self._qos)
         return _facade.api_request(CREATE_PUB_TOPIC, req)
+
+    def sub_cb(self, cb):
+        # 累积订阅回调：每收到一条消息调用一次；消息实例仅回调期间有效
+        # （复用接收缓冲，下一条到达即覆盖）。create_sub() 必填项
+        self._callback = cb
+        return self
+
+    def create_sub(self):
+        # 订阅主题注册终结：callback 必填（未累积直接 Invalid 不发请求）；
+        # 未累积 type/qos 时由请求构造期缺省
+        if self._callback is None:
+            return _Response(ResStatus.Invalid, "sub_cb() callback is required")
+        req = CreateSubTopicRequest(node_name=self._node_name,
+                                    topic_name=self._topic_name,
+                                    type=self._type, callback=self._callback,
+                                    qos=self._qos)
+        return _facade.api_request(CREATE_SUB_TOPIC, req)
 
 
 class DdsBuilder:

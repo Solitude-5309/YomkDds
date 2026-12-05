@@ -15,7 +15,10 @@ test_yomk_dds_node_lifecycle.py —— YomkDdsHandler 节点生命周期测试�
       + 重删 not exists + 删除后节点名可复用重建；
   L7  发布主题注册（dds().node(name).topic(t).type(tp).create_pub()）→
       writer 建立与登记表、类型名读回（不重命名）、QoS 哨兵覆盖读回、
-      主题重名拒绝、未累积 type 失败逐字、teardown 清表。
+      主题重名拒绝、未累积 type 失败逐字、teardown 清表；
+  L8  订阅主题注册（sub_cb(cb).create_sub()）→ 同进程发布方注入逐条回调
+      收到、reader 登记与 QoS 读回、主题重名拒绝、未累积 type 失败逐字、
+      未累积 callback Invalid 逐字（builder 侧拦截）、teardown 清表。
 
 真 DDS 说明：本测试创建真实 participant（域 0，含 CLIENT 模式直配），
 资源随进程退出由 server().shutdown() 统一回收；L5 显式 teardown、L6 端点
@@ -38,12 +41,14 @@ if SITE not in sys.path:
 
 from yomk.server import server, _facade                # noqa: E402
 from yomk.msgs.server import ResStatus                 # noqa: E402
-from yomk.msgs.dds import CreateNodeRequest, DDSQosProfile  # noqa: E402
+from yomk.msgs.dds import (CreateNodeRequest, DDSQosProfile,  # noqa: E402
+                           DDSReliability)
 from yomk.url.dds import CREATE_NODE                   # noqa: E402
 from yomk.dds import YomkDdsHandler, dds               # noqa: E402
 import yomk.dds.YomkDdsHandler                         # noqa: E402  确保子模块加载
 handler_mod = sys.modules["yomk.dds.YomkDdsHandler"]   # noqa: E402  模块对象（import as 会被包属性遮蔽）
 import yomk.dds_idl.std_msgs as YomkDdsStd             # noqa: E402  idl/std_msgs.idl 生成的类型模块
+import fastdds                                         # noqa: E402  L8 发布方注入
 
 FAILURES = []
 
@@ -210,6 +215,77 @@ def main():
               and pub_node.participant_ is None,
               f"{pub_node._pub_topics}, {pub_node._topics}, "
               f"{pub_node.participant_}")
+
+        # ---- L8：订阅主题注册（真 DDS，端到端回调）----
+        r18 = dds().node("sub_node").domain(0).create()
+        check("L8 建点 Succeeded/ok",
+              r18.status == ResStatus.Succeeded and r18.msg == "ok", str(r18))
+        sub_node = handler._nodes.get("sub_node")
+
+        got = []
+        r19 = dds().node("sub_node").topic("sub_t").type(
+            YomkDdsStd.MStringPubSubType()).qos(
+            DDSQosProfile(reliability=DDSReliability.RELIABLE)).sub_cb(
+            lambda d: got.append(d.data())).create_sub()
+        check("L8 builder 链注册 Succeeded/ok",
+              r19.status == ResStatus.Succeeded and r19.msg == "ok", str(r19))
+        info8 = sub_node._sub_topics.get("sub_t")
+        check("L8 reader 登记表", info8 is not None
+              and info8["reader"] is not None and info8["data"] is not None
+              and info8["listener"] is not None,
+              str(list(sub_node._sub_topics)))
+        gq8 = info8["reader"].get_qos()
+        check("L8 QoS 读回（reliability）",
+              gq8.reliability().kind == fastdds.RELIABLE_RELIABILITY_QOS,
+              str(gq8.reliability().kind))
+
+        # 同进程独立发布方注入 3 条（域 0 默认发现互通）
+        factory = fastdds.DomainParticipantFactory.get_instance()
+        pp = factory.create_participant(0, fastdds.DomainParticipantQos())
+        pts = fastdds.TypeSupport(YomkDdsStd.MStringPubSubType())
+        pp.register_type(pts)
+        pt = pp.create_topic("sub_t", YomkDdsStd.MStringPubSubType().get_name(),
+                             fastdds.TopicQos())
+        pw = pp.create_publisher(fastdds.PublisherQos()).create_datawriter(
+            pt, fastdds.DataWriterQos())
+        try:
+            import time
+            time.sleep(1.0)   # 等发现匹配
+            for s in ("m0", "m1", "m2"):
+                m = YomkDdsStd.MString()
+                m.data(s)
+                pw.write(m)
+            deadline = time.time() + 5.0
+            while len(got) < 3 and time.time() < deadline:
+                time.sleep(0.1)
+        finally:
+            pp.delete_contained_entities()
+            factory.delete_participant(pp)
+        check("L8 回调逐条收到", got == ["m0", "m1", "m2"], str(got))
+
+        r20 = dds().node("sub_node").topic("sub_t").type(
+            YomkDdsStd.MStringPubSubType()).sub_cb(
+            lambda d: None).create_sub()
+        check("L8 主题重名逐字", r20.status == ResStatus.Failed
+              and r20.msg == "createSubTopic [sub_t] failed on node [sub_node]",
+              repr(r20.msg))
+        r21 = dds().node("sub_node").topic("sub_x").create_sub()
+        check("L8 未累积 callback Invalid 逐字", r21.status == ResStatus.Invalid
+              and r21.msg == "sub_cb() callback is required", repr(r21.msg))
+        r22 = dds().node("sub_node").topic("sub_y").sub_cb(
+            lambda d: None).create_sub()
+        check("L8 未累积 type 逐字", r22.status == ResStatus.Failed
+              and r22.msg == "createSubTopic [sub_y] failed on node [sub_node]",
+              repr(r22.msg))
+
+        r23 = dds().node("sub_node").remove()
+        check("L8 删除节点 Succeeded/ok",
+              r23.status == ResStatus.Succeeded and r23.msg == "ok", str(r23))
+        check("L8 teardown 清登记表",
+              sub_node._sub_topics == {} and sub_node._topics == {}
+              and sub_node.participant_ is None,
+              f"{sub_node._sub_topics}, {sub_node._topics}, "
+              f"{sub_node.participant_}")
 
         if FAILURES:
             print(f"\n共 {len(FAILURES)} 个用例失败: {FAILURES}")

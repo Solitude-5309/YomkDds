@@ -13,8 +13,9 @@
 #   [x] LOAD_CFG —— 加载 XML profiles：LoadCfgRequest；data 位无负载，成功 msg
 #   [x] CREATE_NODE —— 创建节点：CreateNodeRequest；data 位无负载，成功 msg
 #   [x] DELETE_NODE —— 按名称删除节点：String 包（节点名在 value 字段）；data 位无负载，成功 msg
-#   [ ] CREATE_PUB_TOPIC / CREATE_SUB_TOPIC
-#       / PUBLISH / LOAN / RETURN_LOAN —— 常量随各接口计划段逐步登记
+#   [x] CREATE_PUB_TOPIC —— 注册发布主题：CreatePubTopicRequest；data 位无负载，成功 msg
+#   [ ] CREATE_SUB_TOPIC / PUBLISH / LOAN / RETURN_LOAN
+#       —— 常量随各接口计划段逐步登记
 __all__ = [
     "GET_VERSION",
     "LOAD_CFG",
@@ -23,12 +24,15 @@ __all__ = [
     "CREATE_NODE_DESC",
     "DELETE_NODE",
     "DELETE_NODE_DESC",
+    "CREATE_PUB_TOPIC",
+    "CREATE_PUB_TOPIC_DESC",
 ]
 
 GET_VERSION = "/YomkDdsHandler/get_version"
 LOAD_CFG = "/YomkDdsHandler/load_cfg"
 CREATE_NODE = "/YomkDdsHandler/create_node"
 DELETE_NODE = "/YomkDdsHandler/delete_node"
+CREATE_PUB_TOPIC = "/YomkDdsHandler/create_pub_topic"
 
 # 语义描述常量：五章节块，与上方 URL 常量一一对应（install_func 第四参引用；
 # 格式惯例见 skills/yomkserverpy-modular/reference.md「install_func / weakFunc」；
@@ -80,4 +84,20 @@ data 无负载；成功 msg。
 
 # Notes
 失败归因：Failed=节点不存在。
+"""
+CREATE_PUB_TOPIC_DESC = """
+# Overview
+在节点注册发布主题（类型注册 + topic 建/复用 + DataWriter 创建 + 登记表）。
+
+# Inputs
+CreatePubTopicRequest：node_name（目标节点名）、topic_name（主题名）、type（消息类型实例 XxxPubSubType()，caller 构造）、qos（DDSQosProfile，全哨兵默认保持 Fast DDS 底座，ROS2 底座用 DDSQosProfile.ros2_default_publisher()）。
+
+# Outputs
+data 无负载；成功 msg。
+
+# Behavior
+同步注册；type 实例由服务端持有（Python 引用语义，成败与否 caller 不再依赖其生命周期）。同名同类型 topic 复用，同名异类型拒绝；qos 非哨兵项逐项覆盖底座。
+
+# Notes
+注册后即可发布（publish/loan 随后续端点段交付）。失败归因：Failed=节点不存在/注册失败（含未累积 type/主题重名/同名异类型/QoS 非法组合）。
 """

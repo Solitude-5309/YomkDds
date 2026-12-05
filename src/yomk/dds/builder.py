@@ -14,10 +14,14 @@
 #   node(name).domain(d).udp_ds(loc).tcp_ds(loc).create()
 #                                —— 节点创建（/create_node，NodeBuilder 链式累积器）
 #   node(name).remove()          —— 节点删除（/delete_node，与 create() 构销对）
+#   node(name).topic(t)[.type(tp)][.qos(q)].create_pub()
+#                                —— 发布主题注册（/create_pub_topic，TopicBuilder 链式累积器）
 from yomk.server import _facade
 from yomk.msgs import String
-from yomk.msgs.dds import CreateNodeRequest, LoadCfgRequest
-from yomk.url.dds import CREATE_NODE, DELETE_NODE, GET_VERSION, LOAD_CFG
+from yomk.msgs.dds import (CreateNodeRequest, CreatePubTopicRequest,
+                           LoadCfgRequest)
+from yomk.url.dds import (CREATE_NODE, CREATE_PUB_TOPIC, DELETE_NODE,
+                          GET_VERSION, LOAD_CFG)
 
 
 class XmlBuilder:
@@ -69,6 +73,41 @@ class NodeBuilder:
     def remove(self):
         # 删除节点终结：载荷为框架 String 包（节点名）；与 create() 构销对
         return _facade.api_request(DELETE_NODE, String(self._name))
+
+    def topic(self, topic_name):
+        # 主题端点链式入口：切入 TopicBuilder 分面（承载节点名与主题名）
+        return TopicBuilder(self._name, topic_name)
+
+
+class TopicBuilder:
+    # 主题端点链式累积器：dds().node(name).topic(t)[.type(tp)][.qos(q)]
+    # .create_pub() 链式方法返回 self；sub_cb/data/sample 等终结随后续端点
+    # 逐步追加。
+    def __init__(self, node_name, topic_name):
+        self._node_name = node_name
+        self._topic_name = topic_name
+        self._type = None   # 消息类型实例（XxxPubSubType()）；None = 未累积
+        self._qos = None    # DDSQosProfile；None = 全哨兵（构造期缺省）
+
+    def type(self, t):
+        # 累积消息类型实例（XxxPubSubType()）：服务端持有引用，成败与否
+        # 调用后 caller 不再依赖其生命周期（对齐所有权移交语义）
+        self._type = t
+        return self
+
+    def qos(self, q):
+        # 累积端点 QoS 描述 DDSQosProfile：全哨兵 = Fast DDS 默认底座，
+        # ROS2 底座用 DDSQosProfile.ros2_default_publisher() 等
+        self._qos = q
+        return self
+
+    def create_pub(self):
+        # 发布主题注册终结：未累积 type/qos 时由请求构造期缺省
+        # （type None → 节点层失败逐字回显；qos None → 全哨兵）
+        req = CreatePubTopicRequest(node_name=self._node_name,
+                                    topic_name=self._topic_name,
+                                    type=self._type, qos=self._qos)
+        return _facade.api_request(CREATE_PUB_TOPIC, req)
 
 
 class DdsBuilder:

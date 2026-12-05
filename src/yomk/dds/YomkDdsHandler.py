@@ -8,15 +8,17 @@
 #   [x] /load_cfg      —— XML profiles 加载（解析校验 + 缓存 raw 串，不建 DDS 资源）
 #   [x] /create_node   —— 节点创建（域号校验 + 锁内查重 + 建点登记）
 #   [x] /delete_node   —— 节点删除（锁内查表 + teardown 释放 + 移除登记）
-#   [ ] /create_pub_topic /create_sub_topic
-#       /publish /loan /return_loan —— 待后续接口计划段
+#   [x] /create_pub_topic —— 发布主题注册（锁内查表 + 委托节点层建 writer）
+#   [ ] /create_sub_topic /publish /loan /return_loan —— 待后续接口计划段
 import threading
 
 from yomk.server import YomkService
 from yomk.msgs.server import ResStatus, Response
 from yomk.msgs import String, unpack
-from yomk.msgs.dds import CreateNodeRequest, LoadCfgRequest
-from yomk.url.dds import CREATE_NODE_DESC, DELETE_NODE_DESC, LOAD_CFG_DESC
+from yomk.msgs.dds import (CreateNodeRequest, CreatePubTopicRequest,
+                           LoadCfgRequest)
+from yomk.url.dds import (CREATE_NODE_DESC, CREATE_PUB_TOPIC_DESC,
+                          DELETE_NODE_DESC, LOAD_CFG_DESC)
 from yomk.log import log
 
 from .FastDDSNode import FastDDSNode
@@ -44,9 +46,11 @@ class YomkDdsHandler(YomkService):
                           CreateNodeRequest.TYPE_NAME, CREATE_NODE_DESC)
         self.install_func("/delete_node", self.delete_node,
                           String.TYPE_NAME, DELETE_NODE_DESC)
+        self.install_func("/create_pub_topic", self.create_pub_topic,
+                          CreatePubTopicRequest.TYPE_NAME, CREATE_PUB_TOPIC_DESC)
         log().tag("YomkDdsHandler::init").info(
-            "install func [ /get_version /load_cfg /create_node /delete_node ]"
-            " to ", self.get_name())
+            "install func [ /get_version /load_cfg /create_node /delete_node"
+            " /create_pub_topic ] to ", self.get_name())
         return 0
 
     def get_version(self, pkg):
@@ -152,4 +156,30 @@ class YomkDdsHandler(YomkService):
             del self._nodes[name]
         log().tag("YomkDdsHandler::delete_node").info(
             "node [", name, "] deleted")
+        return Response(ResStatus.Succeeded, "ok")
+
+    def create_pub_topic(self, pkg):
+        # 发布主题注册终结：载荷为 CreatePubTopicRequest（type 为消息类型
+        # 实例引用，服务端持有；Python 引用语义无所有权转移问题）。
+        # 校验链：载荷类型守卫（判假文案由框架 unpack 生成）→ 锁内查节点表
+        # → 未知名失败（回显与日志一致）→ 委托节点层注册（失败逐字回显）。
+        r = unpack(pkg, CreatePubTopicRequest)
+        if not r:
+            return Response(ResStatus.Failed, r.error)
+        with self._node_lock:
+            node = self._nodes.get(r.msg.node_name)
+            if node is None:
+                log().tag("YomkDdsHandler::create_pub_topic").error(
+                    "node [", r.msg.node_name, "] not exists")
+                return Response(ResStatus.Failed,
+                                f"node [{r.msg.node_name}] not exists")
+            if not node.create_pub_topic(r.msg.topic_name, r.msg.type,
+                                         r.msg.qos):
+                log().tag("YomkDdsHandler::create_pub_topic").error(
+                    "createPubTopic [", r.msg.topic_name, "] failed on node [",
+                    r.msg.node_name, "]")
+                return Response(
+                    ResStatus.Failed,
+                    f"createPubTopic [{r.msg.topic_name}] failed on node "
+                    f"[{r.msg.node_name}]")
         return Response(ResStatus.Succeeded, "ok")

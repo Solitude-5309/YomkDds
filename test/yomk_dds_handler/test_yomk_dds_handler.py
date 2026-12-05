@@ -14,7 +14,9 @@ test_yomk_dds_handler.py —— YomkDdsHandler 服务层测试（DDS-free）
       + 缓存整体替换断言 + LoadCfgRequest 环境回落矩阵（总开关门控）
       + xml(path).load_cfg() 显式路径链式（路径直用不读 env）；
   T6  /delete_node 守卫链与未知名（None/异类载荷框架 unpack 判假文案、
-      String 包未知名 "node [x] not exists"；真删路径归生命周期 L6）。
+      String 包未知名 "node [x] not exists"；真删路径归生命周期 L6）；
+  T7  /create_pub_topic 守卫链与未知名（None/异类载荷框架 unpack 判假文案、
+      未知名 "node [x] not exists"；真建路径归生命周期 L7）。
 
 DDS-free 保证：/get_version 纯查询不碰 DDS（不创建 participant）；/create_node
 用例全部在端点校验段返回（载荷类型守卫/空名/域号越界均不触达建点），T4 仅构造
@@ -40,7 +42,8 @@ from yomk.server import server                          # noqa: E402
 from yomk.msgs.server import ResStatus                 # noqa: E402
 from yomk.msgs import String                           # noqa: E402
 from yomk.msgs.dds import (                            # noqa: E402
-    CreateNodeRequest, LoadCfgRequest, use_discover_server, use_xml_profile)
+    CreateNodeRequest, CreatePubTopicRequest, LoadCfgRequest,
+    use_discover_server, use_xml_profile)
 from yomk.dds import YomkDdsHandler, dds               # noqa: E402
 from yomk.dds import __version__ as dds_version        # noqa: E402
 from yomk.url.dds import CREATE_NODE, GET_VERSION, LOAD_CFG  # noqa: E402
@@ -342,6 +345,23 @@ def main():
         r6 = handler.delete_node(String("ghost"))
         check("T6c 未知名逐字", r6.status == ResStatus.Failed
               and r6.msg == "node [ghost] not exists", repr(r6.msg))
+
+        # ---- T7：/create_pub_topic 守卫链与未知名（DDS-free；_nodes 全程
+        # 空表，未知名查表失败不触达注册；真建路径归生命周期 L7）----
+        r7 = handler.create_pub_topic(None)
+        check("T7a None 判假逐字",
+              r7.status == ResStatus.Failed
+              and r7.msg == "msg is not yomk.msgs.CreatePubTopicRequest, got 'null'",
+              repr(r7.msg))
+        r7 = handler.create_pub_topic("str_pkg")
+        check("T7b 异类判假逐字",
+              r7.status == ResStatus.Failed
+              and r7.msg == "msg is not yomk.msgs.CreatePubTopicRequest, got 'str'",
+              repr(r7.msg))
+        r7 = handler.create_pub_topic(
+            CreatePubTopicRequest(node_name="ghost", topic_name="t"))
+        check("T7c 未知名逐字", r7.status == ResStatus.Failed
+              and r7.msg == "node [ghost] not exists", repr(r7.msg))
 
         if FAILURES:
             print(f"\n共 {len(FAILURES)} 个用例失败: {FAILURES}")

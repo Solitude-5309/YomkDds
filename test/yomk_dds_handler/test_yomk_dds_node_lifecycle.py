@@ -12,7 +12,10 @@ test_yomk_dds_node_lifecycle.py —— YomkDdsHandler 节点生命周期测试�
   L4  合法 UDP 直配串建点（discovery server 不在场，CLIENT 模式仍成功）；
   L5  teardown 幂等（成员全 None，重复调用无异常）；
   L6  builder 链删除（dds().node(name).remove()）→ teardown 释放 + 登记移除
-      + 重删 not exists + 删除后节点名可复用重建。
+      + 重删 not exists + 删除后节点名可复用重建；
+  L7  发布主题注册（dds().node(name).topic(t).type(tp).create_pub()）→
+      writer 建立与登记表、类型名读回（不重命名）、QoS 哨兵覆盖读回、
+      主题重名拒绝、未累积 type 失败逐字、teardown 清表。
 
 真 DDS 说明：本测试创建真实 participant（域 0，含 CLIENT 模式直配），
 资源随进程退出由 server().shutdown() 统一回收；L5 显式 teardown、L6 端点
@@ -35,11 +38,12 @@ if SITE not in sys.path:
 
 from yomk.server import server, _facade                # noqa: E402
 from yomk.msgs.server import ResStatus                 # noqa: E402
-from yomk.msgs.dds import CreateNodeRequest            # noqa: E402
+from yomk.msgs.dds import CreateNodeRequest, DDSQosProfile  # noqa: E402
 from yomk.url.dds import CREATE_NODE                   # noqa: E402
 from yomk.dds import YomkDdsHandler, dds               # noqa: E402
 import yomk.dds.YomkDdsHandler                         # noqa: E402  确保子模块加载
 handler_mod = sys.modules["yomk.dds.YomkDdsHandler"]   # noqa: E402  模块对象（import as 会被包属性遮蔽）
+import yomk.dds_idl.std_msgs as YomkDdsStd             # noqa: E402  idl/std_msgs.idl 生成的类型模块
 
 FAILURES = []
 
@@ -154,6 +158,58 @@ def main():
         check("L6 清理重建节点",
               r11.status == ResStatus.Succeeded and "del_node"
               not in handler._nodes, str(r11))
+
+        # ---- L7：发布主题注册（真 DDS）----
+        r12 = dds().node("pub_node").domain(0).create()
+        check("L7 建点 Succeeded/ok",
+              r12.status == ResStatus.Succeeded and r12.msg == "ok", str(r12))
+        pub_node = handler._nodes.get("pub_node")
+
+        r13 = dds().node("pub_node").topic("t1").type(
+            YomkDdsStd.MStringPubSubType()).create_pub()
+        check("L7 builder 链注册 Succeeded/ok",
+              r13.status == ResStatus.Succeeded and r13.msg == "ok", str(r13))
+        info = pub_node._pub_topics.get("t1")
+        check("L7 writer 登记表", info is not None
+              and info["writer"] is not None and info["type"] is not None,
+              str(list(pub_node._pub_topics)))
+        check("L7 topic 共享表登记", "t1" in pub_node._topics,
+              str(list(pub_node._topics)))
+        check("L7 类型名读回（不重命名）",
+              pub_node._topics["t1"].get_type_name()
+              == "yomk::dds_idl::std_msgs::MString",
+              repr(pub_node._topics["t1"].get_type_name()))
+
+        r14 = dds().node("pub_node").topic("t2").type(
+            YomkDdsStd.MStringPubSubType()).qos(
+            DDSQosProfile.ros2_default_publisher()).create_pub()
+        check("L7 ROS2 底座注册 Succeeded/ok",
+              r14.status == ResStatus.Succeeded and r14.msg == "ok", str(r14))
+        gq = pub_node._pub_topics["t2"]["writer"].get_qos()
+        check("L7 QoS 哨兵覆盖读回（depth/reliability/durability）",
+              gq.history().depth == 10 and gq.reliability().kind == 2
+              and gq.durability().kind == 0,
+              f"depth={gq.history().depth} rel={gq.reliability().kind} "
+              f"dur={gq.durability().kind}")
+
+        r15 = dds().node("pub_node").topic("t1").type(
+            YomkDdsStd.MStringPubSubType()).create_pub()
+        check("L7 主题重名逐字", r15.status == ResStatus.Failed
+              and r15.msg == "createPubTopic [t1] failed on node [pub_node]",
+              repr(r15.msg))
+        r16 = dds().node("pub_node").topic("t3").create_pub()
+        check("L7 未累积 type 逐字", r16.status == ResStatus.Failed
+              and r16.msg == "createPubTopic [t3] failed on node [pub_node]",
+              repr(r16.msg))
+
+        r17 = dds().node("pub_node").remove()
+        check("L7 删除节点 Succeeded/ok",
+              r17.status == ResStatus.Succeeded and r17.msg == "ok", str(r17))
+        check("L7 teardown 清登记表",
+              pub_node._pub_topics == {} and pub_node._topics == {}
+              and pub_node.participant_ is None,
+              f"{pub_node._pub_topics}, {pub_node._topics}, "
+              f"{pub_node.participant_}")
 
         if FAILURES:
             print(f"\n共 {len(FAILURES)} 个用例失败: {FAILURES}")

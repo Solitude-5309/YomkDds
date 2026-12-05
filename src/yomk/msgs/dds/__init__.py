@@ -9,8 +9,11 @@
 #   [x] get_version —— 无载荷端点（忽略载荷，不设专用结构体）
 #   [x] create_node —— CreateNodeRequest（本文件）
 #   [x] load_cfg —— LoadCfgRequest（本文件）
-#   [ ] delete_node / create_pub_topic / create_sub_topic
-#       / publish / loan / return_loan —— 载荷结构随各接口计划段逐步登记
+#   [x] delete_node —— 框架 String 包（节点名在 value 字段，本文件不设结构体）
+#   [x] create_pub_topic —— CreatePubTopicRequest + DDSQosProfile（本文件）
+#   [ ] create_sub_topic / publish / loan / return_loan
+#       —— 载荷结构随各接口计划段逐步登记
+import enum
 import os
 
 from yomk.msgs import YomkMsg
@@ -22,8 +25,14 @@ __all__ = [
     "default_tcp_discover_servers",
     "use_xml_profile",
     "default_xml_profile_path",
+    "DDSHistoryKind",
+    "DDSReliability",
+    "DDSDurability",
+    "DDSLiveliness",
+    "DDSQosProfile",
     "CreateNodeRequest",
     "LoadCfgRequest",
+    "CreatePubTopicRequest",
 ]
 
 # 域号环境值合法上限
@@ -151,3 +160,98 @@ class LoadCfgRequest(YomkMsg):
         super().__init__()
         self.xml_path = (
             default_xml_profile_path() if xml_path is None else xml_path)
+
+
+class DDSHistoryKind(enum.IntEnum):
+    # 历史策略：Unset = 哨兵（不覆盖底座）
+    Unset = 0
+    KEEP_LAST = 1
+    KEEP_ALL = 2
+
+
+class DDSReliability(enum.IntEnum):
+    # 可靠性：Unset = 哨兵（不覆盖底座）
+    Unset = 0
+    RELIABLE = 1
+    BEST_EFFORT = 2
+
+
+class DDSDurability(enum.IntEnum):
+    # 持久性：Unset = 哨兵（不覆盖底座）
+    Unset = 0
+    TRANSIENT_LOCAL = 1
+    VOLATILE = 2
+
+
+class DDSLiveliness(enum.IntEnum):
+    # 存活确认：Unset = 哨兵（不覆盖底座）
+    Unset = 0
+    AUTOMATIC = 1
+    MANUAL_BY_TOPIC = 2
+
+
+class DDSQosProfile:
+    # 端点 QoS 描述（8 项哨兵缺省：Unset / < 0 = 不覆盖，保持 Fast DDS 底座；
+    # 非哨兵项逐项覆盖）。翻译在节点层 _to_writer_qos（枚举到 policy 显式
+    # 映射，与绑定内部枚举解耦，不做数值直译）。
+    def __init__(self, history_kind=DDSHistoryKind.Unset, depth=-1,
+                 reliability=DDSReliability.Unset, durability=DDSDurability.Unset,
+                 liveliness=DDSLiveliness.Unset, deadline_ns=-1,
+                 lifespan_ns=-1, liveliness_lease_ns=-1):
+        self.history_kind = history_kind
+        # KEEP_LAST 历史深度；KEEP_ALL 时忽略
+        self.depth = depth
+        self.reliability = reliability
+        self.durability = durability
+        self.liveliness = liveliness
+        # deadline period（纳秒）
+        self.deadline_ns = deadline_ns
+        # 消息寿命（纳秒，writer 侧策略；订阅端翻译时忽略）
+        self.lifespan_ns = lifespan_ns
+        # liveliness lease（纳秒；须大于底座 announcement period 才合法）
+        self.liveliness_lease_ns = liveliness_lease_ns
+
+    @classmethod
+    def ros2_default_publisher(cls):
+        # ROS2 发布端底座：KEEP_LAST(10)+RELIABLE+VOLATILE+AUTOMATIC
+        # （offered 匹配任意 ROS2 请求）；时间三项保持 -1（底座 ∞ 等值 ROS2 默认）
+        return cls(history_kind=DDSHistoryKind.KEEP_LAST, depth=10,
+                   reliability=DDSReliability.RELIABLE,
+                   durability=DDSDurability.VOLATILE,
+                   liveliness=DDSLiveliness.AUTOMATIC)
+
+    @classmethod
+    def ros2_default_subscriber(cls):
+        # ROS2 订阅端底座：KEEP_LAST(10)+BEST_EFFORT+VOLATILE+AUTOMATIC
+        # （requested 匹配任意 offer；注意 RELIABLE 版订阅 BEST_EFFORT
+        # 话题收不到）
+        return cls(history_kind=DDSHistoryKind.KEEP_LAST, depth=10,
+                   reliability=DDSReliability.BEST_EFFORT,
+                   durability=DDSDurability.VOLATILE,
+                   liveliness=DDSLiveliness.AUTOMATIC)
+
+    @classmethod
+    def ros2_sensor_data(cls):
+        # ROS2 sensor-data 底座（两端通用）：KEEP_LAST(5)+BEST_EFFORT+
+        # VOLATILE+AUTOMATIC
+        return cls(history_kind=DDSHistoryKind.KEEP_LAST, depth=5,
+                   reliability=DDSReliability.BEST_EFFORT,
+                   durability=DDSDurability.VOLATILE,
+                   liveliness=DDSLiveliness.AUTOMATIC)
+
+
+class CreatePubTopicRequest(YomkMsg):
+    """create_pub_topic 请求载荷。
+
+    type 为消息类型实例（XxxPubSubType()，caller 构造；服务端持有引用，
+    Python 引用语义无所有权转移负担）；qos None 构造期回落全哨兵
+    DDSQosProfile（保持 Fast DDS 底座）。
+    TYPE_NAME 由框架自动生成（yomk.msgs.CreatePubTopicRequest），禁手写。
+    """
+
+    def __init__(self, node_name=None, topic_name=None, type=None, qos=None):
+        super().__init__()
+        self.node_name = node_name
+        self.topic_name = topic_name
+        self.type = type
+        self.qos = qos if qos is not None else DDSQosProfile()

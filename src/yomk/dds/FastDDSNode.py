@@ -1,6 +1,6 @@
 # FastDDS 节点层。
-# FastDDSNode 由 YomkDdsHandler 持有（每个 node_name 一个实例）；本阶段范围仅 create_node
-# 所需的建点与清理——topic/pub/sub/publish/loan 随后续端点逐步补齐。
+# FastDDSNode 由 YomkDdsHandler 持有（每个 node_name 一个实例）；范围：建点与
+# 清理 + 发布主题注册（create_pub_topic）——sub/publish/loan 随后续端点逐步补齐。
 # 纪律：
 #   1. import fastdds 延迟到函数内——保持 yomk.dds 导入链不加载绑定（get_version 等
 #      纯查询路径零开销，服务层测试不触碰绑定）；
@@ -19,6 +19,52 @@
 # 现阶段 spec.xml 仍恒为空串，提取链走跳过路径。
 
 from .FastDDSXmlHelper import ParticipantQosSpec, apply_discovery_servers
+from yomk.msgs.dds import (DDSDurability, DDSHistoryKind, DDSLiveliness,
+                           DDSReliability)
+
+_NS_PER_SEC = 1000000000
+
+
+def _to_duration(ns):
+    # 纳秒 → Duration_t（秒 + 剩余纳秒），与绑定 Duration_t(sec, nsec) 序一致
+    import fastdds  # 延迟加载：见文件头纪律 1
+    return fastdds.Duration_t(int(ns // _NS_PER_SEC), int(ns % _NS_PER_SEC))
+
+
+def _to_writer_qos(p, qos):
+    # DDSQosProfile → DataWriterQos：起点为调用方已拷贝的 DataWriterQos() 底座，
+    # 非哨兵项（非 Unset / >= 0）逐项覆盖；枚举到 policy 显式映射（公共枚举与
+    # 绑定内部枚举解耦，不做数值直译）。由 handler 级锁串行调用（纪律 2）。
+    import fastdds  # 延迟加载：见文件头纪律 1
+    if p.history_kind != DDSHistoryKind.Unset:
+        qos.history().kind = (
+            fastdds.KEEP_LAST_HISTORY_QOS
+            if p.history_kind == DDSHistoryKind.KEEP_LAST
+            else fastdds.KEEP_ALL_HISTORY_QOS)
+    # 未设 historyKind 时底座即 KEEP_LAST，depth 覆盖同样生效
+    if p.depth >= 0 and p.history_kind != DDSHistoryKind.KEEP_ALL:
+        qos.history().depth = p.depth
+    if p.reliability != DDSReliability.Unset:
+        qos.reliability().kind = (
+            fastdds.RELIABLE_RELIABILITY_QOS
+            if p.reliability == DDSReliability.RELIABLE
+            else fastdds.BEST_EFFORT_RELIABILITY_QOS)
+    if p.durability != DDSDurability.Unset:
+        qos.durability().kind = (
+            fastdds.TRANSIENT_LOCAL_DURABILITY_QOS
+            if p.durability == DDSDurability.TRANSIENT_LOCAL
+            else fastdds.VOLATILE_DURABILITY_QOS)
+    if p.liveliness != DDSLiveliness.Unset:
+        qos.liveliness().kind = (
+            fastdds.AUTOMATIC_LIVELINESS_QOS
+            if p.liveliness == DDSLiveliness.AUTOMATIC
+            else fastdds.MANUAL_BY_TOPIC_LIVELINESS_QOS)
+    if p.deadline_ns >= 0:
+        qos.deadline().period = _to_duration(p.deadline_ns)
+    if p.lifespan_ns >= 0:
+        qos.lifespan().duration = _to_duration(p.lifespan_ns)
+    if p.liveliness_lease_ns >= 0:
+        qos.liveliness().lease_duration = _to_duration(p.liveliness_lease_ns)
 
 
 class FastDDSNode:
@@ -26,8 +72,13 @@ class FastDDSNode:
     # SPDP 发现传播，创建时固化不可改，超长自动截断）
     def __init__(self):
         self.participant_ = None
-        self.publisher_ = None    # 发布者，拥有全部 writer（后续端点）
+        self.publisher_ = None    # 发布者，拥有全部 writer
         self.subscriber_ = None   # 订阅者，拥有全部 reader（后续端点）
+        # topic 共享表：name -> Topic（pub/sub 两侧复用；同名同类型复用，
+        # 同名异类型拒绝）
+        self._topics = {}
+        # 发布主题登记表：name -> {"type": TypeSupport, "writer": DataWriter}
+        self._pub_topics = {}
 
     def set_domain_id(self, domain_id, node_name="", spec=None) -> str:
         """建参与者（仅可成功一次）：合成 QoS 并创建 participant/publisher/subscriber。
@@ -77,12 +128,61 @@ class FastDDSNode:
             return "setDomainId error"
         return ""
 
+    def create_pub_topic(self, topic_name, type, qos) -> bool:
+        """注册发布主题：类型注册 → topic 建/复用 → 哨兵 QoS 翻译 → 建 writer。
+
+        返回 True = 成功（writer 已入登记表）；False = 失败（未建点/未累积
+        type/主题重名/同名异类型/create_datawriter 失败，含 QoS 非法组合）。
+        type 为消息类型实例（XxxPubSubType()，不重命名类型——对齐公共行为）；
+        qos 为 DDSQosProfile（None 视为全哨兵）。datawriter 失败且 topic 为
+        本次新建才删 topic（回滚范围与公共行为一致）；由 handler 级锁串行
+        调用（文件头纪律 2），节点内不另加锁。
+        """
+        if (self.participant_ is None or self.publisher_ is None
+                or type is None or topic_name in self._pub_topics):
+            return False
+        if qos is None:
+            from yomk.msgs.dds import DDSQosProfile
+            qos = DDSQosProfile()
+
+        import fastdds  # 延迟加载：见文件头纪律 1
+
+        ts = fastdds.TypeSupport(type)
+        self.participant_.register_type(ts)
+        topic_existed = topic_name in self._topics
+        topic = self._get_or_create_topic(topic_name, type.get_name())
+        if topic is None:
+            return False
+        wqos = fastdds.DataWriterQos()
+        _to_writer_qos(qos, wqos)
+        writer = self.publisher_.create_datawriter(topic, wqos)
+        if writer is None:
+            if not topic_existed:
+                self.participant_.delete_topic(topic)
+                self._topics.pop(topic_name, None)
+            return False
+        self._pub_topics[topic_name] = {"type": ts, "writer": writer}
+        return True
+
+    def _get_or_create_topic(self, topic_name, type_name):
+        # topic 共享表：同名同类型复用；同名异类型拒绝（None）。
+        # 新建失败（含 DDS 层同名异类型拒绝）返回 None
+        import fastdds  # 延迟加载：见文件头纪律 1
+        topic = self._topics.get(topic_name)
+        if topic is not None:
+            return topic if topic.get_type_name() == type_name else None
+        topic = self.participant_.create_topic(
+            topic_name, type_name, fastdds.TopicQos())
+        if topic is not None:
+            self._topics[topic_name] = topic
+        return topic
+
     def teardown(self) -> None:
         """清理节点全部 DDS 资源（先 contained 后 participant）；幂等。
 
-        现阶段 delete_contained_entities 覆盖 publisher/subscriber；后续端点引入的
-        reader/writer/topic 仍由其统一清理——节点自管资源（接收缓冲等）随相应
-        端点引入后纳入其统一清理。
+        现阶段 delete_contained_entities 覆盖 publisher/subscriber 及其辖下
+        writer/topic；后续端点引入的 reader 与节点自管资源（接收缓冲等）随
+        相应端点引入后纳入其统一清理。登记表（topics/pub_topics）随之清空。
         """
         if self.participant_ is None:
             return
@@ -93,3 +193,7 @@ class FastDDSNode:
         self.participant_ = None
         self.publisher_ = None
         self.subscriber_ = None
+        # writer/topic 由 delete_contained_entities 统一销毁；登记表随之清空
+        # （悬挂引用不再指向有效实体）
+        self._topics = {}
+        self._pub_topics = {}

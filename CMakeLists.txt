@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.14)
 # project(VERSION) → YOMK_DDS_VERSION → configure_file 生成 yomk/dds/_version.py
 # 的 __version__ → yomk.dds.__version__（YomkDdsHandler /get_version 端点暴露）。
 # 本行即版本唯一来源，发布时手动 bump。
-project(YomkDds VERSION 0.2.19 LANGUAGES NONE)
+project(YomkDds VERSION 0.2.20 LANGUAGES NONE)
 
 set(YOMK_DDS_VERSION "${PROJECT_VERSION}")
 
@@ -88,4 +88,19 @@ install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/thirdparty/Fast-DDS-Gen-4.3.0/"
 # 脚本内生成工具与依赖均按安装树路径解析（<前缀>/scripts/fastddsgen 等），
 # 不依赖源码目录，故可随库发布
 install(PROGRAMS scripts/yomkdds_build_idl.sh DESTINATION bin)
+
+# ---------- 8. 示例脚本随库安装 ----------
+# examples/ 全部示例装入 <前缀>/bin（可执行脚本直接运行，运行方式见各文件头注释）；
+# 发现服务器启动脚本（DiscoverServer 示例配套）一并装入
+install(PROGRAMS
+    examples/example_yomk_dds_topic.py
+    examples/example_yomk_dds_topic_loan.py
+    examples/example_yomk_dds_pub.py
+    examples/example_yomk_dds_sub.py
+    examples/example_ros2_interop_pub.py
+    examples/example_ros2_interop_sub.py
+    examples/example_discover_server_pub.py
+    examples/example_discover_server_sub.py
+    scripts/yomkdds_launch_discover_server.sh
+    DESTINATION bin)
 

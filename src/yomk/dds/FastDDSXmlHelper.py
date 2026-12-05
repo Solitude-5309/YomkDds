@@ -1,9 +1,9 @@
 # FastDDS participant 级直配辅助层。
-# 职责：发现服务器直配聚合串的解析与应用——
+# 职责：发现服务器直配聚合串的解析与应用 + XML profiles participant QoS 三级提取链——
 #   parse_server_locator     "ip[:port];ip[:port]" 聚合串 → DDSServerInfo 列表（非法逐字回显原因）；
 #   apply_discovery_servers  两路直配串应用到 DomainParticipantQos（CLIENT 模式 + server locator 列表）；
+#   participant_qos_from_xml XML profiles 提取（按节点名 profile → 默认档兑底 → 全落空重置 DEFAULT）；
 #   ParticipantQosSpec       服务层组装的建点 QoS 输入（XML raw 串 + 两路直配聚合串，字段空=跳过）。
-# XML profiles 三级提取链待后续端点段接线（load_cfg 端点已缓存 raw 串），不在本文件范围。
 # 纪律：
 #   1. 纯函数无状态，不落任何模块级缓存；
 #   2. import fastdds 延迟到函数内——保持 yomk.dds 导入链不加载绑定（get_version 等
@@ -23,6 +23,7 @@ __all__ = [
     "ParticipantQosSpec",
     "parse_server_locator",
     "apply_discovery_servers",
+    "participant_qos_from_xml",
 ]
 
 # 直配项端口上限
@@ -123,3 +124,25 @@ def apply_discovery_servers(qos, udp_spec, tcp_spec):
         locator.port = item.port
         servers.push_back(locator)
     return ""
+
+
+def participant_qos_from_xml(qos, node_name, xml):
+    # XML profiles 三级提取链（对齐公共行为）：按节点名 profile（profile 名 =
+    # 节点名，逐字全等；空名跳过按名级——Fast DDS 固定拒绝空 profile 名）→
+    # 默认档兑底 → 全落空重置 DEFAULT 底座（非错误路径，无逐字原因回显）。
+    # 提取整体填充 qos 含 name，节点名由调用点在提取后最终覆盖（不可被 XML 顶掉）。
+    # 返回最终生效的 DomainParticipantQos：命中按名/默认档时为注入后的原 qos
+    # 对象；xml 空时原对象直返；全落空时为新 DEFAULT 底座（绑定失败实测不改
+    # qos，显式重置兜底对齐公共行为、防部分填充）。
+    if not xml:
+        return qos
+    import fastdds  # 延迟加载：见文件头纪律 2
+    factory = fastdds.DomainParticipantFactory.get_instance()
+    by_name_ok = False
+    if node_name:
+        by_name_ok = (factory.get_participant_qos_from_xml(
+            xml, qos, node_name) == fastdds.RETCODE_OK)
+    if not by_name_ok and factory.get_default_participant_qos_from_xml(
+            xml, qos) != fastdds.RETCODE_OK:
+        qos = fastdds.DomainParticipantQos()  # 全落空重置 DEFAULT 底座
+    return qos

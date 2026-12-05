@@ -122,7 +122,8 @@ class YomkDdsHandler(YomkService):
         # 校验链：载荷类型守卫（判假文案由框架 unpack 生成）→ 节点名非空
         # → 域号 [0,232]（负值同拦）→ 锁内查重 → 建点 → 登记。
         # 建点失败显式 teardown 回收资源（节点层失败不内部回滚）。
-        # 直配串空 = 不直配；XML 提取随 load_cfg 端点接线，现阶段 spec.xml 恒空。
+        # 直配串空 = 不直配；load_cfg 缓存的 XML 串经节点层三级提取链打底
+        # （按节点名 profile → 默认档 → 全落空重置 DEFAULT）。
         r = unpack(pkg, CreateNodeRequest)
         if not r:
             return Response(ResStatus.Failed, r.error)

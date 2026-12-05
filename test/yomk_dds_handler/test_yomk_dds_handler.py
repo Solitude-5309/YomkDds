@@ -24,7 +24,10 @@ test_yomk_dds_handler.py —— YomkDdsHandler 服务层测试（DDS-free）
   T10 /loan 守卫链与未知名（None/异类载荷框架 unpack 判假文案、
       未知名 "node [x] not exists"；真借路径归生命周期 L10）；
   T11 /return_loan 守卫链与未知名（None/异类载荷框架 unpack 判假文案、
-      未知名 "node [x] not exists"；真归路径归生命周期 L11）。
+      未知名 "node [x] not exists"；真归路径归生命周期 L11）；
+  T12 func_infos 内省 9 端点齐全（对齐 main HandlerContract 内省断言）；
+  T13 直配串解析白盒矩阵 parse_server_locator（合法单项缺省/显式端口/
+      多项 + 非法四类逐字：空项/空 ip/非法 port/越界 port；纯函数零绑定）。
 
 DDS-free 保证：/get_version 纯查询不碰 DDS（不创建 participant）；/create_node
 用例全部在端点校验段返回（载荷类型守卫/空名/域号越界均不触达建点），T4 仅构造
@@ -55,6 +58,7 @@ from yomk.msgs.dds import (                            # noqa: E402
     use_discover_server, use_xml_profile)
 from yomk.dds import YomkDdsHandler, dds               # noqa: E402
 from yomk.dds import __version__ as dds_version        # noqa: E402
+from yomk.dds.FastDDSXmlHelper import parse_server_locator  # noqa: E402
 from yomk.url.dds import CREATE_NODE, GET_VERSION, LOAD_CFG  # noqa: E402
 
 FAILURES = []
@@ -444,6 +448,62 @@ def main():
                               sample=object()))
         check("T11c 未知名逐字", r11.status == ResStatus.Failed
               and r11.msg == "node [ghost] not exists", repr(r11.msg))
+
+        # ---- T12：func_infos 内省 9 端点齐全（DDS-free；对齐 main
+        # HandlerContract 的 funcInfos 内省断言）----
+        infos = handler.func_infos()
+        dds_ep9 = ("/get_version", "/load_cfg", "/create_node", "/delete_node",
+                   "/create_pub_topic", "/create_sub_topic", "/publish",
+                   "/loan", "/return_loan")
+        check("T12 func_infos 内省 9 端点齐全",
+              len(infos) == 9 and all(ep in infos for ep in dds_ep9),
+              f"len={len(infos)} keys={sorted(infos)}")
+
+        # ---- T13：直配串解析白盒矩阵 parse_server_locator（纯函数零绑定；
+        # 对齐 main NodeLifecycle 白盒件的 parseServerLocator 段，按本实现
+        # 四类逐字错误串固化）----
+        items, err = parse_server_locator("192.168.1.10")
+        check("T13a 合法单项缺省端口 11811",
+              err == "" and items is not None and len(items) == 1
+              and items[0].address == "192.168.1.10"
+              and items[0].port == 11811, repr((items, err)))
+        items, err = parse_server_locator("127.0.0.1:7400")
+        check("T13b 合法显式端口",
+              err == "" and items[0].address == "127.0.0.1"
+              and items[0].port == 7400, repr((items, err)))
+        items, err = parse_server_locator("1.2.3.4;5.6.7.8:9000")
+        check("T13c 合法多项分号分隔",
+              err == "" and len(items) == 2 and items[1].port == 9000,
+              repr((items, err)))
+        _, err = parse_server_locator("1.2.3.4;")
+        check("T13d 空项逐字（尾分号）",
+              err == "empty server item in serverLocator [1.2.3.4;]",
+              repr(err))
+        _, err = parse_server_locator("1.2.3.4;;5.6.7.8")
+        check("T13e 空项逐字（连续分号）",
+              err == "empty server item in serverLocator [1.2.3.4;;5.6.7.8]",
+              repr(err))
+        _, err = parse_server_locator(":7400")
+        check("T13f 空 ip 逐字",
+              err == "empty address in serverLocator item [:7400]", repr(err))
+        _, err = parse_server_locator("1.2.3.4:abc")
+        check("T13g 非法 port 逐字",
+              err == "invalid port in serverLocator item [1.2.3.4:abc]",
+              repr(err))
+        _, err = parse_server_locator("1.2.3.4:")
+        check("T13h 空 port 段归非法 port 逐字",
+              err == "invalid port in serverLocator item [1.2.3.4:]",
+              repr(err))
+        _, err = parse_server_locator("1.2.3.4:0")
+        check("T13i port 下界越界逐字",
+              err == "port out of range [1,65535] in serverLocator item "
+                     "[1.2.3.4:0]",
+              repr(err))
+        _, err = parse_server_locator("1.2.3.4:65536")
+        check("T13j port 上界越界逐字",
+              err == "port out of range [1,65535] in serverLocator item "
+                     "[1.2.3.4:65536]",
+              repr(err))
 
         if FAILURES:
             print(f"\n共 {len(FAILURES)} 个用例失败: {FAILURES}")

@@ -13,9 +13,11 @@
 #   xml(path).load_cfg()         —— XML profiles 加载显式路径形态（/load_cfg，路径直用不读 env）
 #   node(name).domain(d).udp_ds(loc).tcp_ds(loc).create()
 #                                —— 节点创建（/create_node，NodeBuilder 链式累积器）
+#   node(name).remove()          —— 节点删除（/delete_node，与 create() 构销对）
 from yomk.server import _facade
+from yomk.msgs import String
 from yomk.msgs.dds import CreateNodeRequest, LoadCfgRequest
-from yomk.url.dds import CREATE_NODE, GET_VERSION, LOAD_CFG
+from yomk.url.dds import CREATE_NODE, DELETE_NODE, GET_VERSION, LOAD_CFG
 
 
 class XmlBuilder:
@@ -63,6 +65,10 @@ class NodeBuilder:
                                 udp_discover_server_locator=self._udp_locator,
                                 tcp_discover_server_locator=self._tcp_locator)
         return _facade.api_request(CREATE_NODE, req)
+
+    def remove(self):
+        # 删除节点终结：载荷为框架 String 包（节点名）；与 create() 构销对
+        return _facade.api_request(DELETE_NODE, String(self._name))
 
 
 class DdsBuilder:

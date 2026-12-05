@@ -12,7 +12,8 @@
 #   [x] GET_VERSION —— 版本查询：纯查询不碰 DDS，忽略载荷；data 位为 "YomkDds v<版本>" 字符串
 #   [x] LOAD_CFG —— 加载 XML profiles：LoadCfgRequest；data 位无负载，成功 msg
 #   [x] CREATE_NODE —— 创建节点：CreateNodeRequest；data 位无负载，成功 msg
-#   [ ] DELETE_NODE / CREATE_PUB_TOPIC / CREATE_SUB_TOPIC
+#   [x] DELETE_NODE —— 按名称删除节点：String 包（节点名在 value 字段）；data 位无负载，成功 msg
+#   [ ] CREATE_PUB_TOPIC / CREATE_SUB_TOPIC
 #       / PUBLISH / LOAN / RETURN_LOAN —— 常量随各接口计划段逐步登记
 __all__ = [
     "GET_VERSION",
@@ -20,11 +21,14 @@ __all__ = [
     "LOAD_CFG_DESC",
     "CREATE_NODE",
     "CREATE_NODE_DESC",
+    "DELETE_NODE",
+    "DELETE_NODE_DESC",
 ]
 
 GET_VERSION = "/YomkDdsHandler/get_version"
 LOAD_CFG = "/YomkDdsHandler/load_cfg"
 CREATE_NODE = "/YomkDdsHandler/create_node"
+DELETE_NODE = "/YomkDdsHandler/delete_node"
 
 # 语义描述常量：五章节块，与上方 URL 常量一一对应（install_func 第四参引用；
 # 格式惯例见 skills/yomkserverpy-modular/reference.md「install_func / weakFunc」；
@@ -60,4 +64,20 @@ data 无负载；成功 msg。
 
 # Notes
 节点名进程内唯一，重名拒绝。失败归因：Failed=节点名空/domain_id 越界/节点重名/setDomainId 失败（非法 serverLocator 项回显于 msg）。
+"""
+DELETE_NODE_DESC = """
+# Overview
+按名称删除已登记节点并释放资源（参与者与全部关联实体）；删除后节点名可复用。
+
+# Inputs
+String 包：value（待删除节点名）。
+
+# Outputs
+data 无负载；成功 msg。
+
+# Behavior
+同步执行节点 teardown 释放与登记移除；执行于服务请求池线程。
+
+# Notes
+失败归因：Failed=节点不存在。
 """

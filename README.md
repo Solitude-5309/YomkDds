@@ -118,14 +118,20 @@ server().url(CREATE_NODE).msg(CreateNodeRequest(node_name="my_node", domain_id=0
 # 读 YOMKDDS_UDP_DISCOVER_SERVERS / YOMKDDS_TCP_DISCOVER_SERVERS 原值；
 # 域号缺省读 YOMKDDS_DDS_DOMAIN_ID（未设置/非法/越界回落 0）
 dds().node("my_node").create()
+
+# 删除节点（与 create() 构销对；teardown 释放参与者与全部关联实体，
+# 删除后节点名可复用）
+dds().node("my_node").remove()
 ```
 
 dds 域 builder 与框架各域同构，遵循三条 API 形态纪律：
 
 1. **builder 是模块自己的 API**——只封装本模块自有接口（当前有版本查询终结
-   `dds().version()` 与节点创建链 `dds().node(name).domain(d).udp_ds(loc)
-   .tcp_ds(loc).create()`，其余终结随各接口计划段逐步追加），不重复框架通用
-   请求链路；新增业务终结方法时在 `yomk/dds/builder.py` 按同风格追加。
+   `dds().version()`、XML profiles 加载 `dds().load_cfg()` / `dds().xml(path)
+   .load_cfg()`、节点创建链 `dds().node(name).domain(d).udp_ds(loc)
+   .tcp_ds(loc).create()` 与删除 `dds().node(name).remove()`，其余终结随各
+   接口计划段逐步追加），不重复框架通用请求链路；新增业务终结方法时在
+   `yomk/dds/builder.py` 按同风格追加。
 2. **builder 可省略**（可选件）：不提供时须在运行时域 `__init__` 或 URL 常量池
    注释中写明统一请求调用形态并说明各 URL 常量的功能作用。
 3. **推荐优先使用统一请求接口**（框架封装好的统一请求形态，屏蔽 URL 之下的路由细节）：
@@ -267,7 +273,8 @@ data.data()           # 字段读取走 getter，返回 'hello'
 | 版本查询 | `GET_VERSION` (`/YomkDdsHandler/get_version`) | 无（msg 可省略，忽略载荷） | `Response.data` 为 `"YomkDds v<版本>"` 字符串 |
 | XML profiles 加载 | `LOAD_CFG` (`/YomkDdsHandler/load_cfg`) | `LoadCfgRequest`：xml_path（文件路径，相对/绝对均可）；`dds().load_cfg()` 缺省路径 None 构造期经总开关 `YOMKDDS_USE_XML_PROFILE` 门控读 `YOMKDDS_XML_PROFILE_PATH`，`dds().xml(path).load_cfg()` 显式路径直用不读 env | 成功 `msg` 为 `"ok"`（缓存 raw 串，再次成功整体替换）；失败逐因回显（路径空/文件不可读/文件为空/`load_XML_profiles_file` 失败 rc 整值回显） |
 | 创建节点 | `CREATE_NODE` (`/YomkDdsHandler/create_node`) | `CreateNodeRequest`：node_name（唯一节点名，非空）、domain_id（[0,232]）、udp/tcp_discover_server_locator（直配聚合串，空串=不直配，未传项经环境变量缺省） | 成功 `msg` 为 `"ok"`，`data` 无负载；失败逐因回显（节点名空/域号越界/节点重名/建点失败原因） |
-| delete_node / create_pub_topic / create_sub_topic / publish / loan / return_loan | — | — | 待后续接口计划段 |
+| 删除节点 | `DELETE_NODE` (`/YomkDdsHandler/delete_node`) | 框架 `String` 包：value（待删除节点名）；`dds().node(name).remove()` 链式直发 | 成功 `msg` 为 `"ok"`（teardown 释放 + 登记移除，删除后节点名可复用）；失败逐因回显（节点不存在） |
+| create_pub_topic / create_sub_topic / publish / loan / return_loan | — | — | 待后续接口计划段 |
 
 节点直配差异告知：UDP discovery server 直配完整可用（发现与收发）；TCP 直配
 照推 TCPv4 locator——建点成功，但实际连通需 XML profiles 提供 TCPv4 传输

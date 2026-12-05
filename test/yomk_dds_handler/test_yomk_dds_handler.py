@@ -12,13 +12,15 @@ test_yomk_dds_handler.py —— YomkDdsHandler 服务层测试（DDS-free）
       构造期断言，try/finally 还原 env）；
   T5  /load_cfg 守卫链逐字（None/异类/空路径/不可读/空文件/坏 XML rc 整值回显）
       + 缓存整体替换断言 + LoadCfgRequest 环境回落矩阵（总开关门控）
-      + xml(path).load_cfg() 显式路径链式（路径直用不读 env）。
+      + xml(path).load_cfg() 显式路径链式（路径直用不读 env）；
+  T6  /delete_node 守卫链与未知名（None/异类载荷框架 unpack 判假文案、
+      String 包未知名 "node [x] not exists"；真删路径归生命周期 L6）。
 
 DDS-free 保证：/get_version 纯查询不碰 DDS（不创建 participant）；/create_node
 用例全部在端点校验段返回（载荷类型守卫/空名/域号越界均不触达建点），T4 仅构造
 载荷对象；T5 的解析校验加载绑定工厂（load_XML_profiles_file）但不创建任何
-participant/节点——本文件全程不创建真实 DDS 资源，节点生命周期（真 DDS）归
-test_yomk_dds_node_lifecycle.py。
+participant/节点；T6 未知名查表失败不触达删除——本文件全程不创建真实 DDS
+资源，节点生命周期（真 DDS）归 test_yomk_dds_node_lifecycle.py。
 
 风格：与 test_dds.py / test_fastdds.py 同构——check 函数 + 失败计数，
 逐用例输出 [PASS]/[FAIL]，退出码 0 = 全部通过。
@@ -36,6 +38,7 @@ if SITE not in sys.path:
 
 from yomk.server import server                          # noqa: E402
 from yomk.msgs.server import ResStatus                 # noqa: E402
+from yomk.msgs import String                           # noqa: E402
 from yomk.msgs.dds import (                            # noqa: E402
     CreateNodeRequest, LoadCfgRequest, use_discover_server, use_xml_profile)
 from yomk.dds import YomkDdsHandler, dds               # noqa: E402
@@ -322,6 +325,23 @@ def main():
                     os.environ.pop(k, None)
                 else:
                     os.environ[k] = v
+
+        # ---- T6：/delete_node 守卫链与未知名（DDS-free；_nodes 全程空表）----
+        # T6a-b 载荷类型守卫（判假文案由框架 unpack 生成）；T6c 未知名查表
+        # 失败逐字。真删路径归生命周期测试 L6。
+        r6 = handler.delete_node(None)
+        check("T6a None 判假逐字",
+              r6.status == ResStatus.Failed
+              and r6.msg == "msg is not yomk.msgs.String, got 'null'",
+              repr(r6.msg))
+        r6 = handler.delete_node("str_pkg")
+        check("T6b 异类判假逐字",
+              r6.status == ResStatus.Failed
+              and r6.msg == "msg is not yomk.msgs.String, got 'str'",
+              repr(r6.msg))
+        r6 = handler.delete_node(String("ghost"))
+        check("T6c 未知名逐字", r6.status == ResStatus.Failed
+              and r6.msg == "node [ghost] not exists", repr(r6.msg))
 
         if FAILURES:
             print(f"\n共 {len(FAILURES)} 个用例失败: {FAILURES}")

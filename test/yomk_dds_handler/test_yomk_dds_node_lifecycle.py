@@ -10,11 +10,14 @@ test_yomk_dds_node_lifecycle.py —— YomkDdsHandler 节点生命周期测试�
   L3  建点失败回滚（monkeypatch 节点层 set_domain_id → 显式 teardown 回收，
       失败原因逐字回显，不登记）；
   L4  合法 UDP 直配串建点（discovery server 不在场，CLIENT 模式仍成功）；
-  L5  teardown 幂等（成员全 None，重复调用无异常）。
+  L5  teardown 幂等（成员全 None，重复调用无异常）；
+  L6  builder 链删除（dds().node(name).remove()）→ teardown 释放 + 登记移除
+      + 重删 not exists + 删除后节点名可复用重建。
 
 真 DDS 说明：本测试创建真实 participant（域 0，含 CLIENT 模式直配），
-资源随进程退出由 server().shutdown() 统一回收；L5 显式 teardown 验证
-节点级清理路径。服务层守卫链（DDS-free）归 test_yomk_dds_handler.py。
+资源随进程退出由 server().shutdown() 统一回收；L5 显式 teardown、L6 端点
+删除（remove 链）分别验证节点级清理与登记移除路径。服务层守卫链（DDS-free）
+归 test_yomk_dds_handler.py。
 
 风格：与 test_yomk_dds_handler.py / test_fastdds.py 同构——check 函数 +
 失败计数，逐用例输出 [PASS]/[FAIL]，退出码 0 = 全部通过。
@@ -125,6 +128,32 @@ def main():
               f"{udp_node.subscriber_}")
         udp_node.teardown()   # 重复调用应无异常（幂等）
         check("L5 重复 teardown 无异常", True)
+
+        # ---- L6：builder 链删除（真 DDS）----
+        r7 = dds().node("del_node").domain(0).create()
+        check("L6 建点 Succeeded/ok",
+              r7.status == ResStatus.Succeeded and r7.msg == "ok", str(r7))
+        dn = handler._nodes.get("del_node")
+        check("L6 _nodes 登记 del_node", dn is not None,
+              str(list(handler._nodes)))
+        r8 = dds().node("del_node").remove()
+        check("L6 builder 链删除 Succeeded/ok",
+              r8.status == ResStatus.Succeeded and r8.msg == "ok", str(r8))
+        check("L6 teardown 释放（participant 为 None）",
+              dn is not None and dn.participant_ is None,
+              str(dn.participant_ if dn else None))
+        check("L6 登记移除", "del_node" not in handler._nodes,
+              str(list(handler._nodes)))
+        r9 = dds().node("del_node").remove()
+        check("L6 重删 not exists 逐字", r9.status == ResStatus.Failed
+              and r9.msg == "node [del_node] not exists", repr(r9.msg))
+        r10 = dds().node("del_node").domain(0).create()
+        check("L6 删除后节点名可复用重建",
+              r10.status == ResStatus.Succeeded and r10.msg == "ok", str(r10))
+        r11 = dds().node("del_node").remove()   # 清理重建节点
+        check("L6 清理重建节点",
+              r11.status == ResStatus.Succeeded and "del_node"
+              not in handler._nodes, str(r11))
 
         if FAILURES:
             print(f"\n共 {len(FAILURES)} 个用例失败: {FAILURES}")

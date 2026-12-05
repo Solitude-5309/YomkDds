@@ -7,15 +7,16 @@
 #   [x] /get_version   —— 版本查询（纯查询，不碰 DDS）
 #   [x] /load_cfg      —— XML profiles 加载（解析校验 + 缓存 raw 串，不建 DDS 资源）
 #   [x] /create_node   —— 节点创建（域号校验 + 锁内查重 + 建点登记）
-#   [ ] /delete_node /create_pub_topic /create_sub_topic
+#   [x] /delete_node   —— 节点删除（锁内查表 + teardown 释放 + 移除登记）
+#   [ ] /create_pub_topic /create_sub_topic
 #       /publish /loan /return_loan —— 待后续接口计划段
 import threading
 
 from yomk.server import YomkService
 from yomk.msgs.server import ResStatus, Response
-from yomk.msgs import unpack
+from yomk.msgs import String, unpack
 from yomk.msgs.dds import CreateNodeRequest, LoadCfgRequest
-from yomk.url.dds import CREATE_NODE_DESC, LOAD_CFG_DESC
+from yomk.url.dds import CREATE_NODE_DESC, DELETE_NODE_DESC, LOAD_CFG_DESC
 from yomk.log import log
 
 from .FastDDSNode import FastDDSNode
@@ -26,13 +27,13 @@ class YomkDdsHandler(YomkService):
     def __init__(self, server):
         super().__init__(server)
         self.set_name("/YomkDdsHandler")
-        # 节点登记表：name -> FastDDSNode（进程内登记，delete_node 端点后续消费）
+        # 节点登记表：name -> FastDDSNode（进程内登记，delete_node 端点消费）
         self._nodes = {}
         # XML profiles 缓存：load_cfg 端点整体替换（节点层 QoS 提取链吃 raw
         # 串而非文件路径；空=建点跳过 XML 提取）
         self._xml_cache = ""
-        # 保护查重-建点-登记临界区与 XML 缓存写入（绑定工厂惰性初始化非线程
-        # 安全，须串行建点）
+        # 保护查重-建点-登记与查表-删除临界区及 XML 缓存写入（绑定工厂惰性
+        # 初始化非线程安全，须串行建删点）
         self._node_lock = threading.Lock()
 
     def init(self):
@@ -41,9 +42,11 @@ class YomkDdsHandler(YomkService):
                           LoadCfgRequest.TYPE_NAME, LOAD_CFG_DESC)
         self.install_func("/create_node", self.create_node,
                           CreateNodeRequest.TYPE_NAME, CREATE_NODE_DESC)
+        self.install_func("/delete_node", self.delete_node,
+                          String.TYPE_NAME, DELETE_NODE_DESC)
         log().tag("YomkDdsHandler::init").info(
-            "install func [ /get_version /load_cfg /create_node ] to ",
-            self.get_name())
+            "install func [ /get_version /load_cfg /create_node /delete_node ]"
+            " to ", self.get_name())
         return 0
 
     def get_version(self, pkg):
@@ -127,4 +130,26 @@ class YomkDdsHandler(YomkService):
             self._nodes[name] = node
         log().tag("YomkDdsHandler::create_node").info(
             "node [", name, "] created")
+        return Response(ResStatus.Succeeded, "ok")
+
+    def delete_node(self, pkg):
+        # 节点删除终结：载荷为框架 String 包（节点名在 value 字段）。
+        # 校验链：载荷类型守卫（判假文案由框架 unpack 生成）→ 锁内查表
+        # → 未知名失败（回显与日志一致）→ 存在则 teardown 释放后移除登记。
+        # 无名字校验（空名查表自然失败）；teardown 失败保留登记可重试，
+        # 与建点失败显式回收同口径。
+        r = unpack(pkg, String)
+        if not r:
+            return Response(ResStatus.Failed, r.error)
+        name = r.msg.value
+        with self._node_lock:
+            node = self._nodes.get(name)
+            if node is None:
+                log().tag("YomkDdsHandler::delete_node").error(
+                    "node [", name, "] not exists")
+                return Response(ResStatus.Failed, f"node [{name}] not exists")
+            node.teardown()
+            del self._nodes[name]
+        log().tag("YomkDdsHandler::delete_node").info(
+            "node [", name, "] deleted")
         return Response(ResStatus.Succeeded, "ok")

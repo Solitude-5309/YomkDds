@@ -1,5 +1,5 @@
 # YomkDds 扩展消息子包（并入框架 yomk.msgs 命名空间段，与框架 msgs/<域>/ 同构）。
-# 本文件：create_node 请求载荷与环境缺省 helper。
+# 本文件：create_node/load_cfg 请求载荷与环境缺省 helper。
 # 载荷命名总则：请求 = 端点驼峰 + Request（Debug/Bag 前缀）、响应 =
 # Info/Result；msg 守卫经 unpack(msg, <Type>) 判假（框架按 TYPE_NAME 路由）。
 # 纪律：
@@ -8,7 +8,8 @@
 # 端点登记进度（9 端点清单，每步一个接口）：
 #   [x] get_version —— 无载荷端点（忽略载荷，不设专用结构体）
 #   [x] create_node —— CreateNodeRequest（本文件）
-#   [ ] load_cfg / delete_node / create_pub_topic / create_sub_topic
+#   [x] load_cfg —— LoadCfgRequest（本文件）
+#   [ ] delete_node / create_pub_topic / create_sub_topic
 #       / publish / loan / return_loan —— 载荷结构随各接口计划段逐步登记
 import os
 
@@ -19,7 +20,10 @@ __all__ = [
     "use_discover_server",
     "default_udp_discover_servers",
     "default_tcp_discover_servers",
+    "use_xml_profile",
+    "default_xml_profile_path",
     "CreateNodeRequest",
+    "LoadCfgRequest",
 ]
 
 # 域号环境值合法上限
@@ -87,6 +91,30 @@ def default_tcp_discover_servers():
     return os.environ.get("YOMKDDS_TCP_DISCOVER_SERVERS") or ""
 
 
+def use_xml_profile():
+    """XML profiles 自动加载总开关（YOMKDDS_USE_XML_PROFILE）。
+
+    仅当整串 lower 后为 "true" 或 "1" 时为真（"True"/"TRUE" 均开）；
+    未设置与其余取值一律 False，静默不打印。
+    """
+    v = os.environ.get("YOMKDDS_USE_XML_PROFILE")
+    if v is None:
+        return False
+    s = v.lower()
+    return s == "true" or s == "1"
+
+
+def default_xml_profile_path():
+    """缺省 XML profiles 路径（YOMKDDS_XML_PROFILE_PATH）。
+
+    总开关关闭时空串（env 已设置也忽略）；开启时取 env 原值（未设置 → 空串）。
+    路径合法性由 load_cfg 端点校验；空串由调用方静默跳过加载。
+    """
+    if not use_xml_profile():
+        return ""
+    return os.environ.get("YOMKDDS_XML_PROFILE_PATH") or ""
+
+
 class CreateNodeRequest(YomkMsg):
     """create_node 请求载荷。
 
@@ -108,3 +136,18 @@ class CreateNodeRequest(YomkMsg):
         self.tcp_discover_server_locator = (
             default_tcp_discover_servers() if tcp_discover_server_locator is None
             else tcp_discover_server_locator)  # TCP 通道直配聚合串
+
+
+class LoadCfgRequest(YomkMsg):
+    """load_cfg 请求载荷。
+
+    xml_path None 构造期读环境变量缺省（总开关门控，逐次构造求值）；
+    显式传参直用不读 env。成功仅证明文件可解析并缓存 raw 串；
+    profiles 在后续 create_node 建点时按三级提取链叠加。
+    TYPE_NAME 由框架自动生成（yomk.msgs.LoadCfgRequest），禁手写。
+    """
+
+    def __init__(self, xml_path=None):
+        super().__init__()
+        self.xml_path = (
+            default_xml_profile_path() if xml_path is None else xml_path)

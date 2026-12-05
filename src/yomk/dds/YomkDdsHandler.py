@@ -5,16 +5,17 @@
 # _facade.api_request 统一请求链路，屏蔽 URL 之下的路由细节。
 # 端点登记进度（9 端点，每步一个接口）：
 #   [x] /get_version   —— 版本查询（纯查询，不碰 DDS）
+#   [x] /load_cfg      —— XML profiles 加载（解析校验 + 缓存 raw 串，不建 DDS 资源）
 #   [x] /create_node   —— 节点创建（域号校验 + 锁内查重 + 建点登记）
-#   [ ] /load_cfg /delete_node /create_pub_topic /create_sub_topic
+#   [ ] /delete_node /create_pub_topic /create_sub_topic
 #       /publish /loan /return_loan —— 待后续接口计划段
 import threading
 
 from yomk.server import YomkService
 from yomk.msgs.server import ResStatus, Response
 from yomk.msgs import unpack
-from yomk.msgs.dds import CreateNodeRequest
-from yomk.url.dds import CREATE_NODE_DESC
+from yomk.msgs.dds import CreateNodeRequest, LoadCfgRequest
+from yomk.url.dds import CREATE_NODE_DESC, LOAD_CFG_DESC
 from yomk.log import log
 
 from .FastDDSNode import FastDDSNode
@@ -27,17 +28,22 @@ class YomkDdsHandler(YomkService):
         self.set_name("/YomkDdsHandler")
         # 节点登记表：name -> FastDDSNode（进程内登记，delete_node 端点后续消费）
         self._nodes = {}
-        # XML profiles 缓存：load_cfg 端点后续接线，现阶段恒空串（空=建点跳过 XML 提取）
+        # XML profiles 缓存：load_cfg 端点整体替换（节点层 QoS 提取链吃 raw
+        # 串而非文件路径；空=建点跳过 XML 提取）
         self._xml_cache = ""
-        # 保护查重-建点-登记临界区（绑定工厂惰性初始化非线程安全，须串行建点）
+        # 保护查重-建点-登记临界区与 XML 缓存写入（绑定工厂惰性初始化非线程
+        # 安全，须串行建点）
         self._node_lock = threading.Lock()
 
     def init(self):
         self.install_func("/get_version", self.get_version)
+        self.install_func("/load_cfg", self.load_cfg,
+                          LoadCfgRequest.TYPE_NAME, LOAD_CFG_DESC)
         self.install_func("/create_node", self.create_node,
                           CreateNodeRequest.TYPE_NAME, CREATE_NODE_DESC)
         log().tag("YomkDdsHandler::init").info(
-            "install func [ /get_version /create_node ] to ", self.get_name())
+            "install func [ /get_version /load_cfg /create_node ] to ",
+            self.get_name())
         return 0
 
     def get_version(self, pkg):
@@ -46,6 +52,48 @@ class YomkDdsHandler(YomkService):
         # 版本号单一来源 yomk.dds.__init__.__version__，调用期延迟导入避开循环 import
         from yomk.dds import __version__
         return Response(ResStatus.Succeeded, "ok", f"YomkDds v{__version__}")
+
+    def load_cfg(self, pkg):
+        # XML profiles 加载终结：载荷为 LoadCfgRequest。
+        # 校验链：载荷类型守卫（判假文案由框架 unpack 生成）→ 路径非空
+        # → 文件可读 → 内容非空 → load_XML_profiles_file 解析（rc 整值回显）
+        # → 锁内缓存 raw 串（整体替换）。
+        # 成功仅证明文件可解析；缓存供建点时三级提取链消费（接线随后续端点段）。
+        # import fastdds 延迟到函数内（解析校验须绑定工厂；纯查询路径零开销）
+        r = unpack(pkg, LoadCfgRequest)
+        if not r:
+            return Response(ResStatus.Failed, r.error)
+        path = r.msg.xml_path
+        if not path:
+            log().tag("YomkDdsHandler::load_cfg").error("xml path is empty")
+            return Response(ResStatus.Failed, "xml path is empty")
+        try:
+            with open(path, "r") as f:
+                xml = f.read()
+        except OSError:
+            log().tag("YomkDdsHandler::load_cfg").error(
+                "xml file [", path, "] not readable")
+            return Response(ResStatus.Failed,
+                            f"xml file [{path}] not readable")
+        if not xml:
+            log().tag("YomkDdsHandler::load_cfg").error(
+                "xml file [", path, "] is empty")
+            return Response(ResStatus.Failed, f"xml file [{path}] is empty")
+        import fastdds
+
+        rc = fastdds.DomainParticipantFactory.get_instance(
+        ).load_XML_profiles_file(path)
+        if rc != fastdds.RETCODE_OK:
+            log().tag("YomkDdsHandler::load_cfg").error(
+                "load_XML_profiles_file [", path, "] failed, rc=", rc)
+            return Response(
+                ResStatus.Failed,
+                f"load_XML_profiles_file [{path}] failed, rc={rc}")
+        with self._node_lock:
+            self._xml_cache = xml
+        log().tag("YomkDdsHandler::load_cfg").info(
+            "xml profiles [", path, "] loaded")
+        return Response(ResStatus.Succeeded, "ok")
 
     def create_node(self, pkg):
         # 节点创建终结：载荷为 CreateNodeRequest。

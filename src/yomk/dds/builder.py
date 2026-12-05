@@ -9,11 +9,12 @@
 #      builder 终结仅作模块自有便捷入口。
 # 终结方法随各接口计划段逐步追加（内部仍走 _facade.api_request）：
 #   version()                    —— 版本查询（/get_version，纯查询不碰 DDS）
+#   load_cfg()                   —— XML profiles 加载（/load_cfg，须建点前调用）
 #   node(name).domain(d).udp_ds(loc).tcp_ds(loc).create()
 #                                —— 节点创建（/create_node，NodeBuilder 链式累积器）
 from yomk.server import _facade
-from yomk.msgs.dds import CreateNodeRequest
-from yomk.url.dds import CREATE_NODE, GET_VERSION
+from yomk.msgs.dds import CreateNodeRequest, LoadCfgRequest
+from yomk.url.dds import CREATE_NODE, GET_VERSION, LOAD_CFG
 
 
 class NodeBuilder:
@@ -56,6 +57,11 @@ class DdsBuilder:
         # dds 版本查询终结：
         # 纯查询不碰 DDS，返回 Response，data 位为 "YomkDds v<版本>" 字符串
         return _facade.api_request(GET_VERSION, None)
+
+    def load_cfg(self):
+        # XML profiles 加载终结：路径由 LoadCfgRequest 构造期读环境变量缺省
+        # （总开关门控）；须建点前调用，成功仅证明文件可解析
+        return _facade.api_request(LOAD_CFG, LoadCfgRequest())
 
     def node(self, node_name):
         # 节点创建链式入口：每次新实例，禁止缓存复用

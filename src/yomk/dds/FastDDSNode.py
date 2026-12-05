@@ -15,8 +15,8 @@
 #   不传 listener 即不收内置端点状态回调，建点行为不受影响。
 #
 # 差异告知（XML 提取链）：按节点名 profile → 默认档 → 全落空重置 DEFAULT 底座的
-# 三级提取链随 load_cfg 端点接线；本阶段 spec.xml 恒为空串（load_cfg 未实现），
-# 提取链走跳过路径。
+# 三级提取链待后续端点段接线；load_cfg 端点已缓存 raw 串（handler._xml_cache），
+# 现阶段 spec.xml 仍恒为空串，提取链走跳过路径。
 
 from .FastDDSXmlHelper import ParticipantQosSpec, apply_discovery_servers
 
@@ -49,7 +49,8 @@ class FastDDSNode:
         qos = fastdds.DomainParticipantQos()  # 缺省 participant QoS 底座
         if spec.xml:
             # XML 三级提取链（按节点名 profile → 默认档 → 全落空重置 DEFAULT 底座）
-            # 随 load_cfg 端点接线；load_cfg 未实现前 spec.xml 恒为空，本分支不触达
+            # 待后续端点段接线；load_cfg 已缓存 raw 串，接线前 spec.xml 恒为空，
+            # 本分支不触达
             pass
         if spec.udp_server_spec or spec.tcp_server_spec:
             # 发现服务器直配覆盖 XML discoveryServersList 打底（直配 > XML > 默认）；

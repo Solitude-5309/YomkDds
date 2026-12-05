@@ -3,7 +3,7 @@
 #   parse_server_locator     "ip[:port];ip[:port]" 聚合串 → DDSServerInfo 列表（非法逐字回显原因）；
 #   apply_discovery_servers  两路直配串应用到 DomainParticipantQos（CLIENT 模式 + server locator 列表）；
 #   ParticipantQosSpec       服务层组装的建点 QoS 输入（XML raw 串 + 两路直配聚合串，字段空=跳过）。
-# XML profiles 三级提取链随 load_cfg 端点后续接线，不在本文件范围。
+# XML profiles 三级提取链待后续端点段接线（load_cfg 端点已缓存 raw 串），不在本文件范围。
 # 纪律：
 #   1. 纯函数无状态，不落任何模块级缓存；
 #   2. import fastdds 延迟到函数内——保持 yomk.dds 导入链不加载绑定（get_version 等

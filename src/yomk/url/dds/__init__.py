@@ -10,21 +10,41 @@
 #
 # 端点登记进度（9 端点清单，每步一个接口）：
 #   [x] GET_VERSION —— 版本查询：纯查询不碰 DDS，忽略载荷；data 位为 "YomkDds v<版本>" 字符串
+#   [x] LOAD_CFG —— 加载 XML profiles：LoadCfgRequest；data 位无负载，成功 msg
 #   [x] CREATE_NODE —— 创建节点：CreateNodeRequest；data 位无负载，成功 msg
-#   [ ] LOAD_CFG / DELETE_NODE / CREATE_PUB_TOPIC / CREATE_SUB_TOPIC
+#   [ ] DELETE_NODE / CREATE_PUB_TOPIC / CREATE_SUB_TOPIC
 #       / PUBLISH / LOAN / RETURN_LOAN —— 常量随各接口计划段逐步登记
 __all__ = [
     "GET_VERSION",
+    "LOAD_CFG",
+    "LOAD_CFG_DESC",
     "CREATE_NODE",
     "CREATE_NODE_DESC",
 ]
 
 GET_VERSION = "/YomkDdsHandler/get_version"
+LOAD_CFG = "/YomkDdsHandler/load_cfg"
 CREATE_NODE = "/YomkDdsHandler/create_node"
 
 # 语义描述常量：五章节块，与上方 URL 常量一一对应（install_func 第四参引用；
 # 格式惯例见 skills/yomkserverpy-modular/reference.md「install_func / weakFunc」；
 # Inputs 字段名按载荷 snake_case；Notes 段错误串与端点实际回显文本一致）。
+LOAD_CFG_DESC = """
+# Overview
+加载 Fast DDS XML profiles 文件并缓存 raw 串（节点层 QoS 提取链吃 raw 串而非文件路径）；再次成功调用整体替换缓存。
+
+# Inputs
+LoadCfgRequest：xml_path（文件路径，相对/绝对均可，None 构造期经环境变量回落）。
+
+# Outputs
+data 无负载；成功 msg。
+
+# Behavior
+同步阻塞完成文件读取与解析；成功仅证明文件可解析，profiles 在后续建点时按三级提取链叠加。
+
+# Notes
+须在建点前调用。失败归因：Failed=路径空/文件不可读/文件为空/load_XML_profiles_file 失败（rc 整值回显便于对照官方错误码）。
+"""
 CREATE_NODE_DESC = """
 # Overview
 创建命名 DDS 节点（每节点一个独立 DDS 参与者）；应用已加载 XML 缓存与 UDP/TCP discovery server 直配（空串=不直配）在创建时叠加。

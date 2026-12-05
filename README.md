@@ -265,10 +265,16 @@ data.data()           # 字段读取走 getter，返回 'hello'
 | 端点 | URL 常量 | 请求包 | 回包 |
 | --- | --- | --- | --- |
 | 版本查询 | `GET_VERSION` (`/YomkDdsHandler/get_version`) | 无（msg 可省略，忽略载荷） | `Response.data` 为 `"YomkDds v<版本>"` 字符串 |
+| XML profiles 加载 | `LOAD_CFG` (`/YomkDdsHandler/load_cfg`) | `LoadCfgRequest`：xml_path（文件路径，相对/绝对均可，None 构造期经总开关 `YOMKDDS_USE_XML_PROFILE` 门控读 `YOMKDDS_XML_PROFILE_PATH` 缺省） | 成功 `msg` 为 `"ok"`（缓存 raw 串，再次成功整体替换）；失败逐因回显（路径空/文件不可读/文件为空/`load_XML_profiles_file` 失败 rc 整值回显） |
 | 创建节点 | `CREATE_NODE` (`/YomkDdsHandler/create_node`) | `CreateNodeRequest`：node_name（唯一节点名，非空）、domain_id（[0,232]）、udp/tcp_discover_server_locator（直配聚合串，空串=不直配，未传项经环境变量缺省） | 成功 `msg` 为 `"ok"`，`data` 无负载；失败逐因回显（节点名空/域号越界/节点重名/建点失败原因） |
-| load_cfg / delete_node / create_pub_topic / create_sub_topic / publish / loan / return_loan | — | — | 待后续接口计划段 |
+| delete_node / create_pub_topic / create_sub_topic / publish / loan / return_loan | — | — | 待后续接口计划段 |
 
 节点直配差异告知：UDP discovery server 直配完整可用（发现与收发）；TCP 直配
 照推 TCPv4 locator——建点成功，但实际连通需 XML profiles 提供 TCPv4 传输
 （`load_cfg` 端点装载后生效，随后续接口计划段交付）或绑定侧提供 TCPv4 传输
 描述符。未直配时经组播自动发现（同域可达）。
+
+XML profiles 差异告知：`load_cfg` 已完成文件解析校验与 raw 串缓存（再次成功
+调用整体替换缓存），但建点侧的 XML QoS 三级提取链（按节点名 profile → 默认档 →
+全落空重置 DEFAULT 底座）随后续接口计划段接线——现阶段 `load_cfg` 成功仅证明
+文件可解析，profiles 尚不实际作用于建点 QoS。

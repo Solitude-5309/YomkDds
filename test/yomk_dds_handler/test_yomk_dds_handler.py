@@ -225,6 +225,9 @@ def main():
                     os.environ[k] = v
 
         # ---- T5：/load_cfg 守卫链逐字 + 缓存整体替换 + 环境回落（真路由）----
+        # B.2 补缺：未 load → xmlCache 空串（进程内初始态）
+        check("T5-0 未 load 缓存为空串", handler._xml_cache == "",
+              repr(handler._xml_cache))
         r_guard = server().url(LOAD_CFG).msg(None).request()
         check("T5a None 文案 = 框架 unpack 串",
               r_guard.msg == "msg is not yomk.msgs.LoadCfgRequest, got 'null'",
@@ -248,6 +251,9 @@ def main():
             check("T5d 不可读路径逐字", r_miss.status == ResStatus.Failed
                   and r_miss.msg == f"xml file [{miss}] not readable",
                   repr(r_miss.msg))
+            # B.5 补缺：失败 load 不落缓存（not readable 后仍空）
+            check("T5d 失败 load 不落缓存", handler._xml_cache == "",
+                  repr(handler._xml_cache))
 
             blank = os.path.join(tmpdir, "blank.xml")
             open(blank, "w").close()
@@ -265,6 +271,9 @@ def main():
             check("T5f 坏格式 XML rc 整值回显", r_bad.status == ResStatus.Failed
                   and r_bad.msg == f"load_XML_profiles_file [{bad}] failed, rc=1",
                   repr(r_bad.msg))
+            # B.10 补缺：非法 XML 不落缓存
+            check("T5f 非法 XML 不落缓存", handler._xml_cache == "",
+                  repr(handler._xml_cache))
 
             good = os.path.join(tmpdir, "good.xml")
             raw = ('<?xml version="1.0" encoding="UTF-8" ?>\n'
@@ -458,6 +467,15 @@ def main():
         check("T12 func_infos 内省 9 端点齐全",
               len(infos) == 9 and all(ep in infos for ep in dds_ep9),
               f"len={len(infos)} keys={sorted(infos)}")
+
+        # A.8 补缺：未知端点 → Failed（框架路由拒绝逐字，对齐 main
+        # /no_such_endpoint）
+        r_a8 = _facade.api_request("/no_such_endpoint", None)
+        check("T12a 未知端点 Failed（框架路由拒绝逐字）",
+              r_a8.status == ResStatus.Failed
+              and r_a8.msg
+              == "url parse error: /no_such_endpoint, no service name",
+              repr(r_a8.msg))
 
         # ---- T13：直配串解析白盒矩阵 parse_server_locator（纯函数零绑定；
         # 对齐 main NodeLifecycle 白盒件的 parseServerLocator 段，按本实现

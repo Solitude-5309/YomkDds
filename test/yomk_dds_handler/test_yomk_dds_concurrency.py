@@ -19,9 +19,9 @@ test_yomk_dds_concurrency.py —— YomkDdsHandler 并发安全测试（真 DDS�
       值编码 tid*1000+seq 全局唯一）→ received>0 且收到的每条可解码
       （无撕裂/串值）；
   C5 delete_node 与活跃回调竞态（R=3 轮：高频发布流进行中删点）→
-      发布线程正常退出、全程无异常无死锁；
-  C6 并发 node churn（对齐 main StressConcurrent C2：8 线程 × 15 轮
-      各自名 create/delete 交错）→ 全 eOk、结束无残留登记。
+      发布线程正常退出、全程无异常无死锁。
+  （并发 node churn 段已迁入 test_yomk_dds_stress_concurrent.py，分类对齐
+  main 分支 TestYomkDdsStressConcurrent。）
 
 真 DDS 说明：本测试创建真实 participant（域 210，对齐 main 的 MC 专用域隔离
 惯例，避开域 0 潜在系统级 DDS 干扰）；资源随进程退出由 server().shutdown()
@@ -303,37 +303,6 @@ def main():
                 rounds_ok += 1
         check("C5 活跃发布流中删点 3 轮：无死锁无异常、删点全 eOk",
               rounds_ok == 3 and not race_errors, str(race_errors))
-
-        # ---- C6：并发 node churn（对齐 main StressConcurrent C2：多线程各自
-        # 名 create/delete 交错 churn）→ 每线程每轮 create/delete 全 eOk、
-        # 结束无残留登记 ----
-        c6_threads, c6_rounds = 8, 15
-        churn_errors = []
-        barrier = threading.Barrier(c6_threads)
-
-        def _churn(idx):
-            barrier.wait()
-            for r in range(c6_rounds):
-                name = f"c6_churn_{idx}_{r}"
-                rp = handler.create_node(
-                    CreateNodeRequest(node_name=name, domain_id=TEST_DOMAIN))
-                if rp.status != ResStatus.Succeeded:
-                    churn_errors.append(f"{name} create: {rp.msg}")
-                    continue
-                rp = dds().node(name).remove()
-                if rp.status != ResStatus.Succeeded:
-                    churn_errors.append(f"{name} delete: {rp.msg}")
-
-        ths = [threading.Thread(target=_churn, args=(i,))
-               for i in range(c6_threads)]
-        for t in ths:
-            t.start()
-        for t in ths:
-            t.join()
-        residue = [k for k in handler._nodes if k.startswith("c6_churn_")]
-        check("C6 并发 churn 8 线程×15 轮：create/delete 全 eOk、无残留",
-              not churn_errors and not residue,
-              f"err={churn_errors[:3]} residue={residue}")
 
         if FAILURES:
             print(f"\n共 {len(FAILURES)} 个用例失败: {FAILURES}")

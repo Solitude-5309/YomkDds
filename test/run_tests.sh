@@ -109,23 +109,33 @@ export PYTHONPATH="${PY_SITE_DIR}${PYTHONPATH:+:${PYTHONPATH}}"
 
 # 测试清单：按模块分组、快->慢，stress 类压尾（项带模块子目录前缀，test/<模块>/<名>.py；
 # 新增测试在此登记；模块轮测试追加对应模块分组与条目）
-# 当前登记总数: 5 项（数组闭合后有自检守卫，声明与清单漂移即报错退出，
+# 当前登记总数: 10 项（数组闭合后有自检守卫，声明与清单漂移即报错退出，
 # 作为登记数漂移的结构性防御）
 TESTS=(
     # yomk_dds_handler 模块（核心通信服务层断言 + dds().version() 冒烟；DDS-free）
     yomk_dds_handler/test_yomk_dds_handler
-    # yomk_dds_handler 模块（节点生命周期：两形态建点/重名/失败回滚/teardown；真 DDS）
+    # yomk_dds_handler 模块（主题端点：发布/订阅注册守卫/端到端/类型冲突/QoS 匹配与读回；真 DDS）
+    yomk_dds_handler/test_yomk_dds_topic
+    # yomk_dds_handler 模块（类型边界：冲突/复用/六代表/类型全集；真 DDS）
+    yomk_dds_handler/test_yomk_dds_types
+    # yomk_dds_handler 模块（借出/归还：能力边界形态/回退端到端/守卫矩阵；真 DDS）
+    yomk_dds_handler/test_yomk_dds_loan
+    # yomk_dds_handler 模块（类型改名互通：对称/不对称/基线；真 DDS）
+    yomk_dds_handler/test_yomk_dds_set_naming
+    # yomk_dds_handler 模块（节点生命周期：建点/回滚/teardown/直配/XML/spawn 连通；真 DDS）
     yomk_dds_handler/test_yomk_dds_node_lifecycle
     # yomk_dds_handler 模块（并发安全：唯一赢家/混合并发/并发收发/teardown 竞态；真 DDS）
     yomk_dds_handler/test_yomk_dds_concurrency
-    # yomk_dds_handler 模块（压力/soak 轻量版：node churn/持续发布吞吐/实体回收；真 DDS）
-    yomk_dds_handler/test_yomk_dds_stress
+    # yomk_dds_handler 模块（串行压力：持续发布/churn/400 实体 + RSS 三键；真 DDS）
+    yomk_dds_handler/test_yomk_dds_stress_serial
+    # yomk_dds_handler 模块（并发压力：并发发布/churn/收流解码 + RSS 三键；真 DDS）
+    yomk_dds_handler/test_yomk_dds_stress_concurrent
     # fastdds 模块（绑定可用性：msg 类型发布/订阅互通）
     fastdds/test_fastdds
 )
 
 # -------------sl 2b. 总数自检守卫 ----------------
-DECLARED_TEST_COUNT=5
+DECLARED_TEST_COUNT=10
 if [ "${#TESTS[@]}" -ne "${DECLARED_TEST_COUNT}" ]; then
     echo "错误: TESTS 登记数 ${#TESTS[@]} 与声明总数 ${DECLARED_TEST_COUNT} 不一致，登记新测试时须同步更新本文件声明"
     exit 1

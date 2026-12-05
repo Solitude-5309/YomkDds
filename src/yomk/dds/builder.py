@@ -9,12 +9,25 @@
 #      builder 终结仅作模块自有便捷入口。
 # 终结方法随各接口计划段逐步追加（内部仍走 _facade.api_request）：
 #   version()                    —— 版本查询（/get_version，纯查询不碰 DDS）
-#   load_cfg()                   —— XML profiles 加载（/load_cfg，须建点前调用）
+#   load_cfg()                   —— XML profiles 加载（/load_cfg，缺省路径经 env 回落，须建点前调用）
+#   xml(path).load_cfg()         —— XML profiles 加载显式路径形态（/load_cfg，路径直用不读 env）
 #   node(name).domain(d).udp_ds(loc).tcp_ds(loc).create()
 #                                —— 节点创建（/create_node，NodeBuilder 链式累积器）
 from yomk.server import _facade
 from yomk.msgs.dds import CreateNodeRequest, LoadCfgRequest
 from yomk.url.dds import CREATE_NODE, GET_VERSION, LOAD_CFG
+
+
+class XmlBuilder:
+    # XML profiles 加载分面：承载 xml(path) 累积的显式路径，load_cfg() 终结。
+    def __init__(self, xml_path):
+        self._xml_path = xml_path
+
+    def load_cfg(self):
+        # 显式路径终结：路径直用不读环境变量缺省（相对/绝对均可）；
+        # 须建点前调用，成功仅证明文件可解析
+        return _facade.api_request(LOAD_CFG,
+                                   LoadCfgRequest(xml_path=self._xml_path))
 
 
 class NodeBuilder:
@@ -66,6 +79,10 @@ class DdsBuilder:
     def node(self, node_name):
         # 节点创建链式入口：每次新实例，禁止缓存复用
         return NodeBuilder(node_name)
+
+    def xml(self, xml_path):
+        # XML profiles 加载链式入口：切入分面并累积显式路径（相对/绝对均可）
+        return XmlBuilder(xml_path)
 
 
 def dds():

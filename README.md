@@ -265,7 +265,7 @@ data.data()           # 字段读取走 getter，返回 'hello'
 | 端点 | URL 常量 | 请求包 | 回包 |
 | --- | --- | --- | --- |
 | 版本查询 | `GET_VERSION` (`/YomkDdsHandler/get_version`) | 无（msg 可省略，忽略载荷） | `Response.data` 为 `"YomkDds v<版本>"` 字符串 |
-| XML profiles 加载 | `LOAD_CFG` (`/YomkDdsHandler/load_cfg`) | `LoadCfgRequest`：xml_path（文件路径，相对/绝对均可，None 构造期经总开关 `YOMKDDS_USE_XML_PROFILE` 门控读 `YOMKDDS_XML_PROFILE_PATH` 缺省） | 成功 `msg` 为 `"ok"`（缓存 raw 串，再次成功整体替换）；失败逐因回显（路径空/文件不可读/文件为空/`load_XML_profiles_file` 失败 rc 整值回显） |
+| XML profiles 加载 | `LOAD_CFG` (`/YomkDdsHandler/load_cfg`) | `LoadCfgRequest`：xml_path（文件路径，相对/绝对均可）；`dds().load_cfg()` 缺省路径 None 构造期经总开关 `YOMKDDS_USE_XML_PROFILE` 门控读 `YOMKDDS_XML_PROFILE_PATH`，`dds().xml(path).load_cfg()` 显式路径直用不读 env | 成功 `msg` 为 `"ok"`（缓存 raw 串，再次成功整体替换）；失败逐因回显（路径空/文件不可读/文件为空/`load_XML_profiles_file` 失败 rc 整值回显） |
 | 创建节点 | `CREATE_NODE` (`/YomkDdsHandler/create_node`) | `CreateNodeRequest`：node_name（唯一节点名，非空）、domain_id（[0,232]）、udp/tcp_discover_server_locator（直配聚合串，空串=不直配，未传项经环境变量缺省） | 成功 `msg` 为 `"ok"`，`data` 无负载；失败逐因回显（节点名空/域号越界/节点重名/建点失败原因） |
 | delete_node / create_pub_topic / create_sub_topic / publish / loan / return_loan | — | — | 待后续接口计划段 |
 

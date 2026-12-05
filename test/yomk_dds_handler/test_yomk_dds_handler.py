@@ -11,7 +11,8 @@ test_yomk_dds_handler.py —— YomkDdsHandler 服务层测试（DDS-free）
   T4  CreateNodeRequest 环境缺省矩阵（缺省域号解析 / 直配总开关 / 缺省直配串，
       构造期断言，try/finally 还原 env）；
   T5  /load_cfg 守卫链逐字（None/异类/空路径/不可读/空文件/坏 XML rc 整值回显）
-      + 缓存整体替换断言 + LoadCfgRequest 环境回落矩阵（总开关门控）。
+      + 缓存整体替换断言 + LoadCfgRequest 环境回落矩阵（总开关门控）
+      + xml(path).load_cfg() 显式路径链式（路径直用不读 env）。
 
 DDS-free 保证：/get_version 纯查询不碰 DDS（不创建 participant）；/create_node
 用例全部在端点校验段返回（载荷类型守卫/空名/域号越界均不触达建点），T4 仅构造
@@ -298,6 +299,23 @@ def main():
             req = LoadCfgRequest(xml_path="/explicit/path.xml")
             check("T5h 显式传参覆盖 env", req.xml_path == "/explicit/path.xml",
                   repr(req.xml_path))
+
+            # T5i xml(path).load_cfg() 显式路径链式：路径直用不读 env
+            # （此时两键已清空——若实现误读 env 会回落空路径失败，用例可抓）
+            with tempfile.TemporaryDirectory() as tmpdir2:
+                explicit = os.path.join(tmpdir2, "explicit.xml")
+                raw_x = ('<dds xmlns="http://www.eprosima.com/XMLSchemas/fastRTPS_Profiles">'
+                         '<profiles><participant profile_name="p_x" '
+                         'is_default_profile="false"><rtps><name>nx</name></rtps>'
+                         '</participant></profiles></dds>')
+                with open(explicit, "w") as f:
+                    f.write(raw_x)
+                r_xml = dds().xml(explicit).load_cfg()
+                check("T5i 显式路径链式 Succeeded/ok",
+                      r_xml.status == ResStatus.Succeeded and r_xml.msg == "ok",
+                      str(r_xml))
+                check("T5i 显式路径缓存整体替换", handler._xml_cache == raw_x,
+                      repr(handler._xml_cache[:40]))
         finally:
             for k, v in saved_xml_env.items():
                 if v is None:

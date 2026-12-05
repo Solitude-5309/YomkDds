@@ -22,7 +22,9 @@ test_yomk_dds_handler.py —— YomkDdsHandler 服务层测试（DDS-free）
   T9  /publish 守卫链与未知名（None/异类载荷框架 unpack 判假文案、
       未知名 "node [x] not exists"；真发路径归生命周期 L9）；
   T10 /loan 守卫链与未知名（None/异类载荷框架 unpack 判假文案、
-      未知名 "node [x] not exists"；真借路径归生命周期 L10）。
+      未知名 "node [x] not exists"；真借路径归生命周期 L10）；
+  T11 /return_loan 守卫链与未知名（None/异类载荷框架 unpack 判假文案、
+      未知名 "node [x] not exists"；真归路径归生命周期 L11）。
 
 DDS-free 保证：/get_version 纯查询不碰 DDS（不创建 participant）；/create_node
 用例全部在端点校验段返回（载荷类型守卫/空名/域号越界均不触达建点），T4 仅构造
@@ -49,8 +51,8 @@ from yomk.msgs.server import ResStatus                 # noqa: E402
 from yomk.msgs import String                           # noqa: E402
 from yomk.msgs.dds import (                            # noqa: E402
     CreateNodeRequest, CreatePubTopicRequest, CreateSubTopicRequest,
-    LoadCfgRequest, LoanRequest, PublishRequest, use_discover_server,
-    use_xml_profile)
+    LoadCfgRequest, LoanRequest, PublishRequest, ReturnLoanRequest,
+    use_discover_server, use_xml_profile)
 from yomk.dds import YomkDdsHandler, dds               # noqa: E402
 from yomk.dds import __version__ as dds_version        # noqa: E402
 from yomk.url.dds import CREATE_NODE, GET_VERSION, LOAD_CFG  # noqa: E402
@@ -422,6 +424,26 @@ def main():
             LoanRequest(node_name="ghost", topic_name="t"))
         check("T10c 未知名逐字", r10.status == ResStatus.Failed
               and r10.msg == "node [ghost] not exists", repr(r10.msg))
+
+        # ---- T11：/return_loan 守卫链与未知名（DDS-free；_nodes 全程空表，
+        # 未知名查表失败不触达归还；真归路径归生命周期 L11）----
+        r11 = handler.return_loan(None)
+        check("T11a None 判假逐字",
+              r11.status == ResStatus.Failed
+              and r11.msg == "msg is not yomk.msgs.ReturnLoanRequest, "
+                             "got 'null'",
+              repr(r11.msg))
+        r11 = handler.return_loan("str_pkg")
+        check("T11b 异类判假逐字",
+              r11.status == ResStatus.Failed
+              and r11.msg == "msg is not yomk.msgs.ReturnLoanRequest, "
+                             "got 'str'",
+              repr(r11.msg))
+        r11 = handler.return_loan(
+            ReturnLoanRequest(node_name="ghost", topic_name="t",
+                              sample=object()))
+        check("T11c 未知名逐字", r11.status == ResStatus.Failed
+              and r11.msg == "node [ghost] not exists", repr(r11.msg))
 
         if FAILURES:
             print(f"\n共 {len(FAILURES)} 个用例失败: {FAILURES}")

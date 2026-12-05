@@ -25,7 +25,10 @@ test_yomk_dds_node_lifecycle.py —— YomkDdsHandler 节点生命周期测试�
       未知名逐字；
   L10 缓冲借出（loan()）→ 绑定缺借出通道恒 None（plain 主题/未注册
       主题/删除节点后一致）、判空回退 data(d).publish() 端到端
-      （MInt32 plain 类型订阅方逐条收到）。
+      （MInt32 plain 类型订阅方逐条收到）；
+  L11 缓冲归还（sample(s).return_loan()）→ 绑定缺归还通道恒失败逐字
+      （样本占位/未累积 sample/未注册主题一致）、借出判空前置（无样本
+      可归还）、删除节点后未知名逐字。
 
 真 DDS 说明：本测试创建真实 participant（域 0，含 CLIENT 模式直配），
 资源随进程退出由 server().shutdown() 统一回收；L5 显式 teardown、L6 端点
@@ -444,6 +447,45 @@ def main():
               rp.status == ResStatus.Succeeded and rp.msg == "ok", str(rp))
         rp = dds().node("loan_node").topic("loan_t").loan()
         check("L10 删除后借出 None", rp is None, repr(rp))
+
+        # ---- L11：缓冲归还（真 DDS；绑定缺归还通道 → 恒失败逐字回显）----
+        r41 = dds().node("rl_node").domain(0).create()
+        check("L11 建点 Succeeded/ok",
+              r41.status == ResStatus.Succeeded and r41.msg == "ok", str(r41))
+        r42 = dds().node("rl_node").topic("rl_t").type(
+            YomkDdsStd.MInt32PubSubType()).create_pub()
+        check("L11 注册发布主题 Succeeded/ok",
+              r42.status == ResStatus.Succeeded and r42.msg == "ok", str(r42))
+
+        # 借出前置事实：绑定缺借出通道恒 None——业务无样本可归还，
+        # 判空分支即可覆盖归还路径
+        s11 = dds().node("rl_node").topic("rl_t").loan()
+        check("L11 借出判空（无样本可归还）", s11 is None, repr(s11))
+
+        # 归还（样本占位形态）：绑定缺归还通道（discard_loan 未暴露）恒失败
+        rp = dds().node("rl_node").topic("rl_t").sample(
+            object()).return_loan()
+        check("L11 归还失败逐字（绑定缺归还通道）",
+              rp.status == ResStatus.Failed
+              and rp.msg == "returnLoan [rl_t] failed on node [rl_node]",
+              repr(rp.msg))
+        # 归还（未累积 sample）：无 builder 侧拦截，节点层失败逐字回显
+        rp = dds().node("rl_node").topic("rl_t").return_loan()
+        check("L11 sample 未累积逐字", rp.status == ResStatus.Failed
+              and rp.msg == "returnLoan [rl_t] failed on node [rl_node]",
+              repr(rp.msg))
+        rp = dds().node("rl_node").topic("rl_x").sample(
+            object()).return_loan()
+        check("L11 未注册主题逐字", rp.status == ResStatus.Failed
+              and rp.msg == "returnLoan [rl_x] failed on node [rl_node]",
+              repr(rp.msg))
+        rp = dds().node("rl_node").remove()
+        check("L11 删除节点 Succeeded/ok",
+              rp.status == ResStatus.Succeeded and rp.msg == "ok", str(rp))
+        rp = dds().node("rl_node").topic("rl_t").sample(
+            object()).return_loan()
+        check("L11 删除后未知名逐字", rp.status == ResStatus.Failed
+              and rp.msg == "node [rl_node] not exists", repr(rp.msg))
 
         if FAILURES:
             print(f"\n共 {len(FAILURES)} 个用例失败: {FAILURES}")

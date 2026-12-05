@@ -23,14 +23,19 @@
 #   node(name).topic(t).loan()
 #                                —— 借出发布缓冲（/loan，唯一非 Response 终结，
 #                                返回样本判空即失败判定；绑定缺借出通道恒 None）
+#   node(name).topic(t)[.sample(s)].return_loan()
+#                                —— 归还未发布的借出缓冲（/return_loan，
+#                                Response 终结；归还成功后样本指针即失效；
+#                                绑定缺归还通道恒失败）
 from yomk.msgs.server import ResStatus, Response as _Response
 from yomk.server import _facade
 from yomk.msgs import String, unpack
 from yomk.msgs.dds import (CreateNodeRequest, CreatePubTopicRequest,
                            CreateSubTopicRequest, LoadCfgRequest, LoanRequest,
-                           LoanSample, PublishRequest)
+                           LoanSample, PublishRequest, ReturnLoanRequest)
 from yomk.url.dds import (CREATE_NODE, CREATE_PUB_TOPIC, CREATE_SUB_TOPIC,
-                          DELETE_NODE, GET_VERSION, LOAD_CFG, LOAN, PUBLISH)
+                          DELETE_NODE, GET_VERSION, LOAD_CFG, LOAN, PUBLISH,
+                          RETURN_LOAN)
 
 
 class XmlBuilder:
@@ -90,8 +95,9 @@ class NodeBuilder:
 
 class TopicBuilder:
     # 主题端点链式累积器：dds().node(name).topic(t)[.type(tp)][.qos(q)]
-    # .create_pub() 链式方法返回 self；sub_cb/data/sample 等终结随后续端点
-    # 逐步追加。
+    # [链式终结四选一].create_pub() / .sub_cb(cb).create_sub() /
+    # [.data(d)].publish() / .loan() / [.sample(s)].return_loan()
+    # 链式累积方法返回 self
     def __init__(self, node_name, topic_name):
         self._node_name = node_name
         self._topic_name = topic_name
@@ -99,6 +105,7 @@ class TopicBuilder:
         self._qos = None         # DDSQosProfile；None = 全哨兵（构造期缺省）
         self._callback = None    # 订阅回调；None = 未累积（create_sub 必填）
         self._data = None        # 待发送消息实例；None = 未累积（节点层失败）
+        self._sample = None      # 待归还借出样本；None = 未累积（节点层失败）
 
     def type(self, t):
         # 累积消息类型实例（XxxPubSubType()）：服务端持有引用，成败与否
@@ -162,6 +169,21 @@ class TopicBuilder:
             return None
         r = unpack(resp.data, LoanSample)
         return r.msg.sample if r else None
+
+    def sample(self, s):
+        # 累积待归还的借出样本（/loan 借出；归还成功后指针即失效，不得再
+        # 访问——已发布的样本不经此归还，发布即交回中间件）
+        self._sample = s
+        return self
+
+    def return_loan(self):
+        # 归还未发布的借出缓冲终结：未累积 sample 不做 builder 侧拦截
+        # （对齐公共行为），由节点层失败逐字回显。绑定缺归还通道时归还
+        # 恒失败（借出恒失败场景下亦无样本可归还）
+        req = ReturnLoanRequest(node_name=self._node_name,
+                                topic_name=self._topic_name,
+                                sample=self._sample)
+        return _facade.api_request(RETURN_LOAN, req)
 
 
 class DdsBuilder:

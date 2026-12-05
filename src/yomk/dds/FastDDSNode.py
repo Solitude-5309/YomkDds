@@ -1,8 +1,8 @@
 # FastDDS 节点层。
 # FastDDSNode 由 YomkDdsHandler 持有（每个 node_name 一个实例）；范围：建点与
 # 清理 + 发布/订阅主题注册（create_pub_topic / create_sub_topic）+ 消息发布
-# （publish）+ 借出发布缓冲（loan，绑定缺借出通道恒失败）——return_loan
-# 随后续端点逐步补齐。
+# （publish）+ 借出发布缓冲（loan，绑定缺借出通道恒失败）+ 归还未发布的借出
+# 缓冲（return_loan，绑定缺归还通道恒失败）。
 # 纪律：
 #   1. import fastdds 延迟到函数内——保持 yomk.dds 导入链不加载绑定（get_version 等
 #      纯查询路径零开销，服务层测试不触碰绑定）；
@@ -303,6 +303,21 @@ class FastDDSNode:
             return None
         # 绑定缺借出通道（见 docstring），借出恒失败
         return None
+
+    def return_loan(self, topic_name, sample) -> bool:
+        """归还未发布的借出缓冲：返回 True = 归还成功，False = 失败。
+
+        差异告知：绑定 Fast-DDS-python 2.6.1 未暴露 discard_loan（dir 无此
+        方法），归还恒失败返回 False——借出恒失败场景下业务本无样本可归还，
+        判空分支即可覆盖；已发布的样本不经此归还（发布即交回中间件）。主题
+        未注册/writer 空/样本空同样返回 False；由 handler 级锁串行调用
+        （文件头纪律 2），节点内不另加锁。
+        """
+        info = self._pub_topics.get(topic_name)
+        if info is None or info["writer"] is None or sample is None:
+            return False
+        # 绑定缺归还通道（见 docstring），归还恒失败
+        return False
 
     def _get_or_create_topic(self, topic_name, type_name):
         # topic 共享表：同名同类型复用；同名异类型拒绝（None）。

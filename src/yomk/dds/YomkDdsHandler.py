@@ -12,7 +12,7 @@
 #   [x] /create_sub_topic —— 订阅主题注册（锁内查表 + 委托节点层建 reader/回调）
 #   [x] /publish —— 同步发布一条消息（锁内查表 + 委托节点层 write）
 #   [x] /loan —— 借出发布缓冲（锁内查表 + 委托节点层借出；绑定缺借出通道恒失败）
-#   [ ] /return_loan —— 待后续接口计划段
+#   [x] /return_loan —— 归还未发布的借出缓冲（锁内查表 + 委托节点层归还；绑定缺归还通道恒失败）
 import threading
 
 from yomk.server import YomkService
@@ -20,10 +20,11 @@ from yomk.msgs.server import ResStatus, Response
 from yomk.msgs import String, unpack
 from yomk.msgs.dds import (CreateNodeRequest, CreatePubTopicRequest,
                            CreateSubTopicRequest, LoadCfgRequest, LoanRequest,
-                           LoanSample, PublishRequest)
+                           LoanSample, PublishRequest, ReturnLoanRequest)
 from yomk.url.dds import (CREATE_NODE_DESC, CREATE_PUB_TOPIC_DESC,
                           CREATE_SUB_TOPIC_DESC, DELETE_NODE_DESC,
-                          LOAD_CFG_DESC, LOAN_DESC, PUBLISH_DESC)
+                          LOAD_CFG_DESC, LOAN_DESC, PUBLISH_DESC,
+                          RETURN_LOAN_DESC)
 from yomk.log import log
 
 from .FastDDSNode import FastDDSNode
@@ -59,10 +60,12 @@ class YomkDdsHandler(YomkService):
                           PublishRequest.TYPE_NAME, PUBLISH_DESC)
         self.install_func("/loan", self.loan,
                           LoanRequest.TYPE_NAME, LOAN_DESC)
+        self.install_func("/return_loan", self.return_loan,
+                          ReturnLoanRequest.TYPE_NAME, RETURN_LOAN_DESC)
         log().tag("YomkDdsHandler::init").info(
             "install func [ /get_version /load_cfg /create_node /delete_node"
-            " /create_pub_topic /create_sub_topic /publish /loan ] to ",
-            self.get_name())
+            " /create_pub_topic /create_sub_topic /publish /loan"
+            " /return_loan ] to ", self.get_name())
         return 0
 
     def get_version(self, pkg):
@@ -272,3 +275,28 @@ class YomkDdsHandler(YomkService):
                                 f"loan [{r.msg.topic_name}] failed on node "
                                 f"[{r.msg.node_name}]")
         return Response(ResStatus.Succeeded, "ok", LoanSample(sample=sample))
+
+    def return_loan(self, pkg):
+        # 归还未发布的借出缓冲终结：载荷为 ReturnLoanRequest（sample 为 /loan
+        # 借出的样本；归还成功后指针即失效）。
+        # 校验链：载荷类型守卫（判假文案由框架 unpack 生成）→ 锁内查节点表
+        # → 未知名失败（回显与日志一致）→ 委托节点层归还（失败逐字回显）。
+        r = unpack(pkg, ReturnLoanRequest)
+        if not r:
+            return Response(ResStatus.Failed, r.error)
+        with self._node_lock:
+            node = self._nodes.get(r.msg.node_name)
+            if node is None:
+                log().tag("YomkDdsHandler::return_loan").error(
+                    "node [", r.msg.node_name, "] not exists")
+                return Response(ResStatus.Failed,
+                                f"node [{r.msg.node_name}] not exists")
+            if not node.return_loan(r.msg.topic_name, r.msg.sample):
+                log().tag("YomkDdsHandler::return_loan").error(
+                    "returnLoan [", r.msg.topic_name, "] failed on node [",
+                    r.msg.node_name, "]")
+                return Response(
+                    ResStatus.Failed,
+                    f"returnLoan [{r.msg.topic_name}] failed on node "
+                    f"[{r.msg.node_name}]")
+        return Response(ResStatus.Succeeded, "ok")

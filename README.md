@@ -123,8 +123,7 @@ dds().node("my_node").create()
 # 删除后节点名可复用）
 dds().node("my_node").remove()
 
-# 注册发布主题（类型注册 + topic 建/复用 + writer 登记；注册后即可发布，
-# loan 随后续接口计划段交付）
+# 注册发布主题（类型注册 + topic 建/复用 + writer 登记；注册后即可发布）
 from yomk.msgs.dds import DDSQosProfile
 import yomk.dds_idl.std_msgs as YomkDdsStd   # idl/std_msgs.idl 生成的类型模块
 
@@ -157,6 +156,11 @@ if sample is None:
     msg = YomkDdsStd.MString()
     msg.data("hello")
     dds().node("my_node").topic("chatter").data(msg).publish()
+
+# 归还未发布的借出缓冲（Response 终结——归还成功后样本指针即失效，
+# 不得再访问；已发布的样本不经此归还，发布即交回中间件。绑定缺归还
+# 通道时恒失败，借出恒失败场景下业务无样本可归还，判空分支已覆盖）
+dds().node("my_node").topic("chatter").sample(sample).return_loan()
 ```
 
 dds 域 builder 与框架各域同构，遵循三条 API 形态纪律：
@@ -167,9 +171,10 @@ dds 域 builder 与框架各域同构，遵循三条 API 形态纪律：
    .tcp_ds(loc).create()`、删除 `dds().node(name).remove()`、发布主题注册
    `dds().node(name).topic(t).type(tp).qos(q).create_pub()`、订阅主题注册
    `dds().node(name).topic(t).type(tp).qos(q).sub_cb(cb).create_sub()`、
-   消息发布 `dds().node(name).topic(t).data(d).publish()` 与借出发布缓冲
-   `dds().node(name).topic(t).loan()`（唯一非 Response 终结），
-   其余终结随各接口计划段逐步追加），不重复框架通用请求链路；新增业务终结
+   消息发布 `dds().node(name).topic(t).data(d).publish()`、借出发布缓冲
+   `dds().node(name).topic(t).loan()`（唯一非 Response 终结）与缓冲归还
+   `dds().node(name).topic(t)[.sample(s)].return_loan()`），
+   不重复框架通用请求链路；新增业务终结
    方法时在 `yomk/dds/builder.py` 按同风格追加。
 2. **builder 可省略**（可选件）：不提供时须在运行时域 `__init__` 或 URL 常量池
    注释中写明统一请求调用形态并说明各 URL 常量的功能作用。
@@ -317,7 +322,7 @@ data.data()           # 字段读取走 getter，返回 'hello'
 | 注册订阅主题 | `CREATE_SUB_TOPIC` (`/YomkDdsHandler/create_sub_topic`) | `CreateSubTopicRequest`：node_name、topic_name、type（消息类型实例）、callback（每收到一条消息回调一次；消息实例仅回调期间有效）、qos（`DDSQosProfile`，全哨兵默认保持 Fast DDS 底座）；`dds().node(name).topic(t).type(tp).qos(q).sub_cb(cb).create_sub()` 链式直发，callback 必填 | 成功 `msg` 为 `"ok"`（类型注册 + topic 建/复用 + reader/回调登记）；失败逐因回显（节点不存在/注册失败：未累积 type/未累积 callback（builder 侧 Invalid 拦截）/主题重名/QoS 非法组合） |
 | 发布消息 | `PUBLISH` (`/YomkDdsHandler/publish`) | `PublishRequest`：node_name、topic_name（已注册发布主题名）、data（消息实例，借用语义：同步写入，caller 保留并自行管理其生命周期）；`dds().node(name).topic(t).data(d).publish()` 链式直发 | 成功 `msg` 为 `"ok"`（同步写入经中间件序列化路径）；失败逐因回显（节点不存在/发布失败：主题未注册/数据空） |
 | 借出发布缓冲 | `LOAN` (`/YomkDdsHandler/loan`) | `LoanRequest`：node_name、topic_name；`dds().node(name).topic(t).loan()` 链式直发（唯一非 Response 终结，返回样本判空即失败判定） | 成功 `Response.data` 为 `LoanSample` 包（sample 经 /publish 发布或 /return_loan 归还）；失败 `msg` 逐因回显（节点不存在/借出失败：主题未注册）。差异告知：绑定 Fast-DDS-python 2.6.1 未暴露可用借出通道（`DataWriter.loan_sample` 的 void*& 出参在 Python 侧无可写引用类型，`discard_loan` 未暴露），loan() 恒返回 None——业务以判空分支回退普通发布路径 |
-| return_loan | — | — | 待后续接口计划段 |
+| 归还借出缓冲 | `RETURN_LOAN` (`/YomkDdsHandler/return_loan`) | `ReturnLoanRequest`：node_name、topic_name（已注册发布主题名）、sample（/loan 借出的样本）；`dds().node(name).topic(t)[.sample(s)].return_loan()` 链式直发（未累积 sample 无 builder 侧拦截，节点层失败） | 成功 `msg` 为 `"ok"`（样本交回 writer 池，指针即失效）；失败 `msg` 逐因回显（节点不存在/归还失败：主题未注册/样本空）。差异告知：绑定 Fast-DDS-python 2.6.1 未暴露 `discard_loan`，return_loan() 恒失败回显失败原因——借出恒失败场景下业务无样本可归还，判空分支已覆盖；已发布的样本不经此归还（发布即交回中间件） |
 
 节点直配差异告知：UDP discovery server 直配完整可用（发现与收发）；TCP 直配
 照推 TCPv4 locator——建点成功，但实际连通需 XML profiles 提供 TCPv4 传输

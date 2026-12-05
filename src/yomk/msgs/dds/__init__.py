@@ -14,8 +14,7 @@
 #   [x] create_sub_topic —— CreateSubTopicRequest（本文件）
 #   [x] publish —— PublishRequest（本文件）
 #   [x] loan —— LoanRequest（请求）+ LoanSample（成功响应负载）
-#   [ ] return_loan
-#       —— 载荷结构随各接口计划段逐步登记
+#   [x] return_loan —— ReturnLoanRequest（本文件）
 import enum
 import os
 
@@ -40,6 +39,7 @@ __all__ = [
     "PublishRequest",
     "LoanRequest",
     "LoanSample",
+    "ReturnLoanRequest",
 ]
 
 # 域号环境值合法上限
@@ -323,4 +323,19 @@ class LoanSample(YomkMsg):
 
     def __init__(self, sample=None):
         super().__init__()
+        self.sample = sample
+
+
+class ReturnLoanRequest(YomkMsg):
+    """return_loan 请求载荷。
+
+    sample 为待归还的借出样本（/loan 借出的 writer 池缓冲；归还成功后指针
+    即失效，不得再访问——已发布的样本不经此归还，发布即交回中间件）。
+    TYPE_NAME 由框架自动生成（yomk.msgs.ReturnLoanRequest），禁手写。
+    """
+
+    def __init__(self, node_name=None, topic_name=None, sample=None):
+        super().__init__()
+        self.node_name = node_name
+        self.topic_name = topic_name
         self.sample = sample

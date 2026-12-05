@@ -13,7 +13,8 @@
 #   [x] create_pub_topic —— CreatePubTopicRequest + DDSQosProfile（本文件）
 #   [x] create_sub_topic —— CreateSubTopicRequest（本文件）
 #   [x] publish —— PublishRequest（本文件）
-#   [ ] loan / return_loan
+#   [x] loan —— LoanRequest（请求）+ LoanSample（成功响应负载）
+#   [ ] return_loan
 #       —— 载荷结构随各接口计划段逐步登记
 import enum
 import os
@@ -37,6 +38,8 @@ __all__ = [
     "CreatePubTopicRequest",
     "CreateSubTopicRequest",
     "PublishRequest",
+    "LoanRequest",
+    "LoanSample",
 ]
 
 # 域号环境值合法上限
@@ -294,3 +297,30 @@ class PublishRequest(YomkMsg):
         self.node_name = node_name
         self.topic_name = topic_name
         self.data = data
+
+
+class LoanRequest(YomkMsg):
+    """loan 请求载荷。
+
+    TYPE_NAME 由框架自动生成（yomk.msgs.LoanRequest），禁手写。
+    """
+
+    def __init__(self, node_name=None, topic_name=None):
+        super().__init__()
+        self.node_name = node_name
+        self.topic_name = topic_name
+
+
+class LoanSample(YomkMsg):
+    """loan 成功响应负载。
+
+    sample 为借出样本（writer 池内待发缓冲；填值后经链式 data()...publish()
+    发布，每次 write 后指针即被中间件收回，须重新借出）。绑定 Fast-DDS-python
+    2.6.1 未暴露可用借出通道（DataWriter.loan_sample 的 void*& 出参在 Python
+    侧无可写引用类型，实测不可调用；discard_loan 未暴露），当前恒为 None。
+    TYPE_NAME 由框架自动生成（yomk.msgs.LoanSample），禁手写。
+    """
+
+    def __init__(self, sample=None):
+        super().__init__()
+        self.sample = sample

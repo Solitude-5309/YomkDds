@@ -20,14 +20,17 @@
 #                                —— 订阅主题注册（/create_sub_topic，callback 必填）
 #   node(name).topic(t).data(d).publish()
 #                                —— 同步发布一条消息（/publish，主题须先注册）
+#   node(name).topic(t).loan()
+#                                —— 借出发布缓冲（/loan，唯一非 Response 终结，
+#                                返回样本判空即失败判定；绑定缺借出通道恒 None）
 from yomk.msgs.server import ResStatus, Response as _Response
 from yomk.server import _facade
-from yomk.msgs import String
+from yomk.msgs import String, unpack
 from yomk.msgs.dds import (CreateNodeRequest, CreatePubTopicRequest,
-                           CreateSubTopicRequest, LoadCfgRequest,
-                           PublishRequest)
+                           CreateSubTopicRequest, LoadCfgRequest, LoanRequest,
+                           LoanSample, PublishRequest)
 from yomk.url.dds import (CREATE_NODE, CREATE_PUB_TOPIC, CREATE_SUB_TOPIC,
-                          DELETE_NODE, GET_VERSION, LOAD_CFG, PUBLISH)
+                          DELETE_NODE, GET_VERSION, LOAD_CFG, LOAN, PUBLISH)
 
 
 class XmlBuilder:
@@ -146,6 +149,19 @@ class TopicBuilder:
         req = PublishRequest(node_name=self._node_name,
                              topic_name=self._topic_name, data=self._data)
         return _facade.api_request(PUBLISH, req)
+
+    def loan(self):
+        # 借出发布缓冲终结（唯一非 Response 终结）：返回借出样本，判空即
+        # 失败判定；样本经 data()...publish() 发布，每次 write 后即被中间件
+        # 收回，须重新借出。绑定未暴露可用借出通道时（服务端借出恒失败）
+        # 恒返回 None——业务判空回退普通发布路径
+        resp = _facade.api_request(
+            LOAN, LoanRequest(node_name=self._node_name,
+                              topic_name=self._topic_name))
+        if resp.status != ResStatus.Succeeded or resp.data is None:
+            return None
+        r = unpack(resp.data, LoanSample)
+        return r.msg.sample if r else None
 
 
 class DdsBuilder:

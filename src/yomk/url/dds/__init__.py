@@ -16,7 +16,8 @@
 #   [x] CREATE_PUB_TOPIC —— 注册发布主题：CreatePubTopicRequest；data 位无负载，成功 msg
 #   [x] CREATE_SUB_TOPIC —— 注册订阅主题：CreateSubTopicRequest；data 位无负载，成功 msg
 #   [x] PUBLISH —— 发布一条消息：PublishRequest；data 位无负载，成功 msg
-#   [ ] LOAN / RETURN_LOAN —— 常量随各接口计划段逐步登记
+#   [x] LOAN —— 借出发布缓冲：LoanRequest；data 位负载 LoanSample 包，失败 msg
+#   [ ] RETURN_LOAN —— 常量随各接口计划段逐步登记
 __all__ = [
     "GET_VERSION",
     "LOAD_CFG",
@@ -31,6 +32,8 @@ __all__ = [
     "CREATE_SUB_TOPIC_DESC",
     "PUBLISH",
     "PUBLISH_DESC",
+    "LOAN",
+    "LOAN_DESC",
 ]
 
 GET_VERSION = "/YomkDdsHandler/get_version"
@@ -40,6 +43,7 @@ DELETE_NODE = "/YomkDdsHandler/delete_node"
 CREATE_PUB_TOPIC = "/YomkDdsHandler/create_pub_topic"
 CREATE_SUB_TOPIC = "/YomkDdsHandler/create_sub_topic"
 PUBLISH = "/YomkDdsHandler/publish"
+LOAN = "/YomkDdsHandler/loan"
 
 # 语义描述常量：五章节块，与上方 URL 常量一一对应（install_func 第四参引用；
 # 格式惯例见 skills/yomkserverpy-modular/reference.md「install_func / weakFunc」；
@@ -139,4 +143,20 @@ data 无负载；成功 msg。
 
 # Notes
 data 所有权不转移。失败归因：Failed=节点不存在/发布失败（含主题未注册/数据空）。
+"""
+LOAN_DESC = """
+# Overview
+从 writer 池借出发布缓冲（零拷贝免序列化；非 plain 类型或池耗尽即失败，回退普通发布路径）。
+
+# Inputs
+LoanRequest：node_name（目标节点名）、topic_name（已注册发布主题名）。
+
+# Outputs
+data 负载 LoanSample 包（sample 从池借出，caller 经 /publish 发布或 /return_loan 归还交回中间件）；失败 msg。
+
+# Behavior
+同步借出；借出样本在发布/归还前归 caller 填值。
+
+# Notes
+链式 API 侧 loan() 以返回样本判空作失败判定。绑定未暴露可用借出通道时借出恒失败，业务以判空分支回退普通发布路径。失败归因：Failed=节点不存在/借出失败（含主题未注册）。
 """

@@ -22,7 +22,10 @@ test_yomk_dds_node_lifecycle.py —— YomkDdsHandler 节点生命周期测试�
   L9  消息发布（data(d).publish()）→ 端到端同进程订阅方逐条收到、
       借用语义（write 后 caller 引用仍可读写）、未注册主题失败逐字、
       data 未累积失败逐字（无 builder 侧拦截，节点层失败）、删除节点后
-      未知名逐字。
+      未知名逐字；
+  L10 缓冲借出（loan()）→ 绑定缺借出通道恒 None（plain 主题/未注册
+      主题/删除节点后一致）、判空回退 data(d).publish() 端到端
+      （MInt32 plain 类型订阅方逐条收到）。
 
 真 DDS 说明：本测试创建真实 participant（域 0，含 CLIENT 模式直配），
 资源随进程退出由 server().shutdown() 统一回收；L5 显式 teardown、L6 端点
@@ -372,6 +375,75 @@ def main():
             YomkDdsStd.MString()).publish()
         check("L9 删除后未知名逐字", rp.status == ResStatus.Failed
               and rp.msg == "node [pub2_node] not exists", repr(rp.msg))
+
+        # ---- L10：缓冲借出（真 DDS；绑定缺借出通道 → 判空回退普通发布）----
+        r31 = dds().node("loan_node").domain(0).create()
+        check("L10 建点 Succeeded/ok",
+              r31.status == ResStatus.Succeeded and r31.msg == "ok", str(r31))
+        r32 = dds().node("loan_node").topic("loan_t").type(
+            YomkDdsStd.MInt32PubSubType()).create_pub()
+        check("L10 注册发布主题 Succeeded/ok",
+              r32.status == ResStatus.Succeeded and r32.msg == "ok", str(r32))
+
+        # plain 类型主题借出：绑定缺借出通道（loan_sample 的 void*& 出参
+        # 无可写引用类型、discard_loan 未暴露）——恒 None，业务判空回退
+        s = dds().node("loan_node").topic("loan_t").loan()
+        check("L10 借出判空（绑定缺通道恒 None）", s is None, repr(s))
+
+        # 判空回退分支：data(d).publish() 端到端（MInt32 plain 类型）
+        got10 = []
+        factory = fastdds.DomainParticipantFactory.get_instance()
+        sp = factory.create_participant(0, fastdds.DomainParticipantQos())
+        spts = fastdds.TypeSupport(YomkDdsStd.MInt32PubSubType())
+        sp.register_type(spts)
+        st = sp.create_topic("loan_t", YomkDdsStd.MInt32PubSubType().get_name(),
+                             fastdds.TopicQos())
+
+        class IntListener(fastdds.DataReaderListener):
+            def __init__(self, buf, cb):
+                super().__init__()
+                self._buf = buf
+                self._cb = cb
+
+            def on_data_available(self, reader):
+                info = fastdds.SampleInfo()
+                while fastdds.RETCODE_OK == reader.take_next_sample(
+                        self._buf, info):
+                    if (info.valid_data
+                            and info.instance_state
+                            == fastdds.ALIVE_INSTANCE_STATE):
+                        self._cb(self._buf)
+
+        ibuf = YomkDdsStd.MInt32()
+        il = IntListener(ibuf, lambda d: got10.append(d.data()))
+        ir = sp.create_subscriber(fastdds.SubscriberQos()).create_datareader(
+            st, fastdds.DataReaderQos(), il)
+        try:
+            import time
+            time.sleep(1.0)   # 等发现匹配
+            send_ok = True
+            for v in (1, 2, 3):
+                m = YomkDdsStd.MInt32()
+                m.data(v)
+                rp = dds().node("loan_node").topic("loan_t").data(m).publish()
+                if not (rp.status == ResStatus.Succeeded and rp.msg == "ok"):
+                    send_ok = False
+            check("L10 回退路径逐条发布 Succeeded/ok", send_ok, str(rp))
+            deadline = time.time() + 5.0
+            while len(got10) < 3 and time.time() < deadline:
+                time.sleep(0.1)
+        finally:
+            sp.delete_contained_entities()
+            factory.delete_participant(sp)
+        check("L10 回退路径端到端逐条收到", got10 == [1, 2, 3], str(got10))
+
+        rp = dds().node("loan_node").topic("loan_x").loan()
+        check("L10 未注册主题借出 None", rp is None, repr(rp))
+        rp = dds().node("loan_node").remove()
+        check("L10 删除节点 Succeeded/ok",
+              rp.status == ResStatus.Succeeded and rp.msg == "ok", str(rp))
+        rp = dds().node("loan_node").topic("loan_t").loan()
+        check("L10 删除后借出 None", rp is None, repr(rp))
 
         if FAILURES:
             print(f"\n共 {len(FAILURES)} 个用例失败: {FAILURES}")

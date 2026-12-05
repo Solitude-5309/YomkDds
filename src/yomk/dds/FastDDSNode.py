@@ -1,7 +1,8 @@
 # FastDDS 节点层。
 # FastDDSNode 由 YomkDdsHandler 持有（每个 node_name 一个实例）；范围：建点与
 # 清理 + 发布/订阅主题注册（create_pub_topic / create_sub_topic）+ 消息发布
-# （publish）——loan 随后续端点逐步补齐。
+# （publish）+ 借出发布缓冲（loan，绑定缺借出通道恒失败）——return_loan
+# 随后续端点逐步补齐。
 # 纪律：
 #   1. import fastdds 延迟到函数内——保持 yomk.dds 导入链不加载绑定（get_version 等
 #      纯查询路径零开销，服务层测试不触碰绑定）；
@@ -285,6 +286,23 @@ class FastDDSNode:
             return False
         import fastdds  # 延迟加载：见文件头纪律 1
         return info["writer"].write(data) == fastdds.RETCODE_OK
+
+    def loan(self, topic_name):
+        """借出发布缓冲：返回池内待发样本，None = 失败。
+
+        差异告知：绑定 Fast-DDS-python 2.6.1 未暴露可用借出通道
+        （DataWriter.loan_sample 的 void*& 出参在 Python 侧无可写引用
+        类型——SwigPyObject/ctypes 实测均 TypeError/ValueError；
+        discard_loan 未暴露），借出恒失败返回 None——业务以判空分支
+        回退普通发布路径（data()...publish()），与公共行为失败分支
+        语义一致。主题未注册/writer 空同样返回 None；由 handler 级锁
+        串行调用（文件头纪律 2），节点内不另加锁。
+        """
+        info = self._pub_topics.get(topic_name)
+        if info is None or info["writer"] is None:
+            return None
+        # 绑定缺借出通道（见 docstring），借出恒失败
+        return None
 
     def _get_or_create_topic(self, topic_name, type_name):
         # topic 共享表：同名同类型复用；同名异类型拒绝（None）。

@@ -18,7 +18,11 @@ test_yomk_dds_node_lifecycle.py —— YomkDdsHandler 节点生命周期测试�
       主题重名拒绝、未累积 type 失败逐字、teardown 清表；
   L8  订阅主题注册（sub_cb(cb).create_sub()）→ 同进程发布方注入逐条回调
       收到、reader 登记与 QoS 读回、主题重名拒绝、未累积 type 失败逐字、
-      未累积 callback Invalid 逐字（builder 侧拦截）、teardown 清表。
+      未累积 callback Invalid 逐字（builder 侧拦截）、teardown 清表；
+  L9  消息发布（data(d).publish()）→ 端到端同进程订阅方逐条收到、
+      借用语义（write 后 caller 引用仍可读写）、未注册主题失败逐字、
+      data 未累积失败逐字（无 builder 侧拦截，节点层失败）、删除节点后
+      未知名逐字。
 
 真 DDS 说明：本测试创建真实 participant（域 0，含 CLIENT 模式直配），
 资源随进程退出由 server().shutdown() 统一回收；L5 显式 teardown、L6 端点
@@ -286,6 +290,88 @@ def main():
               and sub_node.participant_ is None,
               f"{sub_node._sub_topics}, {sub_node._topics}, "
               f"{sub_node.participant_}")
+
+        # ---- L9：消息发布（真 DDS，端到端收发）----
+        r24 = dds().node("pub2_node").domain(0).create()
+        check("L9 建点 Succeeded/ok",
+              r24.status == ResStatus.Succeeded and r24.msg == "ok", str(r24))
+        r25 = dds().node("pub2_node").topic("pub_t").type(
+            YomkDdsStd.MStringPubSubType()).create_pub()
+        check("L9 注册发布主题 Succeeded/ok",
+              r25.status == ResStatus.Succeeded and r25.msg == "ok", str(r25))
+
+        # 同进程独立订阅方接收（域 0 默认发现互通）
+        got9 = []
+        factory = fastdds.DomainParticipantFactory.get_instance()
+        sp = factory.create_participant(0, fastdds.DomainParticipantQos())
+        spts = fastdds.TypeSupport(YomkDdsStd.MStringPubSubType())
+        sp.register_type(spts)
+        st = sp.create_topic("pub_t", YomkDdsStd.MStringPubSubType().get_name(),
+                             fastdds.TopicQos())
+
+        class SubListener9(fastdds.DataReaderListener):
+            def __init__(self, buf, cb):
+                super().__init__()
+                self._buf = buf
+                self._cb = cb
+
+            def on_data_available(self, reader):
+                info = fastdds.SampleInfo()
+                while fastdds.RETCODE_OK == reader.take_next_sample(
+                        self._buf, info):
+                    if (info.valid_data
+                            and info.instance_state
+                            == fastdds.ALIVE_INSTANCE_STATE):
+                        self._cb(self._buf)
+
+        sbuf = YomkDdsStd.MString()
+        sl = SubListener9(sbuf, lambda d: got9.append(d.data()))
+        sr = sp.create_subscriber(fastdds.SubscriberQos()).create_datareader(
+            st, fastdds.DataReaderQos(), sl)
+        try:
+            import time
+            time.sleep(1.0)   # 等发现匹配
+            send_ok = True
+            for s in ("n0", "n1", "n2"):
+                m = YomkDdsStd.MString()
+                m.data(s)
+                rp = dds().node("pub2_node").topic("pub_t").data(m).publish()
+                if not (rp.status == ResStatus.Succeeded and rp.msg == "ok"):
+                    send_ok = False
+            check("L9 逐条发布 Succeeded/ok", send_ok, str(rp))
+            # 借用语义：同步写入，write 返回后 caller 引用仍可读写
+            m_b = YomkDdsStd.MString()
+            m_b.data("borrow")
+            rp = dds().node("pub2_node").topic("pub_t").data(m_b).publish()
+            check("L9 借用条发布 Succeeded/ok",
+                  rp.status == ResStatus.Succeeded and rp.msg == "ok", str(rp))
+            check("L9 借用语义（write 后 caller 引用仍可读写）",
+                  m_b.data() == "borrow", repr(m_b.data()))
+            deadline = time.time() + 5.0
+            while len(got9) < 4 and time.time() < deadline:
+                time.sleep(0.1)
+        finally:
+            sp.delete_contained_entities()
+            factory.delete_participant(sp)
+        check("L9 端到端逐条收到", got9 == ["n0", "n1", "n2", "borrow"],
+              str(got9))
+
+        rp = dds().node("pub2_node").topic("pub_x").data(
+            YomkDdsStd.MString()).publish()
+        check("L9 未注册主题逐字", rp.status == ResStatus.Failed
+              and rp.msg == "publish [pub_x] failed on node [pub2_node]",
+              repr(rp.msg))
+        rp = dds().node("pub2_node").topic("pub_t").publish()
+        check("L9 data 未累积逐字", rp.status == ResStatus.Failed
+              and rp.msg == "publish [pub_t] failed on node [pub2_node]",
+              repr(rp.msg))
+        rp = dds().node("pub2_node").remove()
+        check("L9 删除节点 Succeeded/ok",
+              rp.status == ResStatus.Succeeded and rp.msg == "ok", str(rp))
+        rp = dds().node("pub2_node").topic("pub_t").data(
+            YomkDdsStd.MString()).publish()
+        check("L9 删除后未知名逐字", rp.status == ResStatus.Failed
+              and rp.msg == "node [pub2_node] not exists", repr(rp.msg))
 
         if FAILURES:
             print(f"\n共 {len(FAILURES)} 个用例失败: {FAILURES}")

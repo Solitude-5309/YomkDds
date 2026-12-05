@@ -15,7 +15,8 @@
 #   [x] DELETE_NODE —— 按名称删除节点：String 包（节点名在 value 字段）；data 位无负载，成功 msg
 #   [x] CREATE_PUB_TOPIC —— 注册发布主题：CreatePubTopicRequest；data 位无负载，成功 msg
 #   [x] CREATE_SUB_TOPIC —— 注册订阅主题：CreateSubTopicRequest；data 位无负载，成功 msg
-#   [ ] PUBLISH / LOAN / RETURN_LOAN —— 常量随各接口计划段逐步登记
+#   [x] PUBLISH —— 发布一条消息：PublishRequest；data 位无负载，成功 msg
+#   [ ] LOAN / RETURN_LOAN —— 常量随各接口计划段逐步登记
 __all__ = [
     "GET_VERSION",
     "LOAD_CFG",
@@ -28,6 +29,8 @@ __all__ = [
     "CREATE_PUB_TOPIC_DESC",
     "CREATE_SUB_TOPIC",
     "CREATE_SUB_TOPIC_DESC",
+    "PUBLISH",
+    "PUBLISH_DESC",
 ]
 
 GET_VERSION = "/YomkDdsHandler/get_version"
@@ -36,6 +39,7 @@ CREATE_NODE = "/YomkDdsHandler/create_node"
 DELETE_NODE = "/YomkDdsHandler/delete_node"
 CREATE_PUB_TOPIC = "/YomkDdsHandler/create_pub_topic"
 CREATE_SUB_TOPIC = "/YomkDdsHandler/create_sub_topic"
+PUBLISH = "/YomkDdsHandler/publish"
 
 # 语义描述常量：五章节块，与上方 URL 常量一一对应（install_func 第四参引用；
 # 格式惯例见 skills/yomkserverpy-modular/reference.md「install_func / weakFunc」；
@@ -119,4 +123,20 @@ data 无负载；成功 msg。
 
 # Notes
 回调生命周期由节点管理，节点删除时随订阅一并清理。失败归因：Failed=节点不存在/注册失败（含未累积 type/未累积 callback/主题重名/QoS 非法组合）。
+"""
+PUBLISH_DESC = """
+# Overview
+经节点同步发布一条消息。
+
+# Inputs
+PublishRequest：node_name（目标节点名）、topic_name（已注册发布主题名）、data（消息实例，借用语义：同步写入，caller 保留并自行管理其生命周期）。
+
+# Outputs
+data 无负载；成功 msg。
+
+# Behavior
+同步发布（经中间件序列化路径；零拷贝路径见 /loan）。主题须先经 create_pub_topic 注册。
+
+# Notes
+data 所有权不转移。失败归因：Failed=节点不存在/发布失败（含主题未注册/数据空）。
 """

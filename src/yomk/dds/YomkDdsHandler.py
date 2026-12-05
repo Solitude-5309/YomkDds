@@ -10,17 +10,19 @@
 #   [x] /delete_node   —— 节点删除（锁内查表 + teardown 释放 + 移除登记）
 #   [x] /create_pub_topic —— 发布主题注册（锁内查表 + 委托节点层建 writer）
 #   [x] /create_sub_topic —— 订阅主题注册（锁内查表 + 委托节点层建 reader/回调）
-#   [ ] /publish /loan /return_loan —— 待后续接口计划段
+#   [x] /publish —— 同步发布一条消息（锁内查表 + 委托节点层 write）
+#   [ ] /loan /return_loan —— 待后续接口计划段
 import threading
 
 from yomk.server import YomkService
 from yomk.msgs.server import ResStatus, Response
 from yomk.msgs import String, unpack
 from yomk.msgs.dds import (CreateNodeRequest, CreatePubTopicRequest,
-                           CreateSubTopicRequest, LoadCfgRequest)
+                           CreateSubTopicRequest, LoadCfgRequest,
+                           PublishRequest)
 from yomk.url.dds import (CREATE_NODE_DESC, CREATE_PUB_TOPIC_DESC,
                           CREATE_SUB_TOPIC_DESC, DELETE_NODE_DESC,
-                          LOAD_CFG_DESC)
+                          LOAD_CFG_DESC, PUBLISH_DESC)
 from yomk.log import log
 
 from .FastDDSNode import FastDDSNode
@@ -52,9 +54,12 @@ class YomkDdsHandler(YomkService):
                           CreatePubTopicRequest.TYPE_NAME, CREATE_PUB_TOPIC_DESC)
         self.install_func("/create_sub_topic", self.create_sub_topic,
                           CreateSubTopicRequest.TYPE_NAME, CREATE_SUB_TOPIC_DESC)
+        self.install_func("/publish", self.publish,
+                          PublishRequest.TYPE_NAME, PUBLISH_DESC)
         log().tag("YomkDdsHandler::init").info(
             "install func [ /get_version /load_cfg /create_node /delete_node"
-            " /create_pub_topic /create_sub_topic ] to ", self.get_name())
+            " /create_pub_topic /create_sub_topic /publish ] to ",
+            self.get_name())
         return 0
 
     def get_version(self, pkg):
@@ -211,5 +216,30 @@ class YomkDdsHandler(YomkService):
                 return Response(
                     ResStatus.Failed,
                     f"createSubTopic [{r.msg.topic_name}] failed on node "
+                    f"[{r.msg.node_name}]")
+        return Response(ResStatus.Succeeded, "ok")
+
+    def publish(self, pkg):
+        # 同步发布终结：载荷为 PublishRequest（data 为消息实例，借用语义：
+        # 同步写入，caller 保留并自行管理其生命周期）。
+        # 校验链：载荷类型守卫（判假文案由框架 unpack 生成）→ 锁内查节点表
+        # → 未知名失败（回显与日志一致）→ 委托节点层发布（失败逐字回显）。
+        r = unpack(pkg, PublishRequest)
+        if not r:
+            return Response(ResStatus.Failed, r.error)
+        with self._node_lock:
+            node = self._nodes.get(r.msg.node_name)
+            if node is None:
+                log().tag("YomkDdsHandler::publish").error(
+                    "node [", r.msg.node_name, "] not exists")
+                return Response(ResStatus.Failed,
+                                f"node [{r.msg.node_name}] not exists")
+            if not node.publish(r.msg.topic_name, r.msg.data):
+                log().tag("YomkDdsHandler::publish").error(
+                    "publish [", r.msg.topic_name, "] failed on node [",
+                    r.msg.node_name, "]")
+                return Response(
+                    ResStatus.Failed,
+                    f"publish [{r.msg.topic_name}] failed on node "
                     f"[{r.msg.node_name}]")
         return Response(ResStatus.Succeeded, "ok")

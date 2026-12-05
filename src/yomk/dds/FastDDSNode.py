@@ -1,7 +1,7 @@
 # FastDDS 节点层。
 # FastDDSNode 由 YomkDdsHandler 持有（每个 node_name 一个实例）；范围：建点与
-# 清理 + 发布/订阅主题注册（create_pub_topic / create_sub_topic）——
-# publish/loan 随后续端点逐步补齐。
+# 清理 + 发布/订阅主题注册（create_pub_topic / create_sub_topic）+ 消息发布
+# （publish）——loan 随后续端点逐步补齐。
 # 纪律：
 #   1. import fastdds 延迟到函数内——保持 yomk.dds 导入链不加载绑定（get_version 等
 #      纯查询路径零开销，服务层测试不触碰绑定）；
@@ -271,6 +271,20 @@ class FastDDSNode:
         self._sub_topics[topic_name] = {"type": ts, "reader": reader,
                                         "data": data, "listener": listener}
         return True
+
+    def publish(self, topic_name, data) -> bool:
+        """向已注册发布主题同步发布一条消息。
+
+        返回 True = write 成功；False = 失败（主题未注册/writer 空/数据空，
+        含未建点——登记表空自然失败）。data 为消息实例（借用语义：同步
+        写入，caller 保留引用，write 返回后 caller 自行管理其生命周期）；
+        由 handler 级锁串行调用（文件头纪律 2），节点内不另加锁。
+        """
+        info = self._pub_topics.get(topic_name)
+        if info is None or info["writer"] is None or data is None:
+            return False
+        import fastdds  # 延迟加载：见文件头纪律 1
+        return info["writer"].write(data) == fastdds.RETCODE_OK
 
     def _get_or_create_topic(self, topic_name, type_name):
         # topic 共享表：同名同类型复用；同名异类型拒绝（None）。

@@ -18,13 +18,16 @@
 #                                —— 发布主题注册（/create_pub_topic，TopicBuilder 链式累积器）
 #   node(name).topic(t)[.type(tp)][.qos(q)].sub_cb(cb).create_sub()
 #                                —— 订阅主题注册（/create_sub_topic，callback 必填）
+#   node(name).topic(t).data(d).publish()
+#                                —— 同步发布一条消息（/publish，主题须先注册）
 from yomk.msgs.server import ResStatus, Response as _Response
 from yomk.server import _facade
 from yomk.msgs import String
 from yomk.msgs.dds import (CreateNodeRequest, CreatePubTopicRequest,
-                           CreateSubTopicRequest, LoadCfgRequest)
+                           CreateSubTopicRequest, LoadCfgRequest,
+                           PublishRequest)
 from yomk.url.dds import (CREATE_NODE, CREATE_PUB_TOPIC, CREATE_SUB_TOPIC,
-                          DELETE_NODE, GET_VERSION, LOAD_CFG)
+                          DELETE_NODE, GET_VERSION, LOAD_CFG, PUBLISH)
 
 
 class XmlBuilder:
@@ -92,6 +95,7 @@ class TopicBuilder:
         self._type = None        # 消息类型实例（XxxPubSubType()）；None = 未累积
         self._qos = None         # DDSQosProfile；None = 全哨兵（构造期缺省）
         self._callback = None    # 订阅回调；None = 未累积（create_sub 必填）
+        self._data = None        # 待发送消息实例；None = 未累积（节点层失败）
 
     def type(self, t):
         # 累积消息类型实例（XxxPubSubType()）：服务端持有引用，成败与否
@@ -129,6 +133,19 @@ class TopicBuilder:
                                     type=self._type, callback=self._callback,
                                     qos=self._qos)
         return _facade.api_request(CREATE_SUB_TOPIC, req)
+
+    def data(self, d):
+        # 累积待发送消息实例（借用语义：publish 同步写入，caller 保留引用，
+        # write 返回后 caller 自行管理其生命周期）
+        self._data = d
+        return self
+
+    def publish(self):
+        # 发布终结：向已注册发布主题同步发送一条消息；未累积 data 不做
+        # builder 侧拦截（对齐公共行为），由节点层失败逐字回显
+        req = PublishRequest(node_name=self._node_name,
+                             topic_name=self._topic_name, data=self._data)
+        return _facade.api_request(PUBLISH, req)
 
 
 class DdsBuilder:

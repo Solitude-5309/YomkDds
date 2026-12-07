@@ -7,6 +7,30 @@
 命名总则：域 `dds`、公开入口 `dds()`、URL 常量归 `yomk.url.dds`
 且不带 dds 前缀。
 
+## 文档
+
+完整文档位于 [docs/](docs/README.md)（文档中心：体系说明 + 总导航），分两大册：
+
+| 册 | 入口 | 内容 |
+|---|---|---|
+| 功能文档 | [docs/features/README.md](docs/features/README.md) | YomkDds 提供哪些功能：能力清单、参数约束、错误与边界行为 |
+| 用户使用手册 | [docs/manual/README.md](docs/manual/README.md) | 手把手教程：环境搭建、快速开始、进阶主题、环境变量参考 |
+
+全部小文档索引：
+
+| 功能文档（features/） | 用户使用手册（manual/） |
+|---|---|
+| [核心通信](docs/features/core-communication.md) | [环境搭建与编译安装](docs/manual/setup-and-build.md) |
+| [Loan 借出零拷贝](docs/features/loan-zero-copy.md) | [安装 IDL 自定义类型](docs/manual/idl-type-install.md) |
+| [QoS 配置](docs/features/qos-profiles.md) | [快速开始](docs/manual/quick-start.md) |
+| [发现服务器](docs/features/discovery-server.md) | [发布订阅进阶教程](docs/manual/pub-sub-tutorial.md) |
+| [XML profiles 配置](docs/features/xml-profiles.md) | [Loan 零拷贝教程](docs/manual/loan-tutorial.md) |
+| [ROS2 互通](docs/features/ros2-interop.md) | [QoS 配置教程](docs/manual/qos-tutorial.md) |
+| | [发现服务器与跨域互通教程](docs/manual/discovery-server-tutorial.md) |
+| | [XML profiles 配置教程](docs/manual/xml-profiles-tutorial.md) |
+| | [ROS2 互通教程](docs/manual/ros2-interop-tutorial.md) |
+| | [环境变量与公共配置参考](docs/manual/env-vars-reference.md) |
+
 ## 目录结构
 
 ```text
@@ -29,12 +53,21 @@ YomkDdsPython/                  # 扩展仓库根
 │       └── py.typed
 ├── cmake/                      # CMake 模块
 │   └── YomkServerPyVersionCheck.cmake  # 框架版本下限校验
-├── test/run_tests.sh           # 全量测试运行器（与 YomkServerPy run_tests.sh 同构）
-├── test/yomk_dds_handler/      # 核心通信服务层测试
-│   ├── test_yomk_dds_handler.py            #   T1/T2/T4：/get_version + /create_node 守卫链 + env 缺省矩阵（DDS-free）
-│   └── test_yomk_dds_node_lifecycle.py     #   L1-L5：两形态建点/重名/失败回滚/UDP 直配/teardown（真 DDS）
+├── docs/                       # 权威文档库（双册制：功能文档 features/ + 用户使用手册 manual/，入口 docs/README.md）
+├── examples/                   # 可执行示例（随库装入 <前缀>/bin，运行方式见各文件头注释）
+│   ├── example_yomk_dds_topic.py / example_yomk_dds_topic_loan.py   # 同进程闭环 / loan 判空回退对照
+│   ├── example_yomk_dds_pub.py / example_yomk_dds_sub.py            # 最小发布端 / 订阅端（跨进程配对）
+│   ├── example_ros2_interop_pub.py / example_ros2_interop_sub.py    # ROS2 互通两端
+│   └── example_discover_server_pub.py / example_discover_server_sub.py  # 发现服务器直配两端（域 100/200 跨域）
+├── test/run_tests.sh           # 全量测试运行器（与 YomkServerPy run_tests.sh 同构，登记清单见 TESTS 数组）
+├── test/run_ros2_interop.sh    # ROS2 真机互通手动回归脚本（常规回归树不含，需 ROS2 环境）
+├── test/yomk_dds_handler/      # 核心通信服务层测试（共 10 项：契约/生命周期/主题/类型/loan/改名互通/并发/压力）
+│   ├── test_yomk_dds_handler_contract.py   #   服务守卫链 + env 缺省矩阵 + 内省（DDS-free）
+│   ├── test_yomk_dds_node_lifecycle.py     #   建点/回滚/teardown/直配/XML/spawn 连通（真 DDS）
+│   └── test_yomk_dds_topic.py              #   主题端点注册守卫/端到端/类型冲突/QoS 匹配读回（真 DDS）
 ├── test/fastdds/               # fastdds 绑定基础测试
 │   └── test_fastdds.py             #   发布者/订阅者互通（msg 类型）+ 安装树导入来源校验
+├── test/ros2_interop/          # ROS2 真机互通判定程序（run_ros2_interop.sh 消费）
 ├── thirdparty/                 # 第三方预编译安装树（随库安装）
 │   ├── Fast-DDS-3.6.1/install      #   Fast-DDS C++ 库（libfastdds/libfastcdr 等动态库）
 │   ├── Fast-DDS-python-2.6.1/install #   fastdds Python 绑定模块（SWIG，落 site-packages/fastdds）
@@ -44,7 +77,8 @@ YomkDdsPython/                  # 扩展仓库根
 ├── CMakeLists.txt              # 安装规则 + 版本注入（单一来源 project(VERSION)）+ 命名空间守卫 + 框架就位校验
 ├── build_ubuntu.sh             # 一键安装脚本（参考 YomkServerPy，交互输入安装前缀）
 ├── scripts/
-│   └── yomkdds_build_idl.sh    # IDL 类型一键 生成/编译/安装（loan 支持，随库装入 <前缀>/bin，装 yomk/dds_idl/ 类型域）
+│   ├── yomkdds_build_idl.sh    # IDL 类型一键 生成/编译/安装（loan 支持，随库装入 <前缀>/bin，装 yomk/dds_idl/ 类型域）
+│   └── yomkdds_launch_discover_server.sh  # 发现服务器启动脚本（UDP/TCP，随库装入 <前缀>/bin）
 └── README.md
 ```
 
@@ -85,7 +119,7 @@ server().srv(YomkDdsHandler).create()   # 显式注册后 /YomkDdsHandler/* 才�
 
 ```bash
 cmake -S . -B build -DCMAKE_INSTALL_PREFIX=/opt/yomk
-sudo cmake --install build   # 安装期校验框架就位（import 冒烟以普通用户身份运行 test/yomk_dds_handler/test_yomk_dds_handler.py 即可）
+sudo cmake --install build   # 安装期校验框架就位（安装后冒烟：python3 -c "import fastdds, yomk.dds"，普通用户身份）
 ```
 
 安装后可用：
@@ -326,10 +360,10 @@ data.data()           # 字段读取走 getter，返回 'hello'
 
 节点直配差异告知：UDP discovery server 直配完整可用（发现与收发）；TCP 直配
 照推 TCPv4 locator——建点成功，但实际连通需 XML profiles 提供 TCPv4 传输
-（`load_cfg` 端点装载后生效，随后续接口计划段交付）或绑定侧提供 TCPv4 传输
-描述符。未直配时经组播自动发现（同域可达）。
+（经 `load_cfg` 端点装载后生效，见 [xml-profiles 配置](docs/features/xml-profiles.md)）
+或绑定侧提供 TCPv4 传输描述符。未直配时经组播自动发现（同域可达）。
 
-XML profiles 差异告知：`load_cfg` 已完成文件解析校验与 raw 串缓存（再次成功
-调用整体替换缓存），但建点侧的 XML QoS 三级提取链（按节点名 profile → 默认档 →
-全落空重置 DEFAULT 底座）随后续接口计划段接线——现阶段 `load_cfg` 成功仅证明
-文件可解析，profiles 尚不实际作用于建点 QoS。
+XML profiles 配置：`load_cfg` 完成文件解析校验与 raw 串缓存（再次成功调用整体
+替换缓存）；建点时按 XML QoS 三级提取链（按节点名 profile → 默认档兜底 → 全落空
+重置 DEFAULT 底座）对新建节点打底，与直配的叠加优先级为直配 > XML > 默认。
+`load_cfg` 须在建点前调用；详见 [XML profiles 配置](docs/features/xml-profiles.md)。

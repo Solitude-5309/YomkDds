@@ -38,6 +38,7 @@ flowchart TD
         MA --> M11["bag-handbook.md<br>Bag 录制回放手册"]
         MA --> M12["env-vars-reference.md<br>环境变量参考"]
         MA --> M13["idl-type-install.md<br>安装 IDL 自定义类型"]
+        MA --> M14["thirdparty-rebuild.md<br>第三方库源码重建"]
     end
 
     A --> F

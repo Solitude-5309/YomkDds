@@ -154,5 +154,6 @@ ExampleYomkDdsTopic
 
 ## 延伸阅读
 
+- [thirdparty-rebuild.md](./thirdparty-rebuild.md)——用指定 GCC 版本从官方压缩包重建 thirdparty 三件套（换编译器/换版本/离线重建）
 - [quick-start.md](./quick-start.md)——安装完成后 5 分钟跑通第一个发布订阅程序
 - [返回手册入口](./README.md)——查看完整学习路径与场景导航

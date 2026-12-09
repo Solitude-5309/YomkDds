@@ -13,6 +13,20 @@ install(DIRECTORY thirdparty/Fast-DDS-Gen-4.3.0/             DESTINATION .)
 安装后无需手动 export LD_LIBRARY_PATH：/opt/yomk/lib 已注册到 ldconfig
 （/etc/ld.so.conf.d/yomk.conf）。
 
+## 从源码重建本目录（scripts/build_fastdds_3.6.1.sh）
+
+thirdparty 下的三件套支持从官方发布压缩包整体重建，支持指定 GCC 版本：
+
+```bash
+./scripts/build_fastdds_3.6.1.sh --gcc 11 -d tmp/source_code -o tmp/thirdparty
+```
+
+- 源码目录放 6 个官方发布压缩包（Fast-DDS / Fast-CDR / foonathan_memory_vendor /
+  Fast-DDS-python / Fast-DDS-Gen / IDL-Parser），压缩包名与解压目录名一一对应；
+- 版本号从压缩包文件名自动探测，多版本并存取最高；换版本只需放新压缩包；
+- 产物布局与本目录逐目录一致，自检通过后可整体替换本目录；
+- 完整步骤、参数表、排障见 [第三方库源码重建](../docs/manual/thirdparty-rebuild.md)。
+
 ## linux下 Fast-DDS-3.6.1 C++使用方法
 
 ### 编译示例（thirdparty/Fast-DDS-3.6.1/test/hello_world）

@@ -1,6 +1,9 @@
 # This file is used to ignore files which are generated
 # ----------------------------------------------------------------------------
 build*/
+# in-source configure 残留（CMake 产物应只在 build 目录中）
+CMakeFiles/
+CMakeCache.txt
 bin/
 compile_commands.json
 .vscode/

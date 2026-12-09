@@ -31,6 +31,7 @@
 | | [yomkdds 发布与内省手册](docs/manual/cli-publish-handbook.md) |
 | | [Bag 录制回放手册](docs/manual/bag-handbook.md) |
 | | [环境变量与公共配置参考](docs/manual/env-vars-reference.md) |
+| | [第三方库源码重建](docs/manual/thirdparty-rebuild.md) |
 
 ## 2 核心特性
 

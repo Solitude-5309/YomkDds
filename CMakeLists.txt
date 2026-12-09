@@ -5,7 +5,25 @@ include(cmake/AbiInfo.cmake)
 # YomkServer 版本检测模块：find_package(YomkServer) 之后调用 yomk_server_version_check()
 include(cmake/YomkServerVersionCheck.cmake)
 
-project(YomkDds VERSION 2.8.10 LANGUAGES CXX)
+project(YomkDds VERSION 2.8.11 LANGUAGES CXX)
+
+# 依赖解析环境净化（防 ROS 泄漏）：
+# - 机器装有 ROS（/opt/ros/humble/bin 在 PATH 中，CMake 会从 PATH 推导前缀），
+#   旧版 fastcdr 1.x / foonathan_memory 可能抢先命中，与安装态 fastdds 3.x 的
+#   fastcdr 2.x 混载导致运行期崩溃；
+# - 关闭 CMake 用户/系统包注册表，屏蔽 /opt/ros 前缀；
+# - thirdparty 安装树（Fast-DDS 自带 fastcdr/foonathan）优先，缺失时兜底
+#   YOMK_PREFIX_PATH 安装态（fastcdr/foonathan 与 fastdds 同树，保证单版本）
+set(CMAKE_FIND_USE_PACKAGE_REGISTRY OFF)
+set(CMAKE_FIND_USE_SYSTEM_PACKAGE_REGISTRY OFF)
+file(GLOB _ROS_PREFIXES LIST_DIRECTORIES true "/opt/ros/*")
+if(_ROS_PREFIXES)
+    set(CMAKE_IGNORE_PREFIX_PATH ${_ROS_PREFIXES})
+endif()
+unset(_ROS_PREFIXES)
+if(DEFINED ENV{YOMK_PREFIX_PATH})
+    list(PREPEND CMAKE_PREFIX_PATH "$ENV{YOMK_PREFIX_PATH}")
+endif()
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -33,9 +51,8 @@ link_directories(${YomkServer_LIB_DIR})
 
 # Set third-party directory
 set(THIRD_PARTY_DIR "${CMAKE_CURRENT_LIST_DIR}/thirdparty")
-set(CMAKE_PREFIX_PATH
-  "${THIRD_PARTY_DIR}/Fast-DDS-3.6.1/install"
-)
+# PREPEND 保留上面的 YOMK_PREFIX_PATH 兜底（thirdparty 缺失时依赖安装态）
+list(PREPEND CMAKE_PREFIX_PATH "${THIRD_PARTY_DIR}/Fast-DDS-3.6.1/install")
 find_package(fastdds 3 REQUIRED)
 
 include_directories(${CMAKE_CURRENT_SOURCE_DIR}/include/dds)

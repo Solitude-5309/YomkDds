@@ -22,6 +22,7 @@ flowchart LR
     E --> E1["cli-observe-handbook<br>观察域内状态"]
     E --> E2["cli-publish-handbook<br>手工发布与类型内省"]
     E --> E3["bag-handbook<br>录制/回放/转换"]
+    E --> E4["thirdparty-rebuild<br>第三方库源码重建"]
     E3 --> F["env-vars-reference<br>环境变量参考（随查随用）"]
 ```
 
@@ -43,6 +44,7 @@ flowchart LR
 | 看看域里现在有什么（主题/节点/频率观察） | [cli-observe-handbook.md](./cli-observe-handbook.md) |
 | 不写代码就发一条消息、查看消息结构 | [cli-publish-handbook.md](./cli-publish-handbook.md) |
 | 把数据录制下来，再回放/裁剪/合并 | [bag-handbook.md](./bag-handbook.md) |
+| 用指定 GCC 版本从源码重建 thirdparty 三件套 | [thirdparty-rebuild.md](./thirdparty-rebuild.md) |
 | 查环境变量（域号、发现服务器、收敛次数等） | [env-vars-reference.md](./env-vars-reference.md) |
 
 ## 三、文档清单
@@ -61,4 +63,5 @@ flowchart LR
 | [cli-observe-handbook.md](./cli-observe-handbook.md) | topic print/list/info/type/find/hz、node list/info | 工具 |
 | [cli-publish-handbook.md](./cli-publish-handbook.md) | topic pub 全形态、interface show/list | 工具 |
 | [bag-handbook.md](./bag-handbook.md) | bag record/info/play/convert/reindex 端到端 | 工具 |
+| [thirdparty-rebuild.md](./thirdparty-rebuild.md) | 从官方压缩包按指定 GCC 版本重建 thirdparty 三件套 | 运维 |
 | [env-vars-reference.md](./env-vars-reference.md) | 5 个环境变量的作用域、默认值与优先级 | 参考 |

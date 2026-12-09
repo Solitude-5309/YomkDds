@@ -12,8 +12,8 @@ set_target_properties(fastdds PROPERTIES
   IMPORTED_SONAME_RELEASE "libfastdds.so.3.6"
   )
 
-list(APPEND _IMPORT_CHECK_TARGETS fastdds )
-list(APPEND _IMPORT_CHECK_FILES_FOR_fastdds "${_IMPORT_PREFIX}/lib/libfastdds.so.3.6.1.0" )
+list(APPEND _cmake_import_check_targets fastdds )
+list(APPEND _cmake_import_check_files_for_fastdds "${_IMPORT_PREFIX}/lib/libfastdds.so.3.6.1.0" )
 
 # Commands beyond this point should not need to know the version.
 set(CMAKE_IMPORT_FILE_VERSION)

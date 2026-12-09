@@ -11,7 +11,7 @@ json 自身质量由上游提供者测试。
 
 ### 编译示例
 
-1. cd thirdparty/nlohmann_json/test
+1. cd thirdparty/test/nlohmann_json_example
 2. cmake -S . -B build
 3. cmake --build build
 

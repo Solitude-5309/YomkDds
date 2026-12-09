@@ -25,13 +25,13 @@ thirdparty 下的三件套支持从官方发布压缩包整体重建，支持指
   Fast-DDS-python / Fast-DDS-Gen / IDL-Parser），压缩包名与解压目录名一一对应；
 - 版本号从压缩包文件名自动探测，多版本并存取最高；换版本只需放新压缩包；
 - 产物布局与本目录逐目录一致，自检通过后可整体替换本目录；
-- 完整步骤、参数表、排障见 [第三方库源码重建](../docs/manual/thirdparty-rebuild.md)。
+- 完整步骤、参数表、排障见 [第三方库源码重建](../../docs/manual/thirdparty-rebuild.md)。
 
 ## linux下 Fast-DDS-3.6.1 C++使用方法
 
-### 编译示例（thirdparty/Fast-DDS-3.6.1/test/hello_world）
+### 编译示例（thirdparty/test/fastdds_hello_world）
 
-1. cd thirdparty/Fast-DDS-3.6.1/test/hello_world
+1. cd thirdparty/test/fastdds_hello_world
 2. mkdir build
 3. cd build
 4. cmake .. -DCMAKE_PREFIX_PATH=$YOMK_PREFIX_PATH   # CMakeLists 已要求 cmake >= 3.22
@@ -94,7 +94,7 @@ PYTHONPATH，新开终端直接验证：
 python3 -c "import fastdds; print(fastdds.__file__)"
 ```
 
-### 运行示例（thirdparty/Fast-DDS-python-2.6.1/test/hello_world）
+### 运行示例（thirdparty/test/fastdds_python_hello_world）
 
 示例为官方 HelloWorldExample（`HelloWorldExample.py` + `README.md`），绑定模块已
 预生成在 `generated_code/`（含 `HelloWorld.idl`），无需 java/swig 重新生成。
@@ -102,7 +102,7 @@ python3 -c "import fastdds; print(fastdds.__file__)"
 1. 编译预生成的绑定模块：
 
     ```bash
-    cd thirdparty/Fast-DDS-python-2.6.1/test/hello_world/generated_code
+    cd thirdparty/test/fastdds_python_hello_world/generated_code
     mkdir build && cd build
     cmake .. -DCMAKE_PREFIX_PATH=$YOMK_PREFIX_PATH
     cmake --build . -j
@@ -112,7 +112,7 @@ python3 -c "import fastdds; print(fastdds.__file__)"
 
     ```bash
     REPO=~/workspace/git_store/YomkDds
-    export PYTHONPATH=$REPO/thirdparty/Fast-DDS-python-2.6.1/test/hello_world/generated_code/build:$PYTHONPATH
+    export PYTHONPATH=$REPO/thirdparty/test/fastdds_python_hello_world/generated_code/build:$PYTHONPATH
     # 终端1
     python3 HelloWorldExample.py -p subscriber
     # 终端2

@@ -86,7 +86,7 @@ cp -r tmp/thirdparty/Fast-DDS-python-2.6.1 thirdparty/
 cp -r tmp/thirdparty/Fast-DDS-Gen-4.3.0 thirdparty/
 ```
 
-替换后按既有流程使用（见 [thirdparty 使用说明](../../thirdparty/fastdds_readme.md)）；重新安装到 `/opt/yomk` 走仓库根 `build_ubuntu.sh` 的 install 规则。
+替换后按既有流程使用（见 [thirdparty 使用说明](../../thirdparty/docs/fastdds_readme.md)）；重新安装到 `/opt/yomk` 走仓库根 `build_ubuntu.sh` 的 install 规则。
 
 ## 预期输出
 
@@ -128,6 +128,6 @@ cp -r tmp/thirdparty/Fast-DDS-Gen-4.3.0 thirdparty/
 
 ## 延伸阅读
 
-- [thirdparty 使用说明](../../thirdparty/fastdds_readme.md)——重建产物的使用方法（C++ 示例编译、Python 绑定、fastddsgen 生成代码）
+- [thirdparty 使用说明](../../thirdparty/docs/fastdds_readme.md)——重建产物的使用方法（C++ 示例编译、Python 绑定、fastddsgen 生成代码）
 - [setup-and-build.md](./setup-and-build.md)——YomkDds 扩展自身的编译安装
 - [返回手册入口](./README.md)——查看完整学习路径与场景导航

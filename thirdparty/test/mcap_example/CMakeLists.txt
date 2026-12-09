@@ -18,7 +18,7 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 add_executable(mcap_example mcap_example.cpp)
-target_include_directories(mcap_example PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../include)
+target_include_directories(mcap_example PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../mcap/include)
 target_compile_definitions(mcap_example PRIVATE
     MCAP_COMPRESSION_NO_LZ4
     MCAP_COMPRESSION_NO_ZSTD

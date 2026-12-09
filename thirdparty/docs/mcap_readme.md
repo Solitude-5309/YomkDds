@@ -9,7 +9,7 @@ mcap 是 Foxglove 开源的日志容器文件格式（github.com/foxglove/mcap�
 
 ### 编译示例
 
-1. cd thirdparty/mcap/test
+1. cd thirdparty/test/mcap_example
 2. cmake -S . -B build
 3. cmake --build build
 

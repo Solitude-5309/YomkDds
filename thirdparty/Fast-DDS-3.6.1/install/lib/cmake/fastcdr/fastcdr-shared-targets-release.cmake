@@ -12,8 +12,8 @@ set_target_properties(fastcdr PROPERTIES
   IMPORTED_SONAME_RELEASE "libfastcdr.so.2"
   )
 
-list(APPEND _IMPORT_CHECK_TARGETS fastcdr )
-list(APPEND _IMPORT_CHECK_FILES_FOR_fastcdr "${_IMPORT_PREFIX}/lib/libfastcdr.so.2.3.5" )
+list(APPEND _cmake_import_check_targets fastcdr )
+list(APPEND _cmake_import_check_files_for_fastcdr "${_IMPORT_PREFIX}/lib/libfastcdr.so.2.3.5" )
 
 # Commands beyond this point should not need to know the version.
 set(CMAKE_IMPORT_FILE_VERSION)

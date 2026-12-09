@@ -231,7 +231,7 @@ build_gen() {
 
     # 组装成 thirdparty 参考布局：scripts/ + share/fastddsgen/java/fastddsgen.jar
     #   - scripts/ 下三件为压缩包自带（fastddsgen 为相对路径包装脚本，与参考一致）
-    #   - scripts/gen/.gitkeep 与 scripts/rpc.idl 为参考树中的使用说明配套件（见 fastdds_readme.md）
+    #   - scripts/gen/.gitkeep 与 scripts/rpc.idl 为参考树中的使用说明配套件（见 thirdparty/docs/fastdds_readme.md）
     mkdir -p "${gen_out}/share/fastddsgen/java" "${gen_out}/scripts/gen"
     cp -r "${gen_src}/scripts/fastddsgen"        "${gen_out}/scripts/"
     cp -r "${gen_src}/scripts/fastddsgen.bat"    "${gen_out}/scripts/"
@@ -306,3 +306,4 @@ if [ -f "${OUT_ROOT}/Fast-DDS-Gen-${GEN_VER}/share/fastddsgen/java/fastddsgen.ja
 fi
 
 info "完成。可整体替换 thirdparty 对应目录使用。"
+info "冒烟验证样例: thirdparty/test/（C++ hello_world 与 Python 绑定模块，构建方法见 thirdparty/test/README.md）"

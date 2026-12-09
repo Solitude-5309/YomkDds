@@ -4,8 +4,8 @@
 覆盖（编号沿用既有调研映射；L10/L11 自节点生命周期测试迁入，归属本文件）：
   LA  loan 类型差异与守卫（服务层形态，对齐 main Part A：loan_plain(MInt32)
       注册/loan_nonplain(MString) 注册 → 删除节点；绑定能力差异告知：
-      main plain loan eOk + sample 非空 + return_loan eOk、非 plain
-      RETCODE_ILLEGAL_OPERATION → eNo；本实现绑定 Fast-DDS-python 2.6.1
+      main plain loan Succeeded + sample 非空 + return_loan Succeeded、非 plain
+      RETCODE_ILLEGAL_OPERATION → Failed；本实现绑定 Fast-DDS-python 2.6.1
       未暴露可用借出/归还通道（loan_sample void*& 出参无可写引用类型、
       discard_loan 未暴露）→ plain/非 plain 同为 Failed 逐字，类型差异
       语义不适用，拒绝路径逐字对齐）；
@@ -56,8 +56,8 @@ def main():
         check("V0 服务注册 srv_ptr.add == 0", ret == 0, str(ret))
 
         # ---- LA：loan 类型差异与守卫（服务层形态，对齐 main Part A；
-        # 绑定能力差异告知：main plain loan eOk + sample 非空 + return_loan
-        # eOk、非 plain RETCODE_ILLEGAL_OPERATION → eNo；本实现绑定未暴露
+        # 绑定能力差异告知：main plain loan Succeeded + sample 非空 + return_loan
+        # Succeeded、非 plain RETCODE_ILLEGAL_OPERATION → Failed；本实现绑定未暴露
         # 借出/归还通道 → plain/非 plain 同为 Failed 逐字，类型差异语义
         # 不适用）----
         rp = _facade.api_request(
@@ -74,7 +74,7 @@ def main():
         rp = _facade.api_request(
             LOAN, LoanRequest(node_name="loan_node", topic_name="loan_plain"))
         check("LA loan plain MInt32 → Failed 逐字（绑定缺借出通道；"
-              "main 形态 eOk+sample 非空，能力差异告知）",
+              "main 形态 Succeeded+sample 非空，能力差异告知）",
               rp.status == ResStatus.Failed
               and rp.msg == "loan [loan_plain] failed on node [loan_node]",
               repr(rp.msg))
@@ -83,7 +83,7 @@ def main():
                 node_name="loan_node", topic_name="loan_plain",
                 sample=object()))
         check("LA return_loan → Failed 逐字（绑定缺归还通道；"
-              "main 形态归还成功 eOk，能力差异告知）",
+              "main 形态归还成功 Succeeded，能力差异告知）",
               rp.status == ResStatus.Failed
               and rp.msg
               == "returnLoan [loan_plain] failed on node [loan_node]",
@@ -98,7 +98,7 @@ def main():
             LOAN, LoanRequest(node_name="loan_node",
                               topic_name="loan_nonplain"))
         check("LA loan 非 plain MString → Failed 逐字（main 形态"
-              "RETCODE_ILLEGAL_OPERATION → eNo 回退普通发布；本实现统一为"
+              "RETCODE_ILLEGAL_OPERATION → Failed 回退普通发布；本实现统一为"
               "绑定缺通道，拒绝路径对齐）",
               rp.status == ResStatus.Failed
               and rp.msg
@@ -176,7 +176,7 @@ def main():
         s = dds().node("lg_node").topic("no_topic").loan()
         check("LC builder loan 未注册主题 → None（借出恒 None 形态）",
               s is None, repr(s))
-        # 服务层：未注册主题借出失败逐字（对齐 main eNo/pubTopics_.find 失败）
+        # 服务层：未注册主题借出失败逐字（对齐 main Failed/pubTopics_.find 失败）
         rp = _facade.api_request(
             LOAN, LoanRequest(node_name="lg_node", topic_name="no_topic"))
         check("LC 服务层 loan 未注册主题 Failed 逐字",
@@ -192,7 +192,7 @@ def main():
         s = dds().node("lg_node").topic("lg_t").loan()
         check("LC builder loan 已注册 plain 主题 → None（绑定缺借出通道形态）",
               s is None, repr(s))
-        # 服务层：null sample 归还失败逐字（对齐 main sample==null → eNo）
+        # 服务层：null sample 归还失败逐字（对齐 main sample==null → Failed）
         rp = _facade.api_request(
             RETURN_LOAN, ReturnLoanRequest(node_name="lg_node",
                                            topic_name="lg_t", sample=None))
@@ -200,7 +200,7 @@ def main():
               rp.status == ResStatus.Failed
               and rp.msg == "returnLoan [lg_t] failed on node [lg_node]",
               repr(rp.msg))
-        # 服务层：未注册主题归还失败逐字（对齐 main return 未注册 → eNo）
+        # 服务层：未注册主题归还失败逐字（对齐 main return 未注册 → Failed）
         rp = _facade.api_request(
             RETURN_LOAN, ReturnLoanRequest(node_name="lg_node",
                                            topic_name="no_topic",

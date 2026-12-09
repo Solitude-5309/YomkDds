@@ -13,7 +13,7 @@ fd<=base+5、RSS<=base+max(32MB, base×0.5)——RSS delta 是"无内存无界�
 覆盖：
   S1 node 生命周期 churn × 30 轮（warmup 3 轮进稳态后快照基线）：
       [create_node → register 1 pub(MInt32)+1 sub(回调计数) → publish×5 →
-      delete_node] 循环；断言每轮全 eOk、终态 Threads/fd/RSS 回落基线容差内
+      delete_node] 循 环；断言每轮全 Succeeded、终态 Threads/fd/RSS 回落基线容差内
       （每轮销毁全部实体，资源回收是核心证明）；
   S2 持续 publish × 2000 条（持久节点 writer-only 预注册 1 topic）：
       early 窗口（前 500 条）与 late 窗口（后 500 条）计时，吞吐 late >=
@@ -100,7 +100,7 @@ def main():
         warmup = 3
 
         def _churn_once(seq):
-            # [create → register pub+sub → publish×5 → delete] 一轮，全 eOk
+            # [create → register pub+sub → publish×5 → delete] 一轮，全 Succeeded
             node = f"s1_node_{seq}"
             rp = dds().node(node).domain(TEST_DOMAIN).create()
             if rp.status != ResStatus.Succeeded:
@@ -128,14 +128,14 @@ def main():
 
         for i in range(warmup):   # warmup 进入稳态（绑定内部惰性初始化等）
             err = _churn_once(f"w{i}")
-            check(f"S1 warmup 第 {i} 轮全 eOk", err == "", err)
+            check(f"S1 warmup 第 {i} 轮全 Succeeded", err == "", err)
         base1 = resource_snapshot()
         churn_errs = []
         for i in range(cycles):
             err = _churn_once(str(i))
             if err:
                 churn_errs.append(f"cycle{i}: {err}")
-        check(f"S1 churn {cycles} 轮全 eOk（create/register/publish/delete）",
+        check(f"S1 churn {cycles} 轮全 Succeeded（create/register/publish/delete）",
               not churn_errs, str(churn_errs[:3]))
         end1 = resource_snapshot()
         print(f"[INFO] S1 资源：基线 {base1} → 终态 {end1}")
@@ -206,7 +206,7 @@ def main():
                 lambda m: None).create_sub()
             if rp.status != ResStatus.Succeeded:
                 reg_errs.append(f"sub{i}: {rp.msg}")
-        check(f"S3 注册 {k_entities}×2 实体全 eOk",
+        check(f"S3 注册 {k_entities}×2 实体全 Succeeded",
               not reg_errs, str(reg_errs[:3]))
         grown3 = resource_snapshot()
         print(f"[INFO] S3 资源：基线 {base3} → 注册 {k_entities}×2 实体后 "

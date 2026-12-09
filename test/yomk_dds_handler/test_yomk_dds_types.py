@@ -100,7 +100,7 @@ def main():
                 node_name="tb_node", topic_name="reuse_t",
                 type=YomkDdsStd.MInt32PubSubType()))
         check("TA2 pub 侧复用同类型 Succeeded/ok（getOrCreateTopic 复用 + "
-              "register_type 重复 PRECONDITION_NOT_MET → eOk）",
+              "register_type 重复 PRECONDITION_NOT_MET → Succeeded）",
               rp.status == ResStatus.Succeeded and rp.msg == "ok", str(rp))
         import time as _t2
         _t2.sleep(1.5)   # 等发现匹配（main 同款 1500ms）

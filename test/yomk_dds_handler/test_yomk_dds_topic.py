@@ -280,7 +280,7 @@ def main():
         check("MC8 删除节点 Succeeded/ok",
               rp.status == ResStatus.Succeeded and rp.msg == "ok", str(rp))
 
-        # ---- P1：sub 注册守卫（对齐 main P1：重复 create_sub → eNo 守卫 +
+        # ---- P1：sub 注册守卫（对齐 main P1：重复 create_sub → Failed 守卫 +
         # type=nullptr 守卫；自 L8 迁入 reader 登记表/QoS 读回/重名/未累积
         # type 断言）----
         rp = dds().node("p1_node").domain(0).create()
@@ -345,7 +345,7 @@ def main():
             rp = dds().node("qos1_node").topic("b1_t").data(m).publish()
             if not (rp.status == ResStatus.Succeeded and rp.msg == "ok"):
                 send_ok = False
-        check("QoS-B1 publish 5 条 → 全部 eOk", send_ok, str(rp))
+        check("QoS-B1 publish 5 条 → 全部 Succeeded", send_ok, str(rp))
         _deadline = _t91.time() + 5.0
         while not got_b1 and _t91.time() < _deadline:
             _t91.sleep(0.1)
@@ -380,7 +380,7 @@ def main():
             m.data(f"b2-{i}")
             rp = dds().node("qos2_node").topic("b2_t").data(m).publish()
         _ = rp
-        check("QoS-B2 publish 5 条 → 全部 eOk（write 不依赖匹配成功）",
+        check("QoS-B2 publish 5 条 → 全部 Succeeded（write 不依赖匹配成功）",
               rp.status == ResStatus.Succeeded, str(rp))
         _t92.sleep(2.0)   # 观察窗：不匹配则始终收 0
         check("QoS-B2 RELIABLE requested > BEST_EFFORT offered → 收 0 条"

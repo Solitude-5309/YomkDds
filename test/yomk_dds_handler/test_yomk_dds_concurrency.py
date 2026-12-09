@@ -8,13 +8,13 @@ test_yomk_dds_concurrency.py —— YomkDdsHandler 并发安全测试（真 DDS�
 成立；loan/discard 交替按绑定缺借出通道语义改记失败计数）。
 
 覆盖：
-  C1 并发 create_node 同名（N=8 线程 × R=20 轮）→ 每轮恰 1 eOk、7 eNo
+  C1 并发 create_node 同名（N=8 线程 × R=20 轮）→ 每轮恰 1 Succeeded、7 Failed
       （handler 级锁序列化 find-then-insert）+ 每轮竞胜节点均可删除（终态一致）；
   C2 并发 create_pub_topic 同名（单节点，M=8 线程 × R=20 轮，每轮唯一 topic）→
-      每轮恰 1 eOk、7 eNo（dup 守卫锁内生效）；
+      每轮恰 1 Succeeded、7 Failed（dup 守卫锁内生效）；
   C3 混合并发（T=8 线程 × K=50 轮：每线程唯一 topic 注册 / publish /
-      loan / return_loan / version）→ 注册与发布全 eOk、loan/return_loan 全
-      Failed（绑定缺通道恒失败语义）、version 全 eOk（只读端点与写并发安全）；
+      loan / return_loan / version）→ 注册与发布全 Succeeded、loan/return_loan 全
+      Failed（绑定缺通道恒失败语义）、version 全 Succeeded（只读端点与写并发安全）；
   C4 并发发布+订阅端到端（P=4 发布线程 × K=100 条并发 write 同一 topic，
       值编码 tid*1000+seq 全局唯一）→ received>0 且收到的每条可解码
       （无撕裂/串值）；
@@ -76,7 +76,7 @@ def main():
         ret = server().srv_ptr(handler).add()
         check("V0 服务注册 srv_ptr.add == 0", ret == 0, str(ret))
 
-        # ---- C1：并发 create_node 同名 → 每轮恰 1 eOk（handler 级锁序列化
+        # ---- C1：并发 create_node 同名 → 每轮恰 1 Succeeded（handler 级锁序列化
         # find-then-insert）；轮间删除竞胜节点重置 ----
         n_threads, r_rounds = 8, 20
         one_winner = 0
@@ -106,12 +106,12 @@ def main():
             rp = dds().node("c1_race_node").remove()
             if rp.status == ResStatus.Succeeded:
                 del_ok += 1
-        check("C1 并发同名 create_node：20 轮每轮恰 1 eOk、7 eNo",
+        check("C1 并发 同名 create_node：20 轮每轮恰 1 Succeeded、7 Failed",
               one_winner == r_rounds, f"one_winner={one_winner}/{r_rounds}")
         check("C1 每轮竞胜节点均可删除（终态一致）",
               del_ok == r_rounds, f"del_ok={del_ok}/{r_rounds}")
 
-        # ---- C2：并发 create_pub_topic 同名 → 每轮恰 1 eOk（dup 守卫锁内
+        # ---- C2：并发 create_pub_topic 同名 → 每轮恰 1 Succeeded（dup 守卫锁内
         # 生效）；单节点承载，每轮唯一 topic 名 ----
         rp = handler.create_node(
             CreateNodeRequest(node_name="c2_node", domain_id=TEST_DOMAIN))
@@ -143,7 +143,7 @@ def main():
                 t.join()
             if ok_count[0] == 1:
                 one_winner += 1
-        check("C2 并发同名 create_pub_topic：20 轮每轮恰 1 eOk、7 eNo",
+        check("C2 并发 同名 create_pub_topic：20 轮每轮恰 1 Succeeded、7 Failed",
               one_winner == r_rounds, f"one_winner={one_winner}/{r_rounds}")
         rp = dds().node("c2_node").remove()
         check("C2 删除承载节点 Succeeded/ok",
@@ -201,15 +201,15 @@ def main():
             t.start()
         for t in ths:
             t.join()
-        check("C3 注册计数全 eOk（T 线程各 1）",
+        check("C3 注册计数全 Succeeded（T 线程各 1）",
               counters["reg"] == t_threads, str(counters))
-        check("C3 发布计数全 eOk（T×K）",
+        check("C3 发布计数全 Succeeded（T×K）",
               counters["pub"] == t_threads * k_rounds, str(counters))
         check("C3 loan 计数全 Failed（绑定缺通道恒失败）",
               counters["loan_fail"] == t_threads * k_rounds, str(counters))
         check("C3 return_loan 计数全 Failed（绑定缺通道恒失败）",
               counters["rl_fail"] == t_threads * k_rounds, str(counters))
-        check("C3 version 只读端点全 eOk（与写并发安全）",
+        check("C3 version 只读端点全 Succeeded（与写并发安全）",
               counters["ver"] == t_threads * k_rounds, str(counters))
         rp = dds().node("c3_node").remove()
         check("C3 删除承载节点 Succeeded/ok",
@@ -279,7 +279,7 @@ def main():
             stop = threading.Event()
 
             def _flood(stop=stop, r=r):
-                # 高频发布流：删点后 publish 命中未知名 eNo，照常发到 stop
+                # 高频发布流：删点后 publish 命中未知名 Failed，照常发到 stop
                 i = 0
                 while not stop.is_set():
                     m = YomkDdsStd.MInt32()
@@ -301,7 +301,7 @@ def main():
                 race_errors.append(f"round{r} flood thread hung（死锁）")
             if rp.status == ResStatus.Succeeded and not th.is_alive():
                 rounds_ok += 1
-        check("C5 活跃发布流中删点 3 轮：无死锁无异常、删点全 eOk",
+        check("C5 活跃发布流中删点 3 轮：无死锁无异常、删点全 Succeeded",
               rounds_ok == 3 and not race_errors, str(race_errors))
 
         if FAILURES:

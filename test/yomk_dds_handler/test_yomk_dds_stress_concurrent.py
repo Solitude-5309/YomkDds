@@ -14,13 +14,13 @@ RSS<=base+max(32MB, base×0.5)）。
   SC1 并发持续发布（对齐 main C1：N 线程 10 万并发 loan/publish/discard，
       本实现 loan 能力边界改 publish 形态）：单节点预注册 8 topic
       （实体有界），N=8 发布线程各绑一个 topic 并发 write × K=400 条 →
-      全部 eOk、无崩溃 + 终态三键有界（writer-only 无 matched reader，
+      全部 Succeeded、无崩溃 + 终态三键有界（writer-only 无 matched reader，
       RELIABLE 样本 vacuously ack 即时释放）；
   SC2 并发 node churn（对齐 main C2：N 线程各自 churn 自名 node，
       自 test_yomk_dds_concurrency C6 段迁入扩展）：warmup 每线程并行 1 轮
       churn 使工厂进入稳态取 post-warmup 基线（对齐 main C2 形态）后
       8 线程 × 15 轮 [create_node → register pub+sub → loan×3（绑定缺
-      通道全 Failed）→ publish×3 → delete_node] → 全 eOk、无残留登记
+      通道全 Failed）→ publish×3 → delete_node] → 全 Succeeded、无残留登记
       + 终态三键回落基线容差内（无单调增长）；
   SC3 并发发布+活跃回调 at volume（对齐 main C3：P 线程发布 + 收流解码）：
       P=4 发布线程持续发 MInt32（值编码 tid*1000000+seq，可解码）给
@@ -123,7 +123,7 @@ def main():
                 YomkDdsStd.MInt32PubSubType()).create_pub()
             if rp.status != ResStatus.Succeeded:
                 reg_errs.append(f"t{i}: {rp.msg}")
-        check("SC1 预注册 8 topic 全 eOk（实体有界）",
+        check("SC1 预注册 8 topic 全 Succeeded（实体有界）",
               not reg_errs, str(reg_errs[:3]))
         k_sc1 = 400
         sc1_errs = []
@@ -145,7 +145,7 @@ def main():
             t.start()
         for t in ths1:
             t.join()
-        check(f"SC1 8 线程×{k_sc1} 条并发 publish 全 eOk（无崩溃；"
+        check(f"SC1 8 线程×{k_sc1} 条并发 publish 全 Succeeded（无崩溃；"
               "main 形态 loan/publish/discard 10 万 op，loan 能力边界改 "
               "publish 形态）",
               not sc1_errs, str(sc1_errs[:3]))
@@ -226,7 +226,7 @@ def main():
         residue = [k for k in handler._nodes
                    if k.startswith(("sc2_churn_", "sc2_warm_"))]
         check(f"SC2 并发 churn {sc2_threads} 线程×{sc2_rounds} 轮："
-              "create/register/publish/delete 全 eOk、无残留",
+              "create/register/publish/delete 全 Succeeded、无残留",
               not churn_errors and not residue,
               f"err={churn_errors[:3]} residue={residue}")
         check(f"SC2 churn 内 loan {sc2_threads * sc2_rounds * 3} 次 → "
@@ -288,7 +288,7 @@ def main():
         deadline3 = time.time() + 5.0
         while (len(got_sc3) < p_threads * k_sc3 and time.time() < deadline3):
             time.sleep(0.1)
-        check(f"SC3 {p_threads} 线程×{k_sc3} 条并发 publish 全 eOk",
+        check(f"SC3 {p_threads} 线程×{k_sc3} 条并发 publish 全 Succeeded",
               not sc3_errs, str(sc3_errs[:3]))
         check("SC3 received>0（活跃回调 at volume 收流）",
               len(got_sc3) > 0, f"received={len(got_sc3)}")

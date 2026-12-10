@@ -4,22 +4,26 @@
 #
 # 功能：
 #   以 $SRC_DIR（-d）中的 eProsima 官方发布压缩包（*.tar.gz，与压缩包同名的
-#   目录已解压则跳过）为源，按 -o 指定的 thirdparty 风格根目录重建：
+#   目录已解压则跳过）为源，按 -o 指定的 thirdparty 风格根目录重建，产物按
+#   编译器（族-版本）分代存放，不同编译器的产物并存互不覆盖：
 #
-#       <o>/Fast-DDS-<ver>/install/          foonathan_memory_vendor + fastcdr + fastdds
-#       <o>/Fast-DDS-python-<ver>/install/   SWIG Python 绑定（需 swig 4.0.x + python3-dev）
-#       <o>/Fast-DDS-Gen-<ver>/              fastddsgen.jar + scripts（需 Java 17）
+#       <o>/<族>-<N>/Fast-DDS-<ver>/install/          foonathan_memory_vendor + fastcdr + fastdds
+#       <o>/<族>-<N>/Fast-DDS-python-<ver>/install/   SWIG Python 绑定（需 swig 4.0.x + python3-dev）
+#       <o>/<族>-<N>/Fast-DDS-Gen-<ver>/              fastddsgen.jar + scripts（Java 产物与编译器无关，随代归档便于打包）
 #
-#   产物布局与仓库 thirdparty/ 完全一致，可直接覆盖/替换 thirdparty 使用。
-#   版本号从压缩包文件名自动探测（同族多个版本时取最高），换版本只需放入
-#   对应压缩包，无需改脚本。
+#   编译产物布局与仓库 thirdparty/ 一致（多一层 <族>-<N>/ 代目录），把对应代
+#   目录整体覆盖 thirdparty 即可切换基线。
 #
 # 用法：
-#   ./scripts/build_fastdds_3.6.1.sh [--gcc N] [-d DIR] [-o DIR] [-j N]
+#   ./scripts/build_fastdds_3.6.1.sh [--gcc N | --clang N] [-d DIR] [-o DIR] [-j N]
 #
 # 参数：
-#   --gcc N        GCC 大版本号（同时用于 C 编译器 gcc-N 与 C++ 编译器 g++-N），
-#                  缺失时自动尝试 apt 安装（Ubuntu 22.04 默认源无 gcc-13）
+#   --gcc N        GCC 大版本号 9/10/11/12/13（C 编译器 gcc-N，C++ 编译器 g++-N），
+#                  缺失时自动尝试 apt 安装（Ubuntu 22.04 默认源无 gcc-13，可用
+#                  xPack 工具链软链到 PATH）；产物落 <o>/gcc-<N>/
+#   --clang N      Clang 大版本号 11/12/13/14/15（clang-N / clang++-N），
+#                  缺失时自动尝试 apt 安装；产物落 <o>/clang-<N>/
+#   两族产物互并存：构建目录与日志落 <d>/build-<族>-<N>/，各代互不干扰
 #   -d DIR         源码目录（内含官方发布压缩包；默认 <仓库根>/tmp/source_code，
 #                  相对路径按仓库根解析）
 #   -o DIR         thirdparty 风格输出根目录（默认 <仓库根>/tmp/thirdparty）
@@ -34,17 +38,19 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 
 # ========== 默认参数 ==========
-GCC_VER="11"
+COMPILER_FAMILY="gcc"
+COMPILER_VER="11"
 SRC_DIR="${REPO_ROOT}/tmp/source_code"
 OUT_ROOT="${REPO_ROOT}/tmp/thirdparty"
 JOBS="$(nproc)"
 
-usage() { sed -n '2,26p' "${BASH_SOURCE[0]}"; exit 0; }
+usage() { sed -n '2,31p' "${BASH_SOURCE[0]}"; exit 0; }
 
 # ========== 参数解析 ==========
 while [ $# -gt 0 ]; do
     case "$1" in
-        --gcc)      GCC_VER="$2"; shift 2 ;;
+        --gcc)      COMPILER_FAMILY="gcc";   COMPILER_VER="$2"; shift 2 ;;
+        --clang)    COMPILER_FAMILY="clang"; COMPILER_VER="$2"; shift 2 ;;
         -d)         SRC_DIR="$2"; shift 2 ;;
         -o)         OUT_ROOT="$2"; shift 2 ;;
         -j)         JOBS="$2"; shift 2 ;;
@@ -52,6 +58,14 @@ while [ $# -gt 0 ]; do
         *) echo "未知参数: $1"; usage ;;
     esac
 done
+
+# 编译器二进制名与代目录名（代目录 = 编译器族-版本，如 gcc-11 / clang-14）
+case "${COMPILER_FAMILY}" in
+    gcc)   CC_NAME="gcc-${COMPILER_VER}";   CXX_NAME="g++-${COMPILER_VER}" ;;
+    clang) CC_NAME="clang-${COMPILER_VER}"; CXX_NAME="clang++-${COMPILER_VER}" ;;
+    *) die "不支持的编译器族: ${COMPILER_FAMILY}" ;;
+esac
+GEN_NAME="${COMPILER_FAMILY}-${COMPILER_VER}"
 
 # 相对路径按仓库根解析，避免受当前工作目录影响
 case "${SRC_DIR}" in /*) ;; *) SRC_DIR="${REPO_ROOT}/${SRC_DIR}" ;; esac
@@ -67,16 +81,8 @@ info() { echo "[INFO] $*"; }
 warn() { echo "[WARN] $*"; }
 die()  { echo "[ERROR] $*" >&2; exit 1; }
 
-# ========== 压缩包探测与解压 ==========
+# ========== 压缩包解压 ==========
 # 压缩包与解压目录同名对应：<dir>.tar.gz 解压出 <dir>/
-# glob 用 [0-9]* 锚定版本段开头，避免 Fast-DDS-* 误匹配 Fast-DDS-python-* / Fast-DDS-Gen-*
-detect_version() {  # detect_version <前缀> 例: detect_version "Fast-DDS-" -> 3.6.1
-    local latest
-    latest="$(ls -1 "${SRC_DIR}/${1}"[0-9]*.tar.gz 2>/dev/null | sed "s|.*/${1}||; s|\.tar\.gz$||" | sort -V | tail -1)"
-    [ -n "${latest}" ] || die "未在 ${SRC_DIR} 找到 ${1}<版本号>.tar.gz 压缩包"
-    echo "${latest}"
-}
-
 extract_pkg() {  # extract_pkg <名称>（= 压缩包名去掉 .tar.gz）
     local name="$1"
     local archive="${SRC_DIR}/${name}.tar.gz"
@@ -93,72 +99,142 @@ extract_pkg() {  # extract_pkg <名称>（= 压缩包名去掉 .tar.gz）
 # CMake 4.x 移除了对 <3.5 的策略兼容，老工程需放行
 POLICY_MIN="-DCMAKE_POLICY_VERSION_MINIMUM=3.5"
 
-# 版本自动探测
-FOONATHAN_VER="$(detect_version "foonathan_memory_vendor-")"
-FASTCDR_VER="$(detect_version "Fast-CDR-")"
-FASTDDS_VER="$(detect_version "Fast-DDS-")"
-PYTHON_VER="$(detect_version "Fast-DDS-python-")"
-GEN_VER="$(detect_version "Fast-DDS-Gen-")"
-IDL_PARSER_VER="$(detect_version "IDL-Parser-")"
+# ========== 版本钉死（脚本名绑定 3.6.1 基线，依赖集配套不可混用） ==========
+FASTDDS_VER="3.6.1"
+FASTCDR_VER="2.3.5"
+FOONATHAN_VER="1.4.1"
+PYTHON_VER="2.6.1"
+GEN_VER="4.3.0"
+IDL_PARSER_VER="4.3.0"
 
-# 关键安装路径
-DDS_INSTALL="${OUT_ROOT}/Fast-DDS-${FASTDDS_VER}/install"
-PY_INSTALL="${OUT_ROOT}/Fast-DDS-python-${PYTHON_VER}/install"
+# 关键路径：构建目录与产物均按编译器分代（build-<族>-<N> / <族>-<N>），互不覆盖
+BUILD_ROOT="${SRC_DIR}/build-${GEN_NAME}"
+DDS_INSTALL="${OUT_ROOT}/${GEN_NAME}/Fast-DDS-${FASTDDS_VER}/install"
+PY_INSTALL="${OUT_ROOT}/${GEN_NAME}/Fast-DDS-python-${PYTHON_VER}/install"
 
-# ========== 编译器检查 ==========
-check_compiler() {
-    if command -v "gcc-${GCC_VER}" >/dev/null 2>&1 \
-        && command -v "g++-${GCC_VER}" >/dev/null 2>&1; then
-        info "使用编译器 gcc-${GCC_VER} / g++-${GCC_VER} ($(g++-${GCC_VER} -dumpversion))"
-        return
+# ========== 预检 1：源码压缩包齐全性 + 版本一致性（3.6.1 配套依赖集） ==========
+# 压缩包名即版本声明；已解压目录再用源码内的版本声明复核
+check_sources() {
+    local problems=()
+    local pkg
+    for pkg in \
+        "foonathan_memory_vendor-${FOONATHAN_VER}" \
+        "Fast-CDR-${FASTCDR_VER}" \
+        "Fast-DDS-${FASTDDS_VER}" \
+        "Fast-DDS-python-${PYTHON_VER}" \
+        "Fast-DDS-Gen-${GEN_VER}" \
+        "IDL-Parser-${IDL_PARSER_VER}"; do
+        [ -f "${SRC_DIR}/${pkg}.tar.gz" ] || problems+=("缺少压缩包: ${pkg}.tar.gz")
+    done
+
+    # 已解压目录的版本声明复核（未解压则跳过，届时由 extract_pkg 解压）
+    local d="${SRC_DIR}"
+    if [ -d "${d}/Fast-DDS-${FASTDDS_VER}" ] && \
+        ! grep -q "project(fastdds VERSION \"${FASTDDS_VER}" "${d}/Fast-DDS-${FASTDDS_VER}/CMakeLists.txt" 2>/dev/null; then
+        problems+=("Fast-DDS 源码目录存在但版本声明与 ${FASTDDS_VER} 不符")
     fi
-    warn "未找到 gcc-${GCC_VER} / g++-${GCC_VER}，尝试 apt 安装..."
-    if ! apt-cache show "g++-${GCC_VER}" >/dev/null 2>&1; then
-        die "apt 源中没有 g++-${GCC_VER}。Ubuntu 22.04 默认源只提供 gcc 9/10/11/12；\
-更高版本需添加 ubuntu-toolchain-r/test PPA 或使用 Ubuntu 24.04。"
+    if [ -d "${d}/Fast-CDR-${FASTCDR_VER}" ] && \
+        ! grep -q "project(fastcdr VERSION ${FASTCDR_VER}" "${d}/Fast-CDR-${FASTCDR_VER}/CMakeLists.txt" 2>/dev/null; then
+        problems+=("Fast-CDR 源码目录存在但版本声明与 ${FASTCDR_VER} 不符")
     fi
-    ${SUDO} apt-get update -y
-    ${SUDO} apt-get install -y "gcc-${GCC_VER}" "g++-${GCC_VER}"
-    command -v "g++-${GCC_VER}" >/dev/null 2>&1 \
-        || die "gcc-${GCC_VER} / g++-${GCC_VER} 安装失败"
-    info "编译器安装完成: g++-${GCC_VER} ($(g++-${GCC_VER} -dumpversion))"
+    if [ -d "${d}/foonathan_memory_vendor-${FOONATHAN_VER}" ] && \
+        ! grep -q "project(foonathan_memory_vendor VERSION \"${FOONATHAN_VER}\"" "${d}/foonathan_memory_vendor-${FOONATHAN_VER}/CMakeLists.txt" 2>/dev/null; then
+        problems+=("foonathan_memory_vendor 源码目录存在但版本声明与 ${FOONATHAN_VER} 不符")
+    fi
+    if [ -d "${d}/Fast-DDS-python-${PYTHON_VER}" ] && \
+        ! grep -q "project(fastdds_python VERSION ${PYTHON_VER}" "${d}/Fast-DDS-python-${PYTHON_VER}/fastdds_python/CMakeLists.txt" 2>/dev/null; then
+        problems+=("Fast-DDS-python 源码目录存在但版本声明与 ${PYTHON_VER} 不符")
+    fi
+
+    if [ ${#problems[@]} -gt 0 ]; then
+        echo "[ERROR] 源码压缩包检查失败（脚本基线: Fast-DDS ${FASTDDS_VER} 配套依赖集）:" >&2
+        local p
+        for p in "${problems[@]}"; do
+            echo "  - ${p}" >&2
+        done
+        die "请将 3.6.1 所需的 6 个官方发布压缩包放入 ${SRC_DIR} 后重跑"
+    fi
+    info "源码检查通过: 6 个压缩包齐全（Fast-DDS ${FASTDDS_VER} 配套依赖集），版本声明一致"
 }
 
-# ========== 系统依赖检查（按产物检查，而非 dpkg 包名） ==========
-check_and_install_deps() {
-    local MISSING=()
+# ========== 预检 2：编译环境完整性，缺失时询问是否自动安装 ==========
+check_env() {
+    local missing=()
+    local problems=()
 
-    if [ ! -e /usr/include/asio.hpp ]; then
-        MISSING+=(libasio-dev)
+    # 编译器（gcc-13 等超出 apt 源的版本允许 PATH 上的软链，如 xPack 工具链）
+    if ! command -v "${CC_NAME}" >/dev/null 2>&1 \
+        || ! command -v "${CXX_NAME}" >/dev/null 2>&1; then
+        missing+=("${CC_NAME} ${CXX_NAME}")
     fi
-    if [ ! -e /usr/include/tinyxml2.h ]; then
-        MISSING+=(libtinyxml2-dev)
-    fi
-    if [ ! -e /usr/include/openssl/ssl.h ]; then
-        MISSING+=(libssl-dev)
-    fi
-    for cmd in git cmake java; do
+    for cmd in cmake git java swig python3; do
         if ! command -v "${cmd}" >/dev/null 2>&1; then
-            MISSING+=("${cmd}")
+            missing+=("${cmd}")
         fi
     done
-    # swig 需 <4.2（Fast DDS Python 绑定要求），Ubuntu 22.04 的 swig 为 4.0.x
-    if ! command -v swig >/dev/null 2>&1; then
-        MISSING+=(swig)
-    fi
+    # 系统库头文件（按产物检查，非 dpkg 包名）
+    [ -e /usr/include/asio.hpp ]           || missing+=(libasio-dev)
+    [ -e /usr/include/tinyxml2.h ]         || missing+=(libtinyxml2-dev)
+    [ -e /usr/include/openssl/ssl.h ]      || missing+=(libssl-dev)
     PYINC="$(python3 -c 'import sysconfig; print(sysconfig.get_paths()["include"])' 2>/dev/null || true)"
     if [ -z "${PYINC}" ] || [ ! -e "${PYINC}/Python.h" ]; then
-        MISSING+=(python3-dev)
+        missing+=(python3-dev)
+    fi
+    # swig 版本约束：Fast DDS Python 绑定要求 < 4.2
+    if command -v swig >/dev/null 2>&1; then
+        if swig -version 2>/dev/null | grep -qE "Version (4\.[2-9]|[5-9]\.)"; then
+            problems+=("swig 版本过高（Fast DDS Python 绑定要求 < 4.2，当前: $(swig -version | awk '/^SWIG Version/{print $3}')），apt 的 swig 4.1+ 无法降级，请安装 swig 4.0.x")
+        fi
     fi
 
-    if [ ${#MISSING[@]} -eq 0 ]; then
-        info "系统依赖已安装，跳过"
+    if [ ${#problems[@]} -gt 0 ]; then
+        echo "[ERROR] 编译环境存在无法自动安装的问题:" >&2
+        local p
+        for p in "${problems[@]}"; do
+            echo "  - ${p}" >&2
+        done
+        die "解决上述问题后重跑"
+    fi
+
+    if [ ${#missing[@]} -eq 0 ]; then
+        info "编译环境检查通过（${CC_NAME} $(${CXX_NAME} -dumpversion 2>/dev/null)）"
         return
     fi
-    warn "检测到以下依赖未安装：${MISSING[*]}"
-    ${SUDO} apt-get update -y
-    ${SUDO} apt-get install -y "${MISSING[@]}"
-    info "系统依赖安装完成"
+
+    warn "编译环境缺失以下依赖: ${missing[*]}"
+    # 非交互（stdin 关闭/EOF）时默认不安装，交由用户手动处理
+    local ans=""
+    read -r -p "是否自动安装缺失的编译环境? (y/n，默认 n): " ans || ans=""
+    if [ "${ans}" != "y" ] && [ "${ans}" != "Y" ]; then
+        die "编译环境不完整。可手动安装后重跑（gcc-13 不在 Ubuntu 22.04 默认源，\
+可用 ubuntu-toolchain-r/test PPA 或 xPack 工具链软链到 PATH）"
+    fi
+
+    # 自动安装：apt 可装项走 apt；编译器缺失优先 apt，源里没有则报错并给替代方案
+    local apt_missing=()
+    local m
+    for m in "${missing[@]}"; do
+        case "${m}" in
+            ${CC_NAME}|${CXX_NAME})
+                if [ "${COMPILER_FAMILY}" = "clang" ] && apt-cache show "${CC_NAME}" >/dev/null 2>&1; then
+                    apt_missing+=("${CC_NAME}")
+                elif [ "${COMPILER_FAMILY}" = "gcc" ] && apt-cache show "${CXX_NAME}" >/dev/null 2>&1; then
+                    apt_missing+=("${CC_NAME}" "${CXX_NAME}")
+                else
+                    die "apt 源中没有 ${CC_NAME}。Ubuntu 22.04 默认源只提供 gcc 9/10/11/12 与 clang 11-15；\
+gcc 更高版本可用 ubuntu-toolchain-r/test PPA 或 xPack 工具链（软链 gcc-13/g++-13 到 PATH 即可）"
+                fi
+                ;;
+            *) apt_missing+=("${m}") ;;
+        esac
+    done
+    if [ ${#apt_missing[@]} -gt 0 ]; then
+        ${SUDO} apt-get update -y
+        ${SUDO} apt-get install -y "${apt_missing[@]}" || die "依赖自动安装失败，请按上述清单手动安装后重跑"
+    fi
+    command -v "${CXX_NAME}" >/dev/null 2>&1 \
+        || die "编译器 ${CC_NAME} / ${CXX_NAME} 仍不可用"
+    info "编译环境安装完成（${CC_NAME}）"
 }
 
 # ========== 单个 CMake 包的编译安装 ==========
@@ -171,29 +247,29 @@ build_install() {  # build_install <src_dir> <name> <prefix> [额外CMake参数.
     local src="$1"; shift
     local name="$1"; shift
     local prefix="$1"; shift
-    local build_dir="${SRC_DIR}/build/${name}"
+    local build_dir="${BUILD_ROOT}/${name}"
 
-    info "==== 编译安装 ${name}（gcc-${GCC_VER}，${JOBS} 线程）===="
+    info "==== 编译安装 ${name}（${CC_NAME}，${JOBS} 线程）===="
     mkdir -p "${build_dir}"
-    CC="gcc-${GCC_VER}" CXX="g++-${GCC_VER}" \
+    CC="${CC_NAME}" CXX="${CXX_NAME}" \
     cmake -S "${src}" -B "${build_dir}" \
         -DCMAKE_BUILD_TYPE=Release \
         -DCMAKE_INSTALL_PREFIX="${prefix}" \
-        -DCMAKE_C_COMPILER="gcc-${GCC_VER}" \
-        -DCMAKE_CXX_COMPILER="g++-${GCC_VER}" \
+        -DCMAKE_C_COMPILER="${CC_NAME}" \
+        -DCMAKE_CXX_COMPILER="${CXX_NAME}" \
         -DCMAKE_FIND_USE_PACKAGE_REGISTRY=OFF \
         -DCMAKE_FIND_USE_SYSTEM_PACKAGE_REGISTRY=OFF \
         -DCMAKE_IGNORE_PREFIX_PATH="/opt/ros/humble" \
-        "$@" > "${SRC_DIR}/build/${name}-configure.log" 2>&1 \
-        || die "${name} 配置失败，日志: ${SRC_DIR}/build/${name}-configure.log"
+        "$@" > "${BUILD_ROOT}/${name}-configure.log" 2>&1 \
+        || die "${name} 配置失败，日志: ${BUILD_ROOT}/${name}-configure.log"
 
     cmake --build "${build_dir}" -j "${JOBS}" \
-        > "${SRC_DIR}/build/${name}-build.log" 2>&1 \
-        || die "${name} 编译失败，日志: ${SRC_DIR}/build/${name}-build.log"
+        > "${BUILD_ROOT}/${name}-build.log" 2>&1 \
+        || die "${name} 编译失败，日志: ${BUILD_ROOT}/${name}-build.log"
 
     cmake --install "${build_dir}" \
-        > "${SRC_DIR}/build/${name}-install.log" 2>&1 \
-        || die "${name} 安装失败，日志: ${SRC_DIR}/build/${name}-install.log"
+        > "${BUILD_ROOT}/${name}-install.log" 2>&1 \
+        || die "${name} 安装失败，日志: ${BUILD_ROOT}/${name}-install.log"
 
     info "==== ${name} 完成 ===="
 }
@@ -201,7 +277,7 @@ build_install() {  # build_install <src_dir> <name> <prefix> [额外CMake参数.
 # ========== Fast-DDS-Gen（Java/Gradle，无 GCC 编译） ==========
 build_gen() {
     local gen_src="${SRC_DIR}/Fast-DDS-Gen-${GEN_VER}"
-    local gen_out="${OUT_ROOT}/Fast-DDS-Gen-${GEN_VER}"
+    local gen_out="${OUT_ROOT}/${GEN_NAME}/Fast-DDS-Gen-${GEN_VER}"
 
     extract_pkg "Fast-DDS-Gen-${GEN_VER}"
     extract_pkg "IDL-Parser-${IDL_PARSER_VER}"
@@ -225,8 +301,8 @@ build_gen() {
 
     if [ ! -f "${gen_src}/share/fastddsgen/java/fastddsgen.jar" ]; then
         info "==== 构建 Fast-DDS-Gen（gradle，需 Java 17）===="
-        (cd "${gen_src}" && ./gradlew --no-daemon assemble > "${SRC_DIR}/build/fastdds-gen-build.log" 2>&1) \
-            || die "Fast-DDS-Gen 编译失败，日志: ${SRC_DIR}/build/fastdds-gen-build.log"
+        (cd "${gen_src}" && ./gradlew --no-daemon assemble > "${BUILD_ROOT}/fastdds-gen-build.log" 2>&1) \
+            || die "Fast-DDS-Gen 编译失败，日志: ${BUILD_ROOT}/fastdds-gen-build.log"
     fi
 
     # 组装成 thirdparty 参考布局：scripts/ + share/fastddsgen/java/fastddsgen.jar
@@ -246,16 +322,17 @@ build_gen() {
 }
 
 # ========== 主流程 ==========
-mkdir -p "${SRC_DIR}/build" "${OUT_ROOT}"
+# 预检不过不编译：先源码（齐全性+版本一致性），后编译环境（缺失可询问自动安装）
+check_sources
+check_env
 
-check_compiler
-check_and_install_deps
+mkdir -p "${BUILD_ROOT}" "${OUT_ROOT}"
 
 # 透传给 foonathan_memory_vendor 的 ExternalProject 内层构建（build 阶段生效）
-export CC="gcc-${GCC_VER}"
-export CXX="g++-${GCC_VER}"
+export CC="${CC_NAME}"
+export CXX="${CXX_NAME}"
 
-info "探测到版本: Fast-DDS ${FASTDDS_VER} / fastcdr ${FASTCDR_VER} / foonathan_memory_vendor ${FOONATHAN_VER} / python ${PYTHON_VER} / gen ${GEN_VER}"
+info "基线版本: Fast-DDS ${FASTDDS_VER} / fastcdr ${FASTCDR_VER} / foonathan_memory_vendor ${FOONATHAN_VER} / python ${PYTHON_VER} / gen ${GEN_VER}"
 
 # ---- C++ 库三件（安装进同一个 install 树，与 thirdparty/Fast-DDS-<ver>/install 一致） ----
 # vendor 包需强制 vendored 构建：若系统（如 /opt/ros）已装 foonathan_memory，
@@ -284,26 +361,32 @@ build_gen
 # ========== 产物校验 ==========
 
 info "输出根目录布局："
-find "${OUT_ROOT}" -maxdepth 2 -mindepth 1 | sort
+find "${OUT_ROOT}" -maxdepth 3 -mindepth 1 | sort
 
 if [ -f "${DDS_INSTALL}/lib/libfastdds.so" ] \
     && [ -d "${DDS_INSTALL}/include/fastdds" ] \
     && [ -d "${DDS_INSTALL}/share/fastdds/cmake" ]; then
-    info "校验通过：Fast-DDS 安装树齐全"
-    info "GCC 版本确认：$(strings "${DDS_INSTALL}/lib/libfastdds.so.3.6" | grep -m1 '^GCC:')"
+    info "校验通过：Fast-DDS 安装树齐全（${CC_NAME} 代：${OUT_ROOT}/${GEN_NAME}/）"
+    if [ "${COMPILER_FAMILY}" = "gcc" ]; then
+        # GCC 构建的 .so 经 GCC crt 对象嵌入编译器指纹；clang 构建的产物无此指纹
+        info "编译器指纹：$(strings "${DDS_INSTALL}/lib/libfastdds.so.3.6" | grep -m1 '^GCC:')"
+    fi
 else
-    die "校验失败：Fast-DDS 安装树缺少关键产物，请检查 tmp/source_code/build/*.log"
+    die "校验失败：Fast-DDS 安装树缺少关键产物，请检查 ${BUILD_ROOT}/*.log"
 fi
 
 if [ -f "${PY_INSTALL}/lib/python3.10/site-packages/fastdds/__init__.py" ]; then
     info "校验通过：Fast-DDS-python 绑定已生成"
 else
-    warn "Fast-DDS-python 产物不完整（python 版本可能非 3.10），请检查 build/fastdds-python-*.log"
+    warn "Fast-DDS-python 产物不完整（python 版本可能非 3.10），请检查 ${BUILD_ROOT}/fastdds-python-*.log"
 fi
 
 if [ -f "${OUT_ROOT}/Fast-DDS-Gen-${GEN_VER}/share/fastddsgen/java/fastddsgen.jar" ]; then
-    info "校验通过：fastddsgen.jar 已生成"
+    info "校验通过：fastddsgen.jar 已生成（${CC_NAME} 代内）"
 fi
 
-info "完成。可整体替换 thirdparty 对应目录使用。"
+info "完成。将 ${CC_NAME} 代的产物覆盖 thirdparty 即可切换基线（整代自包含，可直接打包）："
+info "    cp -r ${OUT_ROOT}/${GEN_NAME}/Fast-DDS-${FASTDDS_VER} ${REPO_ROOT}/thirdparty/"
+info "    cp -r ${OUT_ROOT}/${GEN_NAME}/Fast-DDS-python-${PYTHON_VER} ${REPO_ROOT}/thirdparty/"
+info "    cp -r ${OUT_ROOT}/${GEN_NAME}/Fast-DDS-Gen-${GEN_VER} ${REPO_ROOT}/thirdparty/"
 info "冒烟验证样例: thirdparty/test/（C++ hello_world 与 Python 绑定模块，构建方法见 thirdparty/test/README.md）"

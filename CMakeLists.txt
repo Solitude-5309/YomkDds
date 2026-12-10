@@ -5,7 +5,7 @@ include(cmake/AbiInfo.cmake)
 # YomkServer 版本检测模块：find_package(YomkServer) 之后调用 yomk_server_version_check()
 include(cmake/YomkServerVersionCheck.cmake)
 
-project(YomkDds VERSION 2.8.12 LANGUAGES CXX)
+project(YomkDds VERSION 2.8.13 LANGUAGES CXX)
 
 # 依赖解析环境净化（防 ROS 泄漏）：
 # - 机器装有 ROS（/opt/ros/humble/bin 在 PATH 中，CMake 会从 PATH 推导前缀），

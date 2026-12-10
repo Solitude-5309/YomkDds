@@ -9,6 +9,7 @@ compile_commands.json
 .vscode/
 .trae/
 .qoder/
+.claude/
 tmp/
 *~
 *.autosave

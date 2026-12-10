@@ -5,7 +5,7 @@ include(cmake/AbiInfo.cmake)
 # YomkServer 版本检测模块：find_package(YomkServer) 之后调用 yomk_server_version_check()
 include(cmake/YomkServerVersionCheck.cmake)
 
-project(YomkDds VERSION 2.8.14 LANGUAGES CXX)
+project(YomkDds VERSION 2.8.15 LANGUAGES CXX)
 
 # 依赖解析环境净化（防 ROS 泄漏）：
 # - 机器装有 ROS（/opt/ros/humble/bin 在 PATH 中，CMake 会从 PATH 推导前缀），
@@ -136,16 +136,21 @@ install(FILES
 # idl/std_msgs.idl 生成并安装（C++ 头文件落 include/yomk/dds_idl/，库落 lib/）
 
 # 随库安装第三方基线：gcc-11 代（仓库内唯一预编译代）
+# USE_SOURCE_PERMISSIONS：保留源树执行位（bin/fastdds、fast-discovery-server 等
+# CLI 包装脚本与可执行文件），缺省时 install(DIRECTORY) 一律落 644 致 CLI 无法执行
 install(DIRECTORY thirdparty/gcc-11/Fast-DDS-3.6.1/install/
     DESTINATION .
+    USE_SOURCE_PERMISSIONS
 )
 
 install(DIRECTORY thirdparty/gcc-11/Fast-DDS-python-2.6.1/install/
     DESTINATION .
+    USE_SOURCE_PERMISSIONS
 )
 
 install(DIRECTORY thirdparty/gcc-11/Fast-DDS-Gen-4.3.0/
     DESTINATION .
+    USE_SOURCE_PERMISSIONS
 )
 
 # IDL 类型一键安装脚本随库装入 <prefix>/bin（与安装树内 fastddsgen 配套：

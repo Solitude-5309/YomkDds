@@ -6,7 +6,7 @@
 >
 > **前置条件**：Ubuntu 22.04、C++17 编译器、CMake ≥ 3.14、YomkServer 已安装且环境变量 `YOMK_PREFIX_PATH` 已指向安装路径（由框架 `build_ubuntu.sh` 安装时自动配置）；`sudo` 仅安装阶段需要（写 `/etc/ld.so.conf.d/yomk.conf` 与 `ldconfig`）。
 >
-> **编译器适配**：GCC 9-13 / Clang 11-15 十代实测通过（构建 + 全量测试 22/22 + ROS2 互通），`./build_ubuntu.sh --gcc 11` / `--clang 15` 分代构建；仓库自带 gcc-11 预编译基线，默认模式自动匹配系统默认编译器对应代（缺失时按报错重编，不回退混编）。详见 [环境搭建与编译安装](docs/manual/setup-and-build.md)。
+> **编译器适配**：GCC 9-13 / Clang 11-15 十代验证通过（构建 + 全量测试 + ROS2 互通），`./build_ubuntu.sh --gcc 11` / `--clang 15` 分代构建；仓库自带 gcc-11 预编译基线，默认模式自动匹配系统默认编译器对应代（缺失时按报错重编，不回退混编）。详见 [环境搭建与编译安装](docs/manual/setup-and-build.md)。
 
 ## 1 文档
 

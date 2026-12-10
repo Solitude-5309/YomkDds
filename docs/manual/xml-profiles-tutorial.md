@@ -54,6 +54,8 @@
 
 要点：同一文件可共存多档；同文件多个默认档只取首个，避免写多个 `is_default_profile="true"`。
 
+> 提示：本节示例沿用运行时习惯的 `<profiles xmlns=".../fastRTPS_Profiles">` 根形态（Fast DDS 运行时可加载）；若需通过 `fastdds xml validate` 的 XSD 校验，用下文「场景扩展」一节的 `<dds xmlns="http://www.eprosima.com">` 根形态（两种运行时均生效）。
+
 ### 第 2 步：load_cfg 链式加载并检查返回值
 
 链式的两种形态（[xml-profiles.md](../features/xml-profiles.md) 原文）：
@@ -170,6 +172,215 @@ cmake --build build
 | 具名档没命中、走了默认档 | 三级提取链第一级按节点名 `profile_name` **精确匹配**——检查 XML 的 `profile_name` 与 `yomk::dds().node(...)` 首参是否逐字节一致 |
 | 想让多个节点共用不同配置却只命中同一档 | 同文件多默认档只取首个：需要差异化配置时为每个节点写独立具名档（`profile_name` 等于节点名），默认档只作兜底 |
 | 节点名与预期不符 | 命中后节点名仍最后覆盖：profile 只提供 participant 配置，participant 仍以 `yomk::dds().node(...)` 传入的节点名命名，属正常 |
+| `TRANSPORT_UDPV4 Error: All whitelist interfaces were filtered out` | `interfaceWhiteList` 的 IP 不在本机任何网卡上——多机部署时每台机器写的是自己的 IP，粘了别人的文件会出现此错；改正为本机 IP 后重试。此错误下 participant 仍可创建，但 UDP 传输被丢弃，同机仅剩 SHM 可通信，跨机不通 |
+
+## 场景扩展：多网卡与多机通信（传输描述符 + 静态单播发现）
+
+典型痛点：多网卡机器上多播路由歧义（PDP 多播从"错误"网卡发出/进入，发现时好时坏），或跨网段部署时多播根本不可达。解决方案是把发现从多播改为**静态单播 initialPeersList**，并用 `interfaceWhiteList` 把 UDP 传输钉在指定网卡上——两者都经 XML profiles 下发，业务代码零改动。
+
+### 方案 XML（每台机器一份，`interfaceWhiteList` 写自身 IP）
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<dds>
+  <profiles xmlns="http://www.eprosima.com/XMLSchemas/fastRTPS_Profiles">
+    <transport_descriptors>
+      <transport_descriptor>
+        <transport_id>UDPv4_transport</transport_id>
+        <type>UDPv4</type>
+        <!-- 大缓冲需内核放行，否则被钳制为 net.core.rmem_max（默认 208KB）且静默回落：
+             sudo sysctl -w net.core.rmem_max=10388608 net.core.wmem_max=10388608 -->
+        <sendBufferSize>10388608</sendBufferSize>
+        <receiveBufferSize>10388608</receiveBufferSize>
+        <!-- 多网卡时锁本机网卡（每台机器写自己的 IP，非五台共用）；单网卡可整段删掉 -->
+        <interfaceWhiteList>
+          <address>192.168.100.101</address>
+        </interfaceWhiteList>
+      </transport_descriptor>
+
+      <transport_descriptor>
+        <transport_id>SHM_transport</transport_id>
+        <type>SHM</type>
+        <segment_size>8388608</segment_size>
+        <port_queue_capacity>1024</port_queue_capacity>
+      </transport_descriptor>
+    </transport_descriptors>
+
+    <participant profile_name="participant_profile" is_default_profile="true">
+      <rtps>
+        <useBuiltinTransports>false</useBuiltinTransports>
+        <userTransports>
+          <transport_id>SHM_transport</transport_id>
+          <transport_id>UDPv4_transport</transport_id>
+        </userTransports>
+        <builtin>
+          <!-- 静态单播发现：列全部节点 IP（含自己，无害）。
+               不写 port：由运行时按 domain 自动推导（7400+250×domain），一份配置全域通用 -->
+          <initialPeersList>
+            <locator><udpv4><address>192.168.100.101</address></udpv4></locator>
+            <locator><udpv4><address>192.168.100.102</address></udpv4></locator>
+            <locator><udpv4><address>192.168.100.103</address></udpv4></locator>
+            <locator><udpv4><address>192.168.100.104</address></udpv4></locator>
+            <locator><udpv4><address>192.168.100.105</address></udpv4></locator>
+          </initialPeersList>
+        </builtin>
+      </rtps>
+    </participant>
+  </profiles>
+</dds>
+```
+
+配置要点：
+
+| 配置项 | 说明 |
+|---|---|
+| `interfaceWhiteList` | **每台机器写自己的网卡 IP**（上例 `101` 是 101 这台机器的文件），不是五台共用一份；白名单同时约束发现与数据通道，多网卡歧义即被消除 |
+| `initialPeersList` 不写 port | **推荐不写**：运行时按 domain 自动推导端口（公式 `7400 + 250×domain`），一份配置全域通用；显式写 port（如 7400）会把发现钉死到特定 domain，换 domain 即失效 |
+| `useBuiltinTransports=false` + `userTransports` | 关闭内置传输（含 LARGE_DATA），`SHM` 在前 `UDPv4` 在后——顺序即优先级，同机走共享内存、跨机走 UDP |
+| `sendBufferSize/receiveBufferSize` | 大缓冲需内核放行：`sudo sysctl -w net.core.rmem_max=10388608 net.core.wmem_max=10388608`（持久化写入 `/etc/sysctl.conf`），默认值 208KB 时被内核钳制且 Fast DDS 静默回落 |
+| `segment_size` | SHM 段大小需 ≥ 单条消息最大尺寸；SHM 天然限本机，不受白名单影响 |
+| 命名空间写法 | `xmlns` 置于 `<profiles>`（本文原样）运行时加载成功；注：`fastdds xml validate` 的 XSD 校验器比运行时严格，会拒绝此写法——以运行时为准，校验器仅作参考 |
+
+### 部署与验证
+
+1. 每台机器部署一份上述文件（`interfaceWhiteList` 各写自身 IP），保存为如 `/etc/yomk/multi_nic.xml`；
+2. 业务进程在**首次创建节点前**调用 `yomk::dds().xml(path).load_cfg()`（链式终结点，不调用整条链不执行）；不想改代码时可配合双环境变量用无参形态，或直接用 `yomkdds` CLI（子命令创建节点前自动 load_cfg）：
+
+```bash
+export YOMKDDS_USE_XML_PROFILE=true
+export YOMKDDS_XML_PROFILE_PATH=/etc/yomk/multi_nic.xml
+```
+
+3. 验证载体：两台机器各跑一个业务进程（或 `yomkdds topic print/pub`）互通即配置生效；**勿以示例程序为验证载体**——示例不含 load_cfg 调用，XML 对其不生效；加载失败的回显与排障见上文「常见错误与排障」首行。
+
+## 场景扩展：发现服务器模式（1 SERVER + N CLIENT 的多机发现）
+
+多机部署的第二种方案：一台机器跑发现服务器（SERVER），其余全部作为 CLIENT 直连。相比上一节的静态单播 initialPeersList，DS 模式新增/变更节点无需修改其余机器的配置文件，扩展性更好。
+
+### 方案 XML（SERVER 与 CLIENT 各一份；两处写法必须按本文，原因见「配置要点」）
+
+**SERVER（192.168.100.101）**：`metatrafficUnicastLocatorList` 必须写在 `<builtin>` 下、与 `discovery_config` **平级**——放在 `discovery_config` 内部会加载失败（报 `Invalid element found into 'discoverySettingsType'`），即使个别版本不报错，server 也会监听缺省端口而非 11811：
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<dds>
+  <profiles xmlns="http://www.eprosima.com/XMLSchemas/fastRTPS_Profiles">
+    <transport_descriptors>
+      <transport_descriptor>
+        <transport_id>UDPv4_transport</transport_id>
+        <type>UDPv4</type>
+        <sendBufferSize>10388608</sendBufferSize>
+        <receiveBufferSize>10388608</receiveBufferSize>
+        <interfaceWhiteList>
+          <address>192.168.100.101</address>
+        </interfaceWhiteList>
+      </transport_descriptor>
+
+      <transport_descriptor>
+        <transport_id>SHM_transport</transport_id>
+        <type>SHM</type>
+        <segment_size>8388608</segment_size>
+        <port_queue_capacity>1024</port_queue_capacity>
+      </transport_descriptor>
+    </transport_descriptors>
+    <participant profile_name="server_profile" is_default_profile="true">
+      <rtps>
+        <useBuiltinTransports>false</useBuiltinTransports>
+        <userTransports>
+          <transport_id>SHM_transport</transport_id>
+          <transport_id>UDPv4_transport</transport_id>
+        </userTransports>
+        <builtin>
+          <discovery_config>
+            <discoveryProtocol>SERVER</discoveryProtocol>
+          </discovery_config>
+          <metatrafficUnicastLocatorList>
+            <locator>
+              <udpv4>
+                <address>192.168.100.101</address>
+                <port>11811</port>
+              </udpv4>
+            </locator>
+          </metatrafficUnicastLocatorList>
+        </builtin>
+      </rtps>
+    </participant>
+  </profiles>
+</dds>
+```
+
+**CLIENT（192.168.100.102 / .103，各一份、传输块与白名单写各自 IP）**：`discoveryServersList` 内**直接写 `<locator>`**——不要用 `<RemoteServer prefix=...>` 包装（该写法加载即失败，报 `Node 'discoveryServersList' without content`）。serverId 由 locator 在列表中的下标隐含，无需配置 GUID 前缀：
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<dds>
+  <profiles xmlns="http://www.eprosima.com/XMLSchemas/fastRTPS_Profiles">
+    <transport_descriptors>
+      <transport_descriptor>
+        <transport_id>UDPv4_transport</transport_id>
+        <type>UDPv4</type>
+        <sendBufferSize>10388608</sendBufferSize>
+        <receiveBufferSize>10388608</receiveBufferSize>
+        <interfaceWhiteList>
+          <address>192.168.100.102</address>
+        </interfaceWhiteList>
+      </transport_descriptor>
+
+      <transport_descriptor>
+        <transport_id>SHM_transport</transport_id>
+        <type>SHM</type>
+        <segment_size>8388608</segment_size>
+        <port_queue_capacity>1024</port_queue_capacity>
+      </transport_descriptor>
+    </transport_descriptors>
+    <participant profile_name="client_profile" is_default_profile="true">
+      <rtps>
+        <useBuiltinTransports>false</useBuiltinTransports>
+        <builtin>
+          <discovery_config>
+            <discoveryProtocol>CLIENT</discoveryProtocol>
+            <discoveryServersList>
+              <locator>
+                <udpv4>
+                  <address>192.168.100.101</address>
+                  <port>11811</port>
+                </udpv4>
+              </locator>
+            </discoveryServersList>
+          </discovery_config>
+        </builtin>
+      </rtps>
+    </participant>
+  </profiles>
+</dds>
+```
+
+### 启动 server 进程
+
+XML 只是 CLIENT/SERVER 参与者的配置载体，server 进程本身用官方 CLI 拉起，`-i` 必须**等于 client 侧列表的下标**（第一条 locator 对应 serverId 0）：
+
+```bash
+# 192.168.100.101 上（后台常驻）
+fastdds discovery -i 0 -l 192.168.100.101 -p 11811
+# server 的 GUID prefix 由 -i 自动生成（44.53.<serverId>.5f...），client 按下标隐含，无需配置
+# 即 "DS" + serverId + "_EPROSIMA"；client 按列表下标隐含该前缀，无需配置
+```
+
+### 配置要点
+
+| 配置项 | 说明 |
+|---|---|
+| SERVER 的 locator 放置 | `metatrafficUnicastLocatorList` 放 `discovery_config` **内部**时运行时静默忽略 + XSD 拒绝——必须移到 `<builtin>` 下与 `discovery_config` 平级 |
+| `discoveryServersList` | 直接写 `<locator>`；`<RemoteServer prefix=...>` 包装会加载失败（报 `Node 'discoveryServersList' without content`），serverId 由列表下标隐含 |
+| serverId 对应 | server `-i <N>` ↔ client 列表第 N 项（0 起）；server 前缀自动生成为 `44.53.<N>.5f...`，与 YomkDds 直配（仅 IP:port，按下标）同一约定 |
+| SERVER locator 放置 | `metatrafficUnicastLocatorList` 必须在 `<builtin>` 下与 `discovery_config` 平级——放 `discovery_config` 内部会加载失败（报 `Invalid element found into 'discoverySettingsType'`），且该标签被忽略时 server 会监听缺省端口 |
+
+### YomkDds 集成边界与推荐
+
+- YomkDds 用户**优先用直配**（环境变量下 serverLocator 串 `IP:port`，免 GUID、免 XML，语义与本节 direct locator 完全一致），流程见 [discovery-server-tutorial.md](./discovery-server-tutorial.md)；该路径已被十编译器全量测试覆盖
+- XML 的 DS 配置适合"多节点共用一份文件化配置"的场景；与直配同时设置时，**直配覆盖 XML 的 `discoveryServersList`**（合并语义见 [discovery-server.md](../features/discovery-server.md)）
+- XML 经 `yomk::dds().xml(path).load_cfg()`（或环境变量 + 无参 `load_cfg()`）加载；`load_cfg` 是链式终结点，不调用即整条链不执行——示例程序不含 load_cfg 调用，验证 XML 请勿以示例进程为载体
+
 
 ## 延伸阅读
 

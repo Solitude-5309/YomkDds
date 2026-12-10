@@ -7,7 +7,7 @@
 #   --type 监听协议，缺省 udp；tcp 模式 client 走 YOMKDDS_TCP_DISCOVER_SERVERS 直配
 # 前台运行，Ctrl+C 停止；server id 固定 -i 0。
 #
-# 二进制定位：按序探测 YomkServer/Fast DDS 安装（thirdparty/Fast-DDS 编译安装产物）中的
+# 二进制定位：按序探测 YomkServer/Fast DDS 安装（thirdparty/<编译器代>（gcc-11 基线）编译安装产物）中的
 # fast-discovery-server 工具；若安装产物缺执行位，拷贝到临时目录补执行位运行（不动系统文件、
 # 免 sudo），退出时自动清理。动态库依赖经 ldconfig 缓存解析（build_ubuntu.sh 已注册），
 # 与示例程序运行条件一致。

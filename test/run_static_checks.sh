@@ -98,7 +98,7 @@ if [ ${RUN_CPPCHECK} -eq 1 ]; then
         --verbose -j"$(nproc)" \
         --inline-suppr --suppress=missingIncludeSystem --suppress=toomanyconfigs \
         -I "${REPO_DIR}/include/dds" \
-        -I "${REPO_DIR}/thirdparty/Fast-DDS-3.6.1/install/include" \
+        -I "${REPO_DIR}/thirdparty/gcc-11/Fast-DDS-3.6.1/install/include" \
         -I "${YOMK_PREFIX_PATH:-/opt/yomk}/include" \
         --suppress='*:*/thirdparty/*' \
         --suppress="*:${YOMK_PREFIX_PATH:-/opt/yomk}/include/*" \

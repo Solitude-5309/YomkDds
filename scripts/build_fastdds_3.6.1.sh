@@ -334,7 +334,7 @@ export CXX="${CXX_NAME}"
 
 info "基线版本: Fast-DDS ${FASTDDS_VER} / fastcdr ${FASTCDR_VER} / foonathan_memory_vendor ${FOONATHAN_VER} / python ${PYTHON_VER} / gen ${GEN_VER}"
 
-# ---- C++ 库三件（安装进同一个 install 树，与 thirdparty/Fast-DDS-<ver>/install 一致） ----
+# ---- C++ 库三件（安装进同一个 install 树，与 thirdparty/<族>-<N>/Fast-DDS-<ver>/install 一致） ----
 # vendor 包需强制 vendored 构建：若系统（如 /opt/ros）已装 foonathan_memory，
 # vendor 会探测到并跳过内层构建，导致安装树缺 include/foonathan 等产物
 extract_pkg "foonathan_memory_vendor-${FOONATHAN_VER}"

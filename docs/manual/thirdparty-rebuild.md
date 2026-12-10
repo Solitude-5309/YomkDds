@@ -6,7 +6,7 @@
 
 按本文档操作完后，你将得到：
 
-1. 一棵由指定 GCC 版本从源码编译出的 `thirdparty` 风格输出树（`<输出根>/gcc-<N>/Fast-DDS-<版本>/install/` 等，Gen 单份），与仓库 `thirdparty/` 同构，可直接整体替换；
+1. 一棵由指定编译器从源码编译出的代目录，直接落仓库 `thirdparty/<族>-<N>/`（`gcc-11/`、`clang-15/` 等，Gen 随代归档），build_ubuntu.sh 多编译器模式按此解析；
 2. 一套可复用的源码工作区：官方发布压缩包保留在源码目录，脚本按需解压同名目录，重跑幂等；
 3. 三个组件全部通过脚本自检：C++ 库、Python 绑定、fastddsgen。
 
@@ -44,8 +44,9 @@ cp Fast-DDS-3.6.1.tar.gz tmp/source_code/
 ### 第 2 步：运行重建脚本
 
 ```bash
-./scripts/build_fastdds_3.6.1.sh --gcc 11 -d tmp/source_code -o tmp/thirdparty
-# Clang 同理：./scripts/build_fastdds_3.6.1.sh --clang 15 -d tmp/source_code -o tmp/thirdparty
+# 产物直接落仓库 thirdparty/<族>-<N>/（-o 固定指仓库 thirdparty/）
+./scripts/build_fastdds_3.6.1.sh --gcc 11 -d tmp/source_code -o thirdparty
+# Clang 同理：./scripts/build_fastdds_3.6.1.sh --clang 15 -d tmp/source_code -o thirdparty
 ```
 
 参数说明：
@@ -54,7 +55,7 @@ cp Fast-DDS-3.6.1.tar.gz tmp/source_code/
 |---|---|---|
 | `--gcc N` / `--clang N` | gcc 11 | 编译器族与版本：gcc 9/10/11/12/13 或 clang 11/12/13/14/15；产物落 `<o>/<族>-<N>/`，构建目录落 `<d>/build-<族>-<N>/`，两族并存互不覆盖 |
 | `-d DIR` | `tmp/source_code` | 源码目录（内含压缩包；相对路径按仓库根解析） |
-| `-o DIR` | `tmp/thirdparty` | 输出根目录（thirdparty 风格；相对路径按仓库根解析） |
+| `-o DIR` | `<仓库根>/thirdparty` | 输出根目录：代目录直接落 `thirdparty/<族>-<N>/`，build_ubuntu.sh 多编译器模式按此解析 |
 | `-j N` | `nproc` | C++ 编译并行线程数 |
 
 脚本自动完成的防护（无需干预，了解即可）：
@@ -67,30 +68,21 @@ cp Fast-DDS-3.6.1.tar.gz tmp/source_code/
 
 C++ 三件（foonathan_memory_vendor → fastcdr → fastdds）依次 cmake 编译安装到同一个 install 树；随后 SWIG Python 绑定；最后 gradle 构建 fastddsgen.jar。8 线程下全程约 6-10 分钟（首次 gradle 需额外下载发行版）。
 
-### 第 4 步：确认产物并替换 thirdparty
+### 第 4 步：确认产物
 
-脚本自检通过后打印输出树布局。编译产物按 GCC 版本分代存放（不同代并存互不覆盖；Gen 为 Java 产物与编译器无关，随代归档使整代自包含便于打包）：
+脚本自检通过后打印输出树布局。产物**直接落仓库 `thirdparty/` 下的代目录**（无中转、无需拷贝；Gen 为 Java 产物与编译器无关，随代归档使整代自包含）：
 
 ```
-<输出根>/
-├── gcc-11/  clang-15/                        # 代目录按 <编译器族>-<版本> 命名，整代自包含，与仓库 thirdparty/ 同构
+thirdparty/
+├── gcc-11/                                  # 仓库自带预编译基线（与本脚本产物同构）
 │   ├── Fast-DDS-3.6.1/install/              # foonathan_memory + fastcdr + fastdds
 │   │   ├── bin/  include/  lib/  share/  tools/
 │   ├── Fast-DDS-python-2.6.1/install/       # lib/python3.10/site-packages/fastdds + cmake 配置
 │   └── Fast-DDS-Gen-4.3.0/                  # scripts/ + share/fastddsgen/java/fastddsgen.jar
-└── gcc-10/                                  # 换 --gcc 10 再跑一次即并存的另一代（Gen 也随代归档，便于打包）
+└── gcc-10/  clang-15/ ...                   # 换 --gcc/--clang 再跑即并存的另一代
 ```
 
-确认无误后将目标代的编译产物整体覆盖仓库 `thirdparty/`（切换基线 = 换拷贝哪一代）：
-
-```bash
-cp -r tmp/thirdparty/gcc-11/Fast-DDS-3.6.1 thirdparty/
-cp -r tmp/thirdparty/gcc-11/Fast-DDS-python-2.6.1 thirdparty/
-cp -r tmp/thirdparty/gcc-11/Fast-DDS-Gen-4.3.0 thirdparty/
-# 三条命令即整代切换；gen 为 Java 产物与编译器无关，随代归档仅为打包自包含
-```
-
-替换后按既有流程使用（见 [thirdparty 使用说明](../../thirdparty/docs/fastdds_readme.md)）；重新安装到 `/opt/yomk` 走仓库根 `build_ubuntu.sh` 的 install 规则。
+重编即生效：默认模式（无参）自动探测系统默认编译器并使用 `thirdparty/<族>-<N>/` 对应代——把系统默认编译器对应的代编进 thirdparty/ 后，`./build_ubuntu.sh` 无参即同编译器构建；也可显式 `./build_ubuntu.sh --<族> <N>` 指定（构建/安装全落 `build-<族>-<N>/` 分代目录，不触碰 /opt/yomk）。代缺失时默认模式 configure 报错（不回退混编）。重编产物的使用方法见 [thirdparty 使用说明](../../thirdparty/docs/fastdds_readme.md)。
 
 ## 预期输出
 

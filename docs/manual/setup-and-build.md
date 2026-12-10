@@ -140,6 +140,39 @@ ExampleYomkDdsTopic
 
 程序自动退出、返回码为 0 即安装验证通过。
 
+## 多编译器构建（可选）
+
+默认模式使用系统默认编译器并安装到 `/opt/yomk`。指定编译器时进入多编译器模式：免交互（YomkServer 路径取 `YOMK_PREFIX_PATH`），构建/安装全部隔离在分代目录中，不触碰 `/opt/yomk`、不注册 ldconfig、全程无需 sudo：
+
+```bash
+./build_ubuntu.sh --gcc 9        # 指定 GCC 版本（须已安装 gcc-N/g++-N）
+./build_ubuntu.sh --clang 15     # 指定 Clang 版本（须已安装 clang-N/clang++-N）
+```
+
+**默认模式（无参）同样按编译器探测**：取系统默认编译器实际版本（`g++ -dumpversion`，g++ 优先、回退 clang++），自动使用 `thirdparty/<族>-<N>/` 对应代（仓库自带 gcc-11 代即此语义）；**代缺失时 configure 直接报错并给出重编命令，不回退混编**——主库与 Fast DDS 必须同编译器，混编产物在用户程序崩溃后无法排查。
+
+工作方式：
+
+- **Fast DDS 代目录**：引用 `thirdparty/<族>-<N>/Fast-DDS-3.6.1/install`（仓库自带 gcc-11 代；其他版本先按 [thirdparty-rebuild.md](./thirdparty-rebuild.md) 重编，缺失时报错）
+- **分代隔离**：构建目录 `build-gcc-<N>` / `build-clang-<N>`、IDL 目录 `build_idl-gcc-<N>`，多版本产物互不覆盖
+- **自包含安装**：本代 libYomkDds / libstd_msgs（同编译器构建）与代内 Fast-DDS 树、fastddsgen 一并装入 `build-<族>-<N>/install`
+- **运行环境**：示例与测试的产物经构建 rpath 已自动指向本代库，直接运行即可；gcc-13（xPack 工具链，apt 默认源无此版本）由脚本自动注入链接参数与运行时库
+
+### 编译器适配矩阵
+
+YomkDds 在以下编译器组合上完成「主库构建 + msg 类型库同编译器构建 + 全量测试 22/22 + ROS2 真机互通双向」验证（Ubuntu 22.04，2026-12-10）：
+
+| 编译器 | 版本 | 构建指定方式 |
+|---|---|---|
+| GCC | 9 / 10 / 11 / 12 / 13 | `./build_ubuntu.sh --gcc <ver>` |
+| Clang | 11 / 12 / 13 / 14 / 15 | `./build_ubuntu.sh --clang <ver>` |
+
+说明：
+
+- 仓库自带 gcc-11 预编译基线（`thirdparty/gcc-11/`），其余版本重编对应代后即可构建验证
+- 各代产物互不覆盖，测试运行器 `--bin` 指定对应 `build-<族>-<N>/test` 即逐版本回归
+- 仅覆盖 Linux/Ubuntu；跨平台（Windows 等）不在本仓库范围
+
 ## 常见错误与排障
 
 | 现象 | 原因与处理 |
@@ -154,6 +187,6 @@ ExampleYomkDdsTopic
 
 ## 延伸阅读
 
-- [thirdparty-rebuild.md](./thirdparty-rebuild.md)——用指定 GCC 版本从官方压缩包重建 thirdparty 三件套（换编译器/换版本/离线重建）
+- [thirdparty-rebuild.md](./thirdparty-rebuild.md)——按编译器重编第三方 Fast DDS 代目录（换编译器/换版本/离线重建）
 - [quick-start.md](./quick-start.md)——安装完成后 5 分钟跑通第一个发布订阅程序
 - [返回手册入口](./README.md)——查看完整学习路径与场景导航

@@ -5,7 +5,7 @@ include(cmake/AbiInfo.cmake)
 # YomkServer 版本检测模块：find_package(YomkServer) 之后调用 yomk_server_version_check()
 include(cmake/YomkServerVersionCheck.cmake)
 
-project(YomkDds VERSION 2.8.13 LANGUAGES CXX)
+project(YomkDds VERSION 2.8.14 LANGUAGES CXX)
 
 # 依赖解析环境净化（防 ROS 泄漏）：
 # - 机器装有 ROS（/opt/ros/humble/bin 在 PATH 中，CMake 会从 PATH 推导前缀），
@@ -50,7 +50,9 @@ include_directories(${YomkServer_INCLUDE_DIRS})
 link_directories(${YomkServer_LIB_DIR})
 
 # Set third-party directory
-set(THIRD_PARTY_DIR "${CMAKE_CURRENT_LIST_DIR}/thirdparty")
+# 默认模式按系统默认编译器探测代目录（thirdparty/<族>-<N>/，见 ResolveFastDdsGen.cmake）；
+# 仓库自带 gcc-11 代基线；-DYOMK_THIRD_PARTY_DIR=<路径> 恒优先（多编译器构建注入）
+include(cmake/ResolveFastDdsGen.cmake)
 # PREPEND 保留上面的 YOMK_PREFIX_PATH 兜底（thirdparty 缺失时依赖安装态）
 list(PREPEND CMAKE_PREFIX_PATH "${THIRD_PARTY_DIR}/Fast-DDS-3.6.1/install")
 find_package(fastdds 3 REQUIRED)
@@ -133,15 +135,16 @@ install(FILES
 # msg 类型 C++ 头文件/库不再由本工程编译安装：改由 scripts/yomkdds_build_idl.sh 编译
 # idl/std_msgs.idl 生成并安装（C++ 头文件落 include/yomk/dds_idl/，库落 lib/）
 
-install(DIRECTORY thirdparty/Fast-DDS-3.6.1/install/
+# 随库安装第三方基线：gcc-11 代（仓库内唯一预编译代）
+install(DIRECTORY thirdparty/gcc-11/Fast-DDS-3.6.1/install/
     DESTINATION .
 )
 
-install(DIRECTORY thirdparty/Fast-DDS-python-2.6.1/install/
+install(DIRECTORY thirdparty/gcc-11/Fast-DDS-python-2.6.1/install/
     DESTINATION .
 )
 
-install(DIRECTORY thirdparty/Fast-DDS-Gen-4.3.0/
+install(DIRECTORY thirdparty/gcc-11/Fast-DDS-Gen-4.3.0/
     DESTINATION .
 )
 

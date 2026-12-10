@@ -176,10 +176,14 @@ MODULE_SRC_BASE="$(python3 -c "from sysconfig import get_path; print(get_path('p
 # 依赖解析：安装前缀优先，回退框架前缀（与生成工具同源）——
 # 自定义前缀可能尚无 Fast-DDS 安装树，find_package(fastcdr/fastdds) 需回退解析
 echo "-- 编译 msg 类型工程..."
+# CC/CXX 环境变量存在时透传给 cmake（多编译器构建：std_msgs 必须与主库同编译器）；
+# 未设置时走 cmake 默认（AbiInfo/系统默认），行为与历史一致
 cmake -S "${GENDIR}" -B "${GENDIR}/build" \
     -DCMAKE_PREFIX_PATH="${INSTALL_PREFIX};${INSTALL_PREFIX_DEFAULT}" \
     -DCMAKE_INSTALL_PREFIX="${INSTALL_PREFIX}" \
     -DCMAKE_BUILD_TYPE=Release \
+    ${CC:+-DCMAKE_C_COMPILER=${CC}} \
+    ${CXX:+-DCMAKE_CXX_COMPILER=${CXX}} \
     || fail "msg 类型工程 cmake 配置失败"
 cmake --build "${GENDIR}/build" -j"$(nproc)" || fail "msg 类型工程编译失败"
 # -------------el 5. 编译 ----------------
@@ -270,11 +274,12 @@ for m in ${MOVED_IMPORTS}; do
     else
         # 自定义前缀：全链导入须断言命中安装前缀——框架侧若有同名旧模块，
         # 常规包遮蔽会让 import 命中框架副本，"通过"不能证明本次安装有效
-        if LD_LIBRARY_PATH="${INSTALL_PREFIX}/lib:${INSTALL_PREFIX_DEFAULT}/lib" \
+        # LD_LIBRARY_PATH 采用追加式：保留外部注入（如 gcc-13/xPack 需前置 xpack lib64）
+        if LD_LIBRARY_PATH="${INSTALL_PREFIX}/lib:${INSTALL_PREFIX_DEFAULT}/lib${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}" \
                 PYTHONPATH="${SITE_PACKAGES}:${FRAMEWORK_SITE}" \
                 python3 -c "import ${m} as _m, os; assert os.path.realpath(_m.__file__).startswith(os.path.realpath('${INSTALL_PREFIX}'))" 2>/dev/null; then
             echo "-- ${m} 导入通过（命中安装前缀）"
-        elif LD_LIBRARY_PATH="${INSTALL_PREFIX}/lib:${INSTALL_PREFIX_DEFAULT}/lib" \
+        elif LD_LIBRARY_PATH="${INSTALL_PREFIX}/lib:${INSTALL_PREFIX_DEFAULT}/lib${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}" \
                 PYTHONPATH="${DDS_DIR}:${FRAMEWORK_SITE}" \
                 python3 -c "import ${m#${IMPORT_NS}.}" 2>/dev/null; then
             echo "-- ${m##*.} 模块文件校验通过（直挂 yomk/dds）"

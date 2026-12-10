@@ -5,7 +5,7 @@
 mcap_example / nlohmann_json_example——两库的说明文档也由仓库编写，见
 `thirdparty/docs/`），不随 build_fastdds_3.6.1.sh 重建产出，也不参与 install 规则。
 
-版本化目录（Fast-DDS-3.6.1 等）因此保持**纯脚本产物**：目录内无任何仓库
+代目录（gcc-11 等，<编译器族>-<版本> 命名）保持**纯脚本产物**：目录内无任何仓库
 自建内容，重建 + 拷贝零偏差。
 
 | 目录 | 验证对象 | 说明 |

@@ -32,11 +32,14 @@ find_package(YomkServer REQUIRED)
 yomk_server_version_check()
 message(STATUS "[test] YomkServer version: ${YomkServer_VERSION}")
 
-# FastDDS 随主库 vendored 于 thirdparty/，测试树直接复用，不依赖系统安装
-set(THIRD_PARTY_DIR "${YOMKDDS_ROOT}/thirdparty")
-list(APPEND CMAKE_PREFIX_PATH "${THIRD_PARTY_DIR}/Fast-DDS-3.6.1/install")
+# FastDDS 随主库 vendored 于 thirdparty/<族>-<N>/：默认按系统默认编译器探测代目录
+# （与主库 ResolveFastDdsGen.cmake 同一逻辑）；-DYOMK_THIRD_PARTY_DIR 恒优先
+set(YOMK_THIRDPARTY_ROOT "${YOMKDDS_ROOT}/thirdparty")
+include(${YOMKDDS_ROOT}/cmake/ResolveFastDdsGen.cmake)
+# PREPEND：代目录优先于命令行前缀（/opt/yomk 兜底）
+list(PREPEND CMAKE_PREFIX_PATH "${THIRD_PARTY_DIR}/Fast-DDS-3.6.1/install")
 find_package(fastdds 3 REQUIRED)
-message(STATUS "[test] fastdds found")
+message(STATUS "[test] fastdds found: ${THIRD_PARTY_DIR}/Fast-DDS-3.6.1/install")
 
 # MC3+ 端到端收发需 std_msgs 真实类型（MString/MInt32 等 PubSubType）；
 # std_msgs 类型库由 scripts/yomkdds_build_idl.sh 编译 idl/std_msgs.idl 生成并安装

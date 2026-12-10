@@ -1,13 +1,14 @@
 # FastDDS thirdparty 使用说明
 
-thirdparty 下的 Fast-DDS-3.6.1 / Fast-DDS-python-2.6.1 / Fast-DDS-Gen-4.3.0 均为预编译安装树，
+thirdparty 下按 **<编译器族>-<版本>** 分代存放预编译安装树；仓库自带 **gcc-11 代**
+（`thirdparty/gcc-11/` 下的 Fast-DDS-3.6.1 / Fast-DDS-python-2.6.1 / Fast-DDS-Gen-4.3.0），
 由仓库根 CMakeLists.txt 的 install 规则随 build_ubuntu.sh 一并安装到
 `$YOMK_PREFIX_PATH`（默认 /opt/yomk，见 /etc/profile.d/yomk.sh）：
 
 ```cmake
-install(DIRECTORY thirdparty/Fast-DDS-3.6.1/install/         DESTINATION .)
-install(DIRECTORY thirdparty/Fast-DDS-python-2.6.1/install/  DESTINATION .)
-install(DIRECTORY thirdparty/Fast-DDS-Gen-4.3.0/             DESTINATION .)
+install(DIRECTORY thirdparty/gcc-11/Fast-DDS-3.6.1/install/         DESTINATION .)
+install(DIRECTORY thirdparty/gcc-11/Fast-DDS-python-2.6.1/install/  DESTINATION .)
+install(DIRECTORY thirdparty/gcc-11/Fast-DDS-Gen-4.3.0/             DESTINATION .)
 ```
 
 安装后无需手动 export LD_LIBRARY_PATH：/opt/yomk/lib 已注册到 ldconfig
@@ -51,7 +52,7 @@ thirdparty 下的三件套支持从官方发布压缩包整体重建，支持指
 
 ### 使用Fast-DDS-Gen（需 java 17）
 
-1. cd thirdparty/Fast-DDS-Gen-4.3.0/scripts
+1. cd thirdparty/gcc-11/Fast-DDS-Gen-4.3.0/scripts
 2. 创建一个最简单的idl文件rpc.idl，内容如下
 
     ```idl

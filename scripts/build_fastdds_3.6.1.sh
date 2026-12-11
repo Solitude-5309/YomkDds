@@ -14,6 +14,13 @@
 #   编译产物布局与仓库 thirdparty/ 一致（多一层 <族>-<N>/ 代目录），把对应代
 #   目录整体覆盖 thirdparty 即可切换基线。
 #
+# 联网契约：
+#   源码包一律不联网下载（YomkDds 随仓库/发布提供，防版本错乱与网络不可用）——
+#   -d 目录备齐 7 个压缩包后编译全程零联网（vendor 对 memory 源码的获取经
+#   GIT_CONFIG_GLOBAL 重定向到本地文件仓）。
+#   编译工具类允许经用户确认后联网安装：apt 依赖（check_env 询问）、gradle
+#   发行版首次下载（build_gen 询问；~/.gradle 缓存后离线可用）。
+#
 # 用法：
 #   ./scripts/build_fastdds_3.6.1.sh [--gcc N | --clang N] [-d DIR] [-o DIR] [-j N]
 #
@@ -26,7 +33,7 @@
 #   两族产物互并存：构建目录与日志落 <d>/build-<族>-<N>/，各代互不干扰
 #   -d DIR         源码目录（内含官方发布压缩包；默认 <仓库根>/tmp/source_code，
 #                  相对路径按仓库根解析）
-#   -o DIR         thirdparty 风格输出根目录（默认 <仓库根>/tmp/thirdparty）
+#   -o DIR         thirdparty 风格输出根目录（默认 <仓库根>/thirdparty）
 #   -j N           并行编译线程数（默认 nproc）
 #   -h | --help    显示本帮助
 
@@ -41,7 +48,7 @@ REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 COMPILER_FAMILY="gcc"
 COMPILER_VER="11"
 SRC_DIR="${REPO_ROOT}/tmp/source_code"
-OUT_ROOT="${REPO_ROOT}/tmp/thirdparty"
+OUT_ROOT="${REPO_ROOT}/thirdparty"
 JOBS="$(nproc)"
 
 usage() { sed -n '2,31p' "${BASH_SOURCE[0]}"; exit 0; }
@@ -82,16 +89,30 @@ warn() { echo "[WARN] $*"; }
 die()  { echo "[ERROR] $*" >&2; exit 1; }
 
 # ========== 压缩包解压 ==========
-# 压缩包与解压目录同名对应：<dir>.tar.gz 解压出 <dir>/
-extract_pkg() {  # extract_pkg <名称>（= 压缩包名去掉 .tar.gz）
-    local name="$1"
-    local archive="${SRC_DIR}/${name}.tar.gz"
+# 缺省：压缩包与解压目录同名对应（<dir>.tar.gz 解压出 <dir>/）
+extract_pkg() {  # extract_pkg <目录名> [压缩包名（缺省=目录名）] [--rename <顶层目录重映射>]
+    local name="$1"; shift
+    local archive_name="${name}"
+    local rename_from=""
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --archive) archive_name="$2"; shift 2 ;;
+            --rename)  rename_from="$2"; shift 2 ;;
+            *) echo "未知 extract_pkg 参数: $1"; exit 2 ;;
+        esac
+    done
+    local archive="${SRC_DIR}/${archive_name}.tar.gz"
     [ -e "${archive}" ] || die "缺少压缩包: ${archive}"
     if [ -d "${SRC_DIR}/${name}" ]; then
         info "源码已存在，跳过解压: ${name}"
     else
-        info "解压 ${name}.tar.gz ..."
-        tar xzf "${archive}" -C "${SRC_DIR}"
+        info "解压 ${archive_name}.tar.gz ..."
+        # --no-same-owner：解压产物归执行者（root/用户映射环境如 unshare -r 下
+        # 保留属主会因 chown 失败而中断）；失败时清理半成品目录防下次误跳过
+        local tar_opts=(--no-same-owner)
+        [ -n "${rename_from}" ] && tar_opts+=(--transform "s|^${rename_from}|${name}|")
+        tar xzf "${archive}" "${tar_opts[@]}" -C "${SRC_DIR}" \
+            || { rm -rf "${SRC_DIR}/${name}"; die "解压失败: ${archive}"; }
         [ -d "${SRC_DIR}/${name}" ] || die "解压后未得到目录 ${SRC_DIR}/${name}（压缩包顶层名与包名不一致）"
     fi
 }
@@ -103,6 +124,7 @@ POLICY_MIN="-DCMAKE_POLICY_VERSION_MINIMUM=3.5"
 FASTDDS_VER="3.6.1"
 FASTCDR_VER="2.3.5"
 FOONATHAN_VER="1.4.1"
+MEMORY_VER="1.4.1"  # eProsima/memory tag vendor-<同版本>（vendor 包 ExternalProject 的克隆源）
 PYTHON_VER="2.6.1"
 GEN_VER="4.3.0"
 IDL_PARSER_VER="4.3.0"
@@ -119,6 +141,7 @@ check_sources() {
     local pkg
     for pkg in \
         "foonathan_memory_vendor-${FOONATHAN_VER}" \
+        "memory-vendor-${MEMORY_VER}" \
         "Fast-CDR-${FASTCDR_VER}" \
         "Fast-DDS-${FASTDDS_VER}" \
         "Fast-DDS-python-${PYTHON_VER}" \
@@ -152,9 +175,9 @@ check_sources() {
         for p in "${problems[@]}"; do
             echo "  - ${p}" >&2
         done
-        die "请将 3.6.1 所需的 6 个官方发布压缩包放入 ${SRC_DIR} 后重跑"
+        die "请将 3.6.1 所需的 7 个官方发布压缩包放入 ${SRC_DIR} 后重跑"
     fi
-    info "源码检查通过: 6 个压缩包齐全（Fast-DDS ${FASTDDS_VER} 配套依赖集），版本声明一致"
+    info "源码检查通过: 7 个压缩包齐全（Fast-DDS ${FASTDDS_VER} 配套依赖集），版本声明一致"
 }
 
 # ========== 预检 2：编译环境完整性，缺失时询问是否自动安装 ==========
@@ -301,6 +324,22 @@ build_gen() {
 
     if [ ! -f "${gen_src}/share/fastddsgen/java/fastddsgen.jar" ]; then
         info "==== 构建 Fast-DDS-Gen（gradle，需 Java 17）===="
+        # 显式钉 GRADLE_USER_HOME：JVM 在映射 uid 环境（如 unshare -r）下把 user.home
+        # 解析为 passwd 中 root 的家目录而非 $HOME，wrapper 会试图写不可写的 /root/.gradle
+        export GRADLE_USER_HOME="${GRADLE_USER_HOME:-${HOME}/.gradle}"
+        # gradle 发行版缓存检查：首次构建需联网下载（编译工具类联网，经用户确认），
+        # 已缓存则离线可用。非交互（stdin EOF）默认不下载，按提示手动预置
+        local dist_url="$(grep -oP 'distributionUrl=\\K.*' "${gen_src}/gradle/wrapper/gradle-wrapper.properties" 2>/dev/null | tr -d '\\')"
+        local dist_base="$(basename "${dist_url:-gradle-bin}" .zip)"
+        if ! compgen -G "${GRADLE_USER_HOME}/wrapper/dists/${dist_base}/*" >/dev/null 2>&1; then
+            warn "gradle 发行版（${dist_base}）未缓存，首次构建需联网下载"
+            local ans=""
+            read -r -p "是否允许联网下载? (y/n，默认 n): " ans || ans=""
+            if [ "${ans}" != "y" ] && [ "${ans}" != "Y" ]; then
+                die "gradle 发行版未预置。可从在线机拷贝 \${HOME}/.gradle/wrapper/dists/${dist_base} 目录，\
+或联网重跑并同意下载"
+            fi
+        fi
         (cd "${gen_src}" && ./gradlew --no-daemon assemble > "${BUILD_ROOT}/fastdds-gen-build.log" 2>&1) \
             || die "Fast-DDS-Gen 编译失败，日志: ${BUILD_ROOT}/fastdds-gen-build.log"
     fi
@@ -331,6 +370,27 @@ mkdir -p "${BUILD_ROOT}" "${OUT_ROOT}"
 # 透传给 foonathan_memory_vendor 的 ExternalProject 内层构建（build 阶段生效）
 export CC="${CC_NAME}"
 export CXX="${CXX_NAME}"
+
+# ---- 离线关键：vendor 包 ExternalProject 会 git clone github 的 memory 源 ----
+# memory-<ver>.tar.gz 解压成本地仓库后，用 GIT_CONFIG_GLOBAL 把
+# https://github.com/eProsima/memory.git 重定向到 file:// 本地路径，全程零联网
+extract_pkg "memory-${MEMORY_VER}" --archive "memory-vendor-${MEMORY_VER}" --rename "memory-vendor-${MEMORY_VER}"
+if [ ! -d "${SRC_DIR}/memory-${MEMORY_VER}/.git" ]; then
+    git -C "${SRC_DIR}/memory-${MEMORY_VER}" init -q
+    git -C "${SRC_DIR}/memory-${MEMORY_VER}" add -A
+    git -C "${SRC_DIR}/memory-${MEMORY_VER}" -c user.name=build_fastdds -c user.email=build@localhost \
+        commit -qm "in-place source snapshot for offline clone"
+fi
+# ExternalProject 会 checkout GIT_TAG（vendor-<ver>）——无条件补打 tag（幂等），
+# 兜底历史遗留的半快照目录（有 commit 无 tag 会报 invalid reference）
+git -C "${SRC_DIR}/memory-${MEMORY_VER}" tag -f "vendor-${MEMORY_VER}" >/dev/null
+# 重定向配置随代存放于 BUILD_ROOT（vendor 构建期间必需；非缓存，每次运行重写）
+mkdir -p "${BUILD_ROOT}/git_redirect"
+cat > "${BUILD_ROOT}/git_redirect/gitconfig" <<EOF
+[url "file://${SRC_DIR}/memory-${MEMORY_VER}"]
+	insteadOf = https://github.com/eProsima/memory.git
+EOF
+export GIT_CONFIG_GLOBAL="${BUILD_ROOT}/git_redirect/gitconfig"
 
 info "基线版本: Fast-DDS ${FASTDDS_VER} / fastcdr ${FASTCDR_VER} / foonathan_memory_vendor ${FOONATHAN_VER} / python ${PYTHON_VER} / gen ${GEN_VER}"
 
@@ -381,7 +441,7 @@ else
     warn "Fast-DDS-python 产物不完整（python 版本可能非 3.10），请检查 ${BUILD_ROOT}/fastdds-python-*.log"
 fi
 
-if [ -f "${OUT_ROOT}/Fast-DDS-Gen-${GEN_VER}/share/fastddsgen/java/fastddsgen.jar" ]; then
+if [ -f "${OUT_ROOT}/${GEN_NAME}/Fast-DDS-Gen-${GEN_VER}/share/fastddsgen/java/fastddsgen.jar" ]; then
     info "校验通过：fastddsgen.jar 已生成（${CC_NAME} 代内）"
 fi
 

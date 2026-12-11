@@ -14,12 +14,12 @@
 
 | 依赖 | 要求 | 说明 |
 |---|---|---|
-| 源码压缩包 | eProsima 官方发布 `*.tar.gz`，放入源码目录（默认 `tmp/source_code`） | 需要 6 个：`Fast-DDS-<v>`、`Fast-CDR-<v>`、`foonathan_memory_vendor-<v>`、`Fast-DDS-python-<v>`、`Fast-DDS-Gen-<v>`、`IDL-Parser-<v>`（gen 的子模块依赖）；压缩包名与解压目录名必须一致（官方包天然满足） |
+| 源码压缩包 | eProsima 官方发布 `*.tar.gz`，放入源码目录（默认 `tmp/source_code`） | 需要 7 个：`Fast-DDS-<v>`、`Fast-CDR-<v>`、`foonathan_memory_vendor-<v>`、`memory-<v>`（vendor 包 ExternalProject 克隆的 foonathan_memory 源码，获取方式见下）、`Fast-DDS-python-<v>`、`Fast-DDS-Gen-<v>`、`IDL-Parser-<v>`（gen 的子模块依赖）；压缩包名与解压目录名必须一致（官方包天然满足） |
 | gcc-N / g++-N 或 clang-N / clang++-N | `--gcc` / `--clang` 指定的版本 | 缺失时脚本自动 apt 安装；Ubuntu 22.04 默认源 gcc 只有 9/10/11/12（13 需 xPack 工具链或 PPA），clang 11-15 齐备 |
 | 系统库 | libasio-dev、libtinyxml2-dev、libssl-dev | 脚本按头文件探测（`/usr/include/asio.hpp` 等），缺失时自动 apt 补齐 |
 | swig | 4.0.x（< 4.2） | Python 绑定编译依赖（22.04 的 swig 即 4.0.2） |
 | python3-dev | 与系统 Python 匹配 | Python 绑定编译依赖 |
-| Java | 17 及以上 | 仅 Fast-DDS-Gen 的 gradle 构建需要；首次构建会联网下载 gradle 发行版与依赖 |
+| Java | 17 及以上 | 仅 Fast-DDS-Gen 的 gradle 构建需要；gradle 发行版未缓存时首次构建联网下载（脚本会先询问，缓存于 `~/.gradle` 后离线可用） |
 | CMake | ≥ 3.24（Fast-DDS-python 要求） | 本仓库环境实测 cmake 4.x 可用 |
 
 不需要预装 YomkServer，`YOMK_PREFIX_PATH` 与本文档无关。
@@ -36,10 +36,14 @@ cp Fast-DDS-3.6.1.tar.gz tmp/source_code/
 # 其余 5 个压缩包同理
 ```
 
-版本号从压缩包文件名**自动探测**，无需改脚本：
+其中 `memory-vendor-1.4.1.tar.gz` 来自 GitHub 直链（下载后把顶层目录 `memory-vendor-1.4.1` 改名为 `memory-1.4.1` 再打包，或用等效命令）：
 
-- 同名前缀多版本并存时取版本号最高者（如同时有 `Fast-DDS-3.5.1` 与 `Fast-DDS-3.6.1` 则编 3.6.1）；
-- 匹配规则以数字锚定版本段，`Fast-DDS-*` 不会误匹配 `Fast-DDS-python-*` / `Fast-DDS-Gen-*`。
+```bash
+git clone --depth 1 --branch vendor-1.4.1 https://github.com/eProsima/memory.git memory-1.4.1
+tar czf memory-1.4.1.tar.gz --exclude='.git' memory-1.4.1
+```
+
+**版本钉死**：脚本以自身命名的 3.6.1 基线校验源码——7 个压缩包必须齐全，已解压目录会用源码内的版本声明复核，缺失或版本不符直接报错（不做自动探测）。升级第三方版本时，复制脚本（如 `build_fastdds_3.7.0.sh`）修改其中钉死的版本常量即可。
 
 ### 第 2 步：运行重建脚本
 
@@ -63,6 +67,8 @@ cp Fast-DDS-3.6.1.tar.gz tmp/source_code/
 - 强制 foonathan_memory_vendor 走 vendored 构建，并屏蔽 CMake 包注册表与 `/opt/ros/*` 前缀，防止机器上 ROS Humble 安装树的旧版 foonathan/fastcdr 泄漏进构建；
 - 编译器通过 `CC/CXX` 环境变量透传给 vendor 的 ExternalProject 内层构建；
 - foonathan 显式 `BUILD_SHARED_LIBS=ON`，与参考树动态库形态一致。
+
+**离线语义**：备齐 7 个压缩包后**编译全程零联网**（实测于断网命名空间）——vendor 包对 foonathan_memory 源码的获取经 `GIT_CONFIG_GLOBAL` 重定向到本地文件仓；仅两处环境准备可能联网：编译器/系统依赖缺失时的 apt 安装（需确认），gradle 发行版首次下载（`~/.gradle` 缓存后离线可用）。
 
 ### 第 3 步：等待编译完成
 
@@ -89,7 +95,8 @@ thirdparty/
 关键输出节点（完整日志见运行输出重定向文件，单组件日志在 `tmp/source_code/build-gcc-<N>/<名称>-*.log`，构建目录同样按 GCC 分代 `build-gcc-<N>/`）：
 
 ```
-[INFO] 探测到版本: Fast-DDS 3.6.1 / fastcdr 2.3.5 / foonathan_memory_vendor 1.4.1 / python 2.6.1 / gen 4.3.0
+[INFO] 源码检查通过: 7 个压缩包齐全（Fast-DDS 3.6.1 配套依赖集），版本声明一致
+[INFO] 编译环境检查通过（gcc-11 11）
 [INFO] 解压 Fast-DDS-3.6.1.tar.gz ...
 [INFO] ==== 编译安装 fastdds（gcc-11，8 线程）====
 [INFO] ==== fastdds 完成 ====
@@ -114,13 +121,13 @@ thirdparty/
 | 现象 | 原因与处理 |
 |---|---|
 | 报「apt 源中没有 g++-13」 | Ubuntu 22.04 默认源最高 gcc-12：改用 9-12，或添加 ubuntu-toolchain-r/test PPA / 使用 Ubuntu 24.04（官方兼容表：Fast DDS 3.6.x Tier 1 为 GCC 11.4 与 13.2，9/10/12 实测可编译） |
-| 报「未在 <目录> 找到 Fast-DDS-<版本号>.tar.gz」 | 源码目录缺压缩包或路径传错：核对 `-d` 指向与 6 个压缩包是否齐全 |
+| 报「源码压缩包检查失败」并列出缺失/版本不符项 | 源码目录缺压缩包或解压目录版本不符：核对 `-d` 指向与 7 个压缩包是否齐全（含 `memory-vendor-1.4.1.tar.gz`） |
 | 报「解压后未得到目录 …（压缩包顶层名与包名不一致）」 | 压缩包不是官方原版（可能被重打包）：换用官方发布包 |
 | fastdds 配置失败且日志显示找到 ROS 路径的 foonathan | 脚本已内置屏蔽（包注册表关闭 + `/opt/ros/humble` 忽略）；若 ROS 安装在其他前缀，在脚本 `build_install` 的 `CMAKE_IGNORE_PREFIX_PATH` 中追加该前缀 |
 | fastdds-gen 编译失败（gradle 报 submodule） | gen 源码树被手工改动过（丢失脚本生成的本地 git 仓）：删除 `tmp/source_code/Fast-DDS-Gen-<版本>` 目录重跑，脚本会重新解压并初始化 |
-| gradle 卡在下载 | 首次构建需联网拉取 gradle 发行版与依赖；代理环境配置 `GRADLE_OPTS` 后重跑 |
+| gradle 提示「是否允许联网下载」 | gradle 发行版未缓存时的首次构建确认门：同意 y 即下载并缓存（`~/.gradle`，此后离线可用）；选 n 或离线环境时，从在线机拷贝 `~/.gradle/wrapper/dists/gradle-9.2.1-bin` 目录后重跑（脚本会先询问，见前提表 Java 行） |
 | 重跑时想强制重编 | 删除 `tmp/source_code/build/` 下对应包的构建目录即可（源码目录保留则跳过解压，属预期幂等行为） |
-| 重跑时想换新版本 | 直接把新版本压缩包放入 `-d` 目录（旧版本可共存，自动取最高版本） |
+| 重跑时想换新版本 | 复制脚本并修改其中钉死的版本常量（脚本名与基线绑定），放入对应版本压缩包后重跑 |
 
 ## 延伸阅读
 

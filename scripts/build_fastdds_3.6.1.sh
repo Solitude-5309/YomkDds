@@ -203,10 +203,22 @@ check_env() {
             missing+=("${cmd}")
         fi
     done
-    # 系统库头文件（按产物检查，非 dpkg 包名）
+    # 系统库头文件（按产物检查，非 dpkg 包名）+ 最低版本校验
+    # （三个库版本跟随发行版、不钉死：Fast DDS 3.6.x 上游以发行版包为兼容基准——
+    #   22.04: asio 1.18.1 / tinyxml2 9.0 / openssl 3.0.2，24.04: 更高，均满足其要求
+    #   tinyxml2 ≥6、openssl ≥3；asio 无官方最低版本，仅校验存在）
     [ -e /usr/include/asio.hpp ]           || missing+=(libasio-dev)
     [ -e /usr/include/tinyxml2.h ]         || missing+=(libtinyxml2-dev)
     [ -e /usr/include/openssl/ssl.h ]      || missing+=(libssl-dev)
+    if [ -e /usr/include/tinyxml2.h ] \
+        && ! grep -q "#define TINYXML2_MAJOR_VERSION 6\|7\|8\|9\|1[0-9]" /usr/include/tinyxml2.h 2>/dev/null \
+        && ! grep -q "static const int TIXML2_MAJOR_VERSION = 6\|7\|8\|9\|1[0-9]" /usr/include/tinyxml2.h 2>/dev/null; then
+        problems+=("tinyxml2 版本过低（要求 ≥6.0）：请安装 libtinyxml2-dev ≥6")
+    fi
+    if [ -e /usr/include/openssl/opensslv.h ] \
+        && ! grep -qE "# *define +OPENSSL_VERSION_MAJOR +[3-9]" /usr/include/openssl/opensslv.h 2>/dev/null; then
+        problems+=("openssl 版本过低（Fast DDS 3.6.x 要求 OpenSSL 3.x）：请安装 libssl-dev ≥3.0")
+    fi
     PYINC="$(python3 -c 'import sysconfig; print(sysconfig.get_paths()["include"])' 2>/dev/null || true)"
     if [ -z "${PYINC}" ] || [ ! -e "${PYINC}/Python.h" ]; then
         missing+=(python3-dev)

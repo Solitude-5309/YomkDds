@@ -3,7 +3,7 @@
 # 功能（与 scripts/build_fastdds_3.6.1.sh 同思路，Linux 侧见该脚本与 docs/manual/thirdparty-rebuild.md）：
 #   以 -srcdir 中的 eProsima 官方发布压缩包（*.tar.gz，与压缩包同名的目录已解压则跳过）
 #   为源，按 -outroot 指定的 thirdparty 风格根目录重建，产物按编译器分代存放
-#   （本脚本分代 = MSVC 工具集版本，如 msvc-14.29，即 VS2019 v142 的 14.29）：
+#   （本脚本分代 = MSVC 工具集版本，如 msvc-14.44，即 VS2022 v143 的 14.44）：
 #
 #       <o>/msvc-<N.NN>/Fast-DDS-<ver>/install/          foonathan_memory_vendor + fastcdr + fastdds
 #       <o>/msvc-<N.NN>/Fast-DDS-python-<ver>/install/   SWIG Python 绑定（需 swig 4.0.x）
@@ -26,11 +26,13 @@
 #   （如 VS2026 用 "Visual Studio 18 2026" 生成器 + -T v142,version=14.29，要求 cmake >= 4.2）。
 #
 # 用法（cmd 或 PowerShell 下）：
-#   scripts\build_fastdds_3.6.1.bat [--msvc 14.29] [-d DIR] [-o DIR] [-j N]
+#   scripts\build_fastdds_3.6.1.bat [--msvc 14.44] [-d DIR] [-o DIR] [-j N]
 #                                   [--opensslroot DIR] [--skippython]
 #
 # 参数（统一小写：-单字符 / --多字符）：
-#   --msvc N.NN      MSVC 工具集版本，默认 14.29（VS2019 v142）；14.3x/14.4x 偏好 VS2022 v143
+#   --msvc N.NN      MSVC 工具集版本，默认 14.44（VS2022 v143，thirdparty 默认基线）；仅支持
+#                    14.29（v142，VS2019）、14.44（v143）、14.51（v145，VS2026）；14.16 (v141)
+#                    不支持，Fast-DDS 3.6.1 源码按 v142+ STL 书写，v141 下多处编译失败
 #   -d DIR           源码目录（内含官方发布压缩包；默认 <仓库根>\tmp\source_code）
 #   -o DIR           thirdparty 风格输出根目录（默认 <仓库根>\tmp\thirdparty）
 #   -j N             并行编译线程数（默认 NUMBER_OF_PROCESSORS）
@@ -53,7 +55,7 @@
 #     与 Fast-DDS-Gen 首次 gradle 构建下载的 gradle 发行版及依赖（Java 侧工具，非源码包）。
 
 param(
-    [string]$msvc = "14.29",
+    [string]$msvc = "14.44",
     [Alias('d')][string]$srcdir = "",
     [Alias('o')][string]$outroot = "",
     [Alias('j')][int]$jobs = $env:NUMBER_OF_PROCESSORS,
@@ -96,18 +98,22 @@ New-Item -ItemType Directory -Force -Path $outroot | Out-Null
 $outroot = (Get-Item $outroot).FullName
 
 # MSVC 工具集规格：必须带族名（v142/v143/...），否则 CMake 会拼上生成器默认工具集名
-# （如 VS2026 的 v145），"v145,version=14.29" 这种跨族组合会被 MSBuild 拒绝
-$toolsetFamily = "v14" + ($msvc.Split(".")[1].Substring(0, 1))   # 14.29 → v142, 14.51 → v145
-$toolsetSpec = "$toolsetFamily,version=$msvc"
-
-# MSVC 版本校验与偏好 VS 大版本（实际实例在 Test-Env 中按工具集存在性最终确定）
-if ($msvc -like "14.2*") {
-    $prefVsMajor = "16"
-} elseif ($msvc -like "14.3*" -or $msvc -like "14.4*") {
-    $prefVsMajor = "17"
-} else {
-    Die "不支持的 MSVC 版本: $msvc（支持 14.29 及 14.3x/14.4x）"
+# （如 VS2026 的 v145），"v145,version=14.29" 这种跨族组合会被 MSBuild 拒绝。
+# 族名按 VS 发行代确定（注意 14.44 属 v143 家族而非 v144，v144 不存在）。
+# 仅支持三个精确版本（对应仓库基线，与 preferred VS 大版本一并在此钉死）。
+# 不含 14.16 (v141)：Fast-DDS 3.6.1 源码按 MSVC v142+ 的 STL 书写，v141 下
+#   std::tolower 重载/make_shared/收缩转换等多处编译失败（官方平台矩阵也只有 v142+）
+$msvcFamilies = @{
+    "14.29" = @{ Family = "v142"; PrefVsMajor = "16" }
+    "14.44" = @{ Family = "v143"; PrefVsMajor = "17" }
+    "14.51" = @{ Family = "v145"; PrefVsMajor = "18" }
 }
+if (-not $msvcFamilies.ContainsKey($msvc)) {
+    Die "不支持的 MSVC 版本: $msvc（仅支持: 14.29 / 14.44 / 14.51）"
+}
+$toolsetFamily = $msvcFamilies[$msvc].Family
+$prefVsMajor = $msvcFamilies[$msvc].PrefVsMajor
+$toolsetSpec = "$toolsetFamily,version=$msvc"
 $GenName = "msvc-$msvc"
 
 # 源码树内自动发现第三方依赖源码目录（无需传参）：
@@ -259,6 +265,7 @@ function Test-Env {
         $problems += "未找到 vswhere（Visual Studio Installer），请安装 Visual Studio 并勾选 '使用 C++ 的桌面开发'"
     } else {
         $vsGenByMajor = @{
+            "15" = "Visual Studio 15 2017"
             "16" = "Visual Studio 16 2019"
             "17" = "Visual Studio 17 2022"
             "18" = "Visual Studio 18 2026"
@@ -288,15 +295,30 @@ function Test-Env {
                 $problems += ("所有 VS 实例均缺少 MSVC $msvc 工具集。VS Installer 单组件中勾选 " +
                     "'MSVC v142 - VS 2019 C++ x64/x86 生成工具(v14.29)'（或用 --msvc 指定已装版本）")
             } else {
-                $vsMajor = ([version]$chosen.installationVersion).Major
-                if (-not $vsGenByMajor.ContainsKey("$vsMajor")) {
-                    $problems += "VS 实例版本 $vsMajor 尚无生成器映射（$msvc 工具集所在实例: $($chosen.installationPath)）"
+                # 平台工具集的 MSBuild 定义与编译器目录是两个独立组件：
+                # 编译器目录在（VC\Tools\MSVC\<版本>）而 MSBuild targets 缺失时，
+                # 构建会以 MSB8020（无法找到平台工具集）失败，故在此一并预检
+                $ptDir = Get-ChildItem (Join-Path $chosen.installationPath "MSBuild\Microsoft\VC") `
+                    -Directory -ErrorAction SilentlyContinue |
+                    ForEach-Object { Join-Path $_.FullName "Platforms\x64\PlatformToolsets\$toolsetFamily" } |
+                    Where-Object { Test-Path $_ } |
+                    Select-Object -First 1
+                if (-not $ptDir) {
+                    $problems += ("实例 $($chosen.installationPath) 缺少 $toolsetFamily 平台工具集的 MSBuild 定义" +
+                        "（编译器 $msvc 在，MSBuild targets 缺失，构建会报 MSB8020）。请在 VS Installer 单组件中安装" +
+                        "对应 'MSVC $toolsetFamily' 生成工具组件，或从装有该工具集的 VS 实例拷贝 " +
+                        "MSBuild\Microsoft\VC\<vXXX>\Platforms 目录")
                 } else {
-                    $script:vsGen = $vsGenByMajor["$vsMajor"]
-                    if ($vsMajor -ge 18 -and $cmakeVer -and [version]$cmakeVer -lt [version]"4.2") {
-                        $problems += "cmake $cmakeVer 过低：VS2026(18) 的 'Visual Studio 18 2026' 生成器要求 cmake >= 4.2"
+                    $vsMajor = ([version]$chosen.installationVersion).Major
+                    if (-not $vsGenByMajor.ContainsKey("$vsMajor")) {
+                        $problems += "VS 实例版本 $vsMajor 尚无生成器映射（$msvc 工具集所在实例: $($chosen.installationPath)）"
+                    } else {
+                        $script:vsGen = $vsGenByMajor["$vsMajor"]
+                        if ($vsMajor -ge 18 -and $cmakeVer -and [version]$cmakeVer -lt [version]"4.2") {
+                            $problems += "cmake $cmakeVer 过低：VS2026(18) 的 'Visual Studio 18 2026' 生成器要求 cmake >= 4.2"
+                        }
+                        Info "VS 实例: $($chosen.installationPath)（工具集 $msvc 于 $toolsetDir，平台工具集定义于 $ptDir，生成器 '$script:vsGen'，x64）"
                     }
-                    Info "VS 实例: $($chosen.installationPath)（工具集 $msvc 于 $toolsetDir，生成器 '$script:vsGen'，x64）"
                 }
             }
         }

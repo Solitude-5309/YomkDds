@@ -169,15 +169,23 @@ check_sources() {
         problems+=("Fast-DDS-python 源码目录存在但版本声明与 ${PYTHON_VER} 不符")
     fi
 
+    # swig 4.0.2 deb（按本机架构）纳入源码包检查——系统 swig 非 4.0.2 时，
+    # python 绑定阶段的 swig 安装完全依赖它（YomkDds 提供，禁联网下载）
+    local host_arch
+    host_arch="$(dpkg --print-architecture 2>/dev/null || echo unknown)"
+    if ! compgen -G "${SRC_DIR}/swig4.0_*_${host_arch}.deb" >/dev/null 2>&1; then
+        problems+=("缺少 swig 4.0.2 安装包: swig4.0_*_${host_arch}.deb（YomkDds 提供，获取链接见 docs/manual/thirdparty-rebuild.md）")
+    fi
+
     if [ ${#problems[@]} -gt 0 ]; then
         echo "[ERROR] 源码压缩包检查失败（脚本基线: Fast-DDS ${FASTDDS_VER} 配套依赖集）:" >&2
         local p
         for p in "${problems[@]}"; do
             echo "  - ${p}" >&2
         done
-        die "请将 3.6.1 所需的 7 个官方发布压缩包放入 ${SRC_DIR} 后重跑"
+        die "请将 3.6.1 所需的 7 个官方发布压缩包与 swig4.0 deb 放入 ${SRC_DIR} 后重跑"
     fi
-    info "源码检查通过: 7 个压缩包齐全（Fast-DDS ${FASTDDS_VER} 配套依赖集），版本声明一致"
+    info "源码检查通过: 7 个压缩包 + swig4.0 deb 齐全（Fast-DDS ${FASTDDS_VER} 配套依赖集），版本声明一致"
 }
 
 # ========== 预检 2：编译环境完整性，缺失时询问是否自动安装 ==========
@@ -190,7 +198,7 @@ check_env() {
         || ! command -v "${CXX_NAME}" >/dev/null 2>&1; then
         missing+=("${CC_NAME} ${CXX_NAME}")
     fi
-    for cmd in cmake git java swig python3; do
+    for cmd in cmake git java python3; do
         if ! command -v "${cmd}" >/dev/null 2>&1; then
             missing+=("${cmd}")
         fi
@@ -203,11 +211,25 @@ check_env() {
     if [ -z "${PYINC}" ] || [ ! -e "${PYINC}/Python.h" ]; then
         missing+=(python3-dev)
     fi
-    # swig 版本约束：Fast DDS Python 绑定要求 < 4.2
-    if command -v swig >/dev/null 2>&1; then
-        if swig -version 2>/dev/null | grep -qE "Version (4\.[2-9]|[5-9]\.)"; then
-            problems+=("swig 版本过高（Fast DDS Python 绑定要求 < 4.2，当前: $(swig -version | awk '/^SWIG Version/{print $3}')），apt 的 swig 4.1+ 无法降级，请安装 swig 4.0.x")
+    # swig：只认 4.0.2。系统已是 → 直接用；否则从源码目录的 swig deb 安装
+    # （deb 已在 check_sources 强制预检：本机架构匹配、YomkDds 提供、安装免联网）
+    SWIG_BIN=""
+    if command -v swig >/dev/null 2>&1 \
+        && swig -version 2>/dev/null | grep -q "Version 4.0.2"; then
+        SWIG_BIN="swig"
+    else
+        local host_arch
+        host_arch="$(dpkg --print-architecture 2>/dev/null || echo unknown)"
+        local swig_deb
+        swig_deb="$(ls "${SRC_DIR}"/swig4.0_*_"${host_arch}".deb 2>/dev/null | head -1)"
+        if [ -z "${swig_deb}" ]; then
+            # 理论上 check_sources 已拦截；兜底提示（系统 swig 非 4.0.2 时无 deb 无法继续）
+            die "系统 swig 非 4.0.2 且源码目录缺少 swig deb（swig4.0_*_${host_arch}.deb）——请补齐后重跑"
         fi
+        info "系统 swig 非 4.0.2，从源码包安装: $(basename "${swig_deb}")"
+        ${SUDO} apt install -y "${swig_deb}" \
+            || die "swig deb 安装失败（多为依赖缺失且离线）——改用源码编译 swig 4.0.2，见 docs/manual/thirdparty-rebuild.md「手动安装 swig 4.0.2」"
+        SWIG_BIN="$(basename "${swig_deb}" | cut -d_ -f1)"
     fi
 
     if [ ${#problems[@]} -gt 0 ]; then
@@ -239,9 +261,15 @@ check_env() {
     for m in "${missing[@]}"; do
         case "${m}" in
             ${CC_NAME}|${CXX_NAME})
-                if [ "${COMPILER_FAMILY}" = "clang" ] && apt-cache show "${CC_NAME}" >/dev/null 2>&1; then
-                    apt_missing+=("${CC_NAME}")
-                elif [ "${COMPILER_FAMILY}" = "gcc" ] && apt-cache show "${CXX_NAME}" >/dev/null 2>&1; then
+                if apt-cache show "${CXX_NAME}" >/dev/null 2>&1; then
+                    apt_missing+=("${CC_NAME}" "${CXX_NAME}")
+                elif [ "${COMPILER_FAMILY}" = "gcc" ] && [ "${COMPILER_VER}" -ge 13 ] \
+                    && command -v add-apt-repository >/dev/null 2>&1; then
+                    # jammy 等源无 gcc-13+：经 ubuntu-toolchain-r/test PPA 安装
+                    # （工具类联网，随本次 y 同意一并执行）
+                    ${SUDO} add-apt-repository -y ppa:ubuntu-toolchain-r/test \
+                        || die "ubuntu-toolchain-r/test PPA 添加失败——可改用 xPack 工具链软链到 PATH"
+                    ${SUDO} apt-get update -y
                     apt_missing+=("${CC_NAME}" "${CXX_NAME}")
                 else
                     die "apt 源中没有 ${CC_NAME}。Ubuntu 22.04 默认源只提供 gcc 9/10/11/12 与 clang 11-15；\
@@ -257,6 +285,15 @@ gcc 更高版本可用 ubuntu-toolchain-r/test PPA 或 xPack 工具链（软链 
     fi
     command -v "${CXX_NAME}" >/dev/null 2>&1 \
         || die "编译器 ${CC_NAME} / ${CXX_NAME} 仍不可用"
+
+    # cmake pip 补装（jammy apt 的 3.22 不满足 python 绑定的 ≥3.24）
+    if [ "${CMAKE_NEED_PIP:-}" = "yes" ]; then
+        pip3 install --user cmake
+        hash -r
+        command -v cmake >/dev/null 2>&1 \
+            || die "cmake pip 安装完成但未在 PATH 生效（~/.local/bin 需在 PATH 中）"
+        info "cmake 版本: $(cmake --version | awk 'NR==1{print $3}')"
+    fi
     info "编译环境安装完成（${CC_NAME}）"
 }
 
@@ -327,18 +364,16 @@ build_gen() {
         # 显式钉 GRADLE_USER_HOME：JVM 在映射 uid 环境（如 unshare -r）下把 user.home
         # 解析为 passwd 中 root 的家目录而非 $HOME，wrapper 会试图写不可写的 /root/.gradle
         export GRADLE_USER_HOME="${GRADLE_USER_HOME:-${HOME}/.gradle}"
-        # gradle 发行版缓存检查：首次构建需联网下载（编译工具类联网，经用户确认），
-        # 已缓存则离线可用。非交互（stdin EOF）默认不下载，按提示手动预置
-        local dist_url="$(grep -oP 'distributionUrl=\\K.*' "${gen_src}/gradle/wrapper/gradle-wrapper.properties" 2>/dev/null | tr -d '\\')"
+        # gradle 发行版缓存检查：check_env 阶段已征得下载同意（YOMK_GRADLE_CONSENT=y）；
+        # 未同意且未缓存 → 终止（源码包禁联网，工具类联网需用户确认）
+        local dist_url="$(sed -n 's/^distributionUrl=//p' "${gen_src}/gradle/wrapper/gradle-wrapper.properties" 2>/dev/null | tr -d '\\')"
         local dist_base="$(basename "${dist_url:-gradle-bin}" .zip)"
         if ! compgen -G "${GRADLE_USER_HOME}/wrapper/dists/${dist_base}/*" >/dev/null 2>&1; then
-            warn "gradle 发行版（${dist_base}）未缓存，首次构建需联网下载"
-            local ans=""
-            read -r -p "是否允许联网下载? (y/n，默认 n): " ans || ans=""
-            if [ "${ans}" != "y" ] && [ "${ans}" != "Y" ]; then
-                die "gradle 发行版未预置。可从在线机拷贝 \${HOME}/.gradle/wrapper/dists/${dist_base} 目录，\
-或联网重跑并同意下载"
+            if [ "${YOMK_GRADLE_CONSENT:-}" != "y" ]; then
+                die "gradle 发行版（${dist_base}）未缓存且未获下载同意。\
+可从在线机拷贝 \${HOME}/.gradle/wrapper/dists/${dist_base} 目录，或重跑并在编译环境确认环节同意下载"
             fi
+            warn "gradle 发行版（${dist_base}）未缓存，按编译环境确认结果联网下载"
         fi
         (cd "${gen_src}" && ./gradlew --no-daemon assemble > "${BUILD_ROOT}/fastdds-gen-build.log" 2>&1) \
             || die "Fast-DDS-Gen 编译失败，日志: ${BUILD_ROOT}/fastdds-gen-build.log"
@@ -412,8 +447,12 @@ build_install "${SRC_DIR}/Fast-DDS-${FASTDDS_VER}" "fastdds" \
 # ---- Python 绑定（依赖上面装好的 fastcdr/foonathan/fastdds）----
 # CMakeLists 位于源码树的 fastdds_python/ 子目录
 extract_pkg "Fast-DDS-python-${PYTHON_VER}"
+SWIG_ARGS=""
+if [ -n "${SWIG_BIN}" ] && [ "${SWIG_BIN}" != "swig" ]; then
+    SWIG_ARGS="-DSWIG_EXECUTABLE=$(command -v "${SWIG_BIN}")"
+fi
 build_install "${SRC_DIR}/Fast-DDS-python-${PYTHON_VER}/fastdds_python" "fastdds-python" \
-    "${PY_INSTALL}" -DCMAKE_PREFIX_PATH="${DDS_INSTALL}"
+    "${PY_INSTALL}" -DCMAKE_PREFIX_PATH="${DDS_INSTALL}" ${SWIG_ARGS}
 
 # ---- Gen（Java，不走 CMake） ----
 build_gen

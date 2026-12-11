@@ -14,26 +14,45 @@
 
 | 依赖 | 要求 | 说明 |
 |---|---|---|
-| 源码压缩包 | eProsima 官方发布 `*.tar.gz`，放入源码目录（默认 `tmp/source_code`） | 需要 7 个：`Fast-DDS-<v>`、`Fast-CDR-<v>`、`foonathan_memory_vendor-<v>`、`memory-<v>`（vendor 包 ExternalProject 克隆的 foonathan_memory 源码，获取方式见下）、`Fast-DDS-python-<v>`、`Fast-DDS-Gen-<v>`、`IDL-Parser-<v>`（gen 的子模块依赖）；压缩包名与解压目录名必须一致（官方包天然满足） |
+| 源码压缩包（7 个） | eProsima 官方发布 `*.tar.gz`，放入源码目录（默认 `tmp/source_code`） | `Fast-DDS-<v>`、`Fast-CDR-<v>`、`foonathan_memory_vendor-<v>`、`memory-<v>`（vendor ExternalProject 克隆的 foonathan_memory 源码，获取见第 1 步）、`Fast-DDS-python-<v>`、`Fast-DDS-Gen-<v>`、`IDL-Parser-<v>`（gen 的子模块依赖）；压缩包名与解压目录名必须一致（官方包天然满足） |
+| swig 4.0.2 deb | 放入源码目录（YomkDds 提供，获取见第 1 步） | swig 只认 4.0.2：系统 swig 已是 4.0.2 则直接用；否则从该 deb 自动安装（免联网，按本机架构匹配）。缺失时第一步预检即报错 |
 | gcc-N / g++-N 或 clang-N / clang++-N | `--gcc` / `--clang` 指定的版本 | 缺失时脚本自动 apt 安装；Ubuntu 22.04 默认源 gcc 只有 9/10/11/12（13 需 xPack 工具链或 PPA），clang 11-15 齐备 |
 | 系统库 | libasio-dev、libtinyxml2-dev、libssl-dev | 脚本按头文件探测（`/usr/include/asio.hpp` 等），缺失时自动 apt 补齐 |
-| swig | 4.0.x（< 4.2） | Python 绑定编译依赖（22.04 的 swig 即 4.0.2） |
 | python3-dev | 与系统 Python 匹配 | Python 绑定编译依赖 |
 | Java | 17 及以上 | 仅 Fast-DDS-Gen 的 gradle 构建需要；gradle 发行版未缓存时首次构建联网下载（脚本会先询问，缓存于 `~/.gradle` 后离线可用） |
 | CMake | ≥ 3.24（Fast-DDS-python 要求） | 本仓库环境实测 cmake 4.x 可用 |
 
 不需要预装 YomkServer，`YOMK_PREFIX_PATH` 与本文档无关。
 
+### 依赖自动安装矩阵
+
+所有依赖均可在「编译环境确认」环节经一次 `y` 同意后自动安装；标 deb 的为 YomkDds 随发布提供（放入源码目录，免联网）：
+
+| 依赖 | Ubuntu 22.04 | Ubuntu 24.04 | 不可 apt 时的方案 |
+|---|---|---|---|
+| gcc-9 / 10 / 11 / 12 / 13 | 9-12 ✓ / 13 经 PPA | 9-16 ✓ | 22.04 的 gcc-13：脚本自动添加 ubuntu-toolchain-r/test PPA 后安装 |
+| clang-11 / 12 / 13 / 14 / 15 | ✓ | ✓ | — |
+| cmake ≥3.24（python 绑定要求） | 源为 3.22 → 自动 `pip install --user cmake`（免 sudo） | ✓ 3.28 | pip 不可用时改用 Kitware APT 源（手动） |
+| openjdk-17+（仅 gen） | ✓ | ✓ | — |
+| git / python3-dev / python3-pip | ✓ | ✓ | — |
+| libasio-dev / libtinyxml2-dev / libssl-dev | ✓ | ✓ | — |
+| swig 4.0.2 | ✓（swig4.0 包） | ✗（默认 4.2.0） | **deb（YomkDds 提供，放源码目录自动安装，免联网）**；或源码编译 |
+| gradle 发行版 | 联网下载（y 同意后），`~/.gradle` 缓存 | 同左 | 离线机器从在线机拷贝 `~/.gradle` |
+| 源码压缩包 ×7 | **YomkDds 提供，禁联网** | 同左 | 缺失即预检报错 |
+
+> gcc-13 的编译器指纹为 xPack/PPA 构建版本时，产物功能一致（十编译器适配矩阵已覆盖）。
+
 ## 分步操作
 
-### 第 1 步：放置压缩包
+### 第 1 步：放置压缩包与 swig deb
 
 把官方发布压缩包放入源码目录（路径可自定义，下文以默认值为例）：
 
 ```bash
 mkdir -p tmp/source_code
 cp Fast-DDS-3.6.1.tar.gz tmp/source_code/
-# 其余 5 个压缩包同理
+# 其余 6 个压缩包同理（Fast-CDR / foonathan_memory_vendor / memory /
+# Fast-DDS-python / Fast-DDS-Gen / IDL-Parser）
 ```
 
 其中 `memory-vendor-1.4.1.tar.gz` 来自 GitHub 直链（下载后把顶层目录 `memory-vendor-1.4.1` 改名为 `memory-1.4.1` 再打包，或用等效命令）：
@@ -41,6 +60,12 @@ cp Fast-DDS-3.6.1.tar.gz tmp/source_code/
 ```bash
 git clone --depth 1 --branch vendor-1.4.1 https://github.com/eProsima/memory.git memory-1.4.1
 tar czf memory-1.4.1.tar.gz --exclude='.git' memory-1.4.1
+```
+
+swig 4.0.2 deb 同样放入源码目录（按目标机架构选择，amd64 如下；deb 安装失败的源码编译兜底见排障表）：
+
+```bash
+wget http://archive.ubuntu.com/ubuntu/pool/universe/s/swig/swig4.0_4.0.2-1ubuntu1_amd64.deb
 ```
 
 **版本钉死**：脚本以自身命名的 3.6.1 基线校验源码——7 个压缩包必须齐全，已解压目录会用源码内的版本声明复核，缺失或版本不符直接报错（不做自动探测）。升级第三方版本时，复制脚本（如 `build_fastdds_3.7.0.sh`）修改其中钉死的版本常量即可。
@@ -127,6 +152,9 @@ thirdparty/
 | fastdds-gen 编译失败（gradle 报 submodule） | gen 源码树被手工改动过（丢失脚本生成的本地 git 仓）：删除 `tmp/source_code/Fast-DDS-Gen-<版本>` 目录重跑，脚本会重新解压并初始化 |
 | gradle 提示「是否允许联网下载」 | gradle 发行版未缓存时的首次构建确认门：同意 y 即下载并缓存（`~/.gradle`，此后离线可用）；选 n 或离线环境时，从在线机拷贝 `~/.gradle/wrapper/dists/gradle-9.2.1-bin` 目录后重跑（脚本会先询问，见前提表 Java 行） |
 | 重跑时想强制重编 | 删除 `tmp/source_code/build/` 下对应包的构建目录即可（源码目录保留则跳过解压，属预期幂等行为） |
+| 报「系统 swig 非 4.0.2 且源码目录缺少 swig deb」 | 源码目录缺 `swig4.0_*_<架构>.deb`：按第 1 步下载放入后重跑 |
+| swig deb 安装失败（依赖缺失且离线） | 改用源码编译兜底：`wget https://github.com/swig/swig/archive/refs/tags/v4.0.2.tar.gz && tar xzf v4.0.2.tar.gz && cd swig-4.0.2 && ./configure --prefix=/opt/swig-4.0.2 --without-pcre && make -j$(nproc) && sudo make install && export PATH=/opt/swig-4.0.2/bin:$PATH`（`--without-pcre` 零外部依赖，装出 `/opt/swig-4.0.2/bin/swig` 即 4.0.2，写入 `~/.bashrc` 持久化后重跑） |
+| 重跑时想强制重编 | 删除 `tmp/source_code/build-<族>-<N>/` 下对应包的构建目录即可（源码目录保留则跳过解压，属预期幂等行为） |
 | 重跑时想换新版本 | 复制脚本并修改其中钉死的版本常量（脚本名与基线绑定），放入对应版本压缩包后重跑 |
 
 ## 延伸阅读
